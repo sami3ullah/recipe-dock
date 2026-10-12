@@ -1,9 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import {
-  addSession,
-  deleteSession,
-  findSessionById,
-} from "../repositories/sessions.js";
+import { addSession, deleteSession, findSessionById } from "../repositories/sessions.js";
 
 type AuthSession = {
   userId: string;
@@ -18,9 +14,7 @@ function hashToken(token: string): string {
 }
 
 function expiresAtMs() {
-  const date = new Date(
-    Math.floor(Date.now() / 1000) * 1000 + SESSION_LIFETIME_MS,
-  );
+  const date = new Date(Math.floor(Date.now() / 1000) * 1000 + SESSION_LIFETIME_MS);
   return date;
 }
 
@@ -39,9 +33,7 @@ export async function createSession(userId: string) {
   return { token, expiresAt };
 }
 
-export async function validateSessionToken(
-  token: string,
-): Promise<AuthSession | null> {
+export async function validateSessionToken(token: string): Promise<AuthSession | null> {
   const tokenRegex = /^[A-Za-z0-9_-]{43}$/;
   if (!tokenRegex.test(token)) return null;
 

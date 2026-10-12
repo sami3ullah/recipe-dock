@@ -21,9 +21,7 @@ export const usersTable = sqliteTable(
       .default(sql`(unixepoch())`)
       .$onUpdate(() => new Date()),
   },
-  (t) => [
-    check("users_dob_valid", sql`date(${t.dateOfBirth}) IS ${t.dateOfBirth}`),
-  ],
+  (t) => [check("users_dob_valid", sql`date(${t.dateOfBirth}) IS ${t.dateOfBirth}`)],
 );
 
 export const sessionsTable = sqliteTable(

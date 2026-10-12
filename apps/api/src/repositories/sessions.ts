@@ -2,18 +2,13 @@ import { eq } from "drizzle-orm";
 import { db } from "../db/db.js";
 import { sessionsTable, usersTable } from "../db/schema.js";
 
-type Session = Pick<
-  typeof sessionsTable.$inferInsert,
-  "id" | "userId" | "expiresAt"
->;
+type Session = Pick<typeof sessionsTable.$inferInsert, "id" | "userId" | "expiresAt">;
 
 export async function addSession(session: Session): Promise<void> {
   await db.insert(sessionsTable).values(session);
 }
 
-export async function findSessionById(
-  sessionId: string,
-): Promise<Session | null> {
+export async function findSessionById(sessionId: string): Promise<Session | null> {
   const [session] = await db
     .select({
       id: sessionsTable.id,

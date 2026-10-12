@@ -1,0 +1,32 @@
+{
+  "name": "@dish-book/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "studio": "drizzle-kit studio",
+    "db:seed": "pnpm tsx src/db/seed.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
+  },
+  "packageManager": "pnpm@10.13.1",
+  "engines": {
+    "node": ">=24.21.0"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.3",
+    "@libsql/client": "^0.18.0",
+    "dotenv": "^18.0.7",
+    "drizzle-orm": "1.0.0-rc.4",
+    "hono": "^4.13.13"
+  },
+  "devDependencies": {
+    "@faker-js/faker": "^10.6.0",
+    "@types/node": "^26.1.1",
+    "drizzle-kit": "1.0.0-rc.4",
+    "tsx": "^4.23.0",
+    "typescript": "catalog:"
+  }
+}

@@ -1,7 +1,8 @@
 import { serve } from "@hono/node-server";
 import { app } from "./app.js";
+import { env } from "./config.js";
 
-const server = serve(app, (info) => {
+const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(`Server listening on http://localhost:${info.port}`);
 });
 

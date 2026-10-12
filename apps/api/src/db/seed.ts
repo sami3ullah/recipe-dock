@@ -25,4 +25,4 @@ async function insertFakeDataIntoDb() {
   await db.insert(usersTable).values(users);
 }
 
-insertFakeDataIntoDb();
+await insertFakeDataIntoDb();

@@ -1,8 +1,4 @@
-import "dotenv/config";
 import { drizzle } from "drizzle-orm/libsql";
+import { env } from "../config.js";
 
-const url = process.env.DB_FILE_NAME;
-
-if (!url) throw new Error("Database URL is missing");
-
-export const db = drizzle(url);
+export const db = drizzle(env.DB_FILE_NAME);

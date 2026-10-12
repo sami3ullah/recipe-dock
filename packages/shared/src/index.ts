@@ -1,1 +1,1 @@
-// export * from './auth.js'
+export type * from "./errors.js";

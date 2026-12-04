@@ -1,0 +1,519 @@
+<!doctype html>
+<!--
+  PROTOTYPE - THROWAWAY. Never merge into main.
+  Question: How should search and filters look and behave on a phone (and on desktop)?
+  Ticket: https://github.com/sami3ullah/recipe-dock/issues/21
+  Plan: four structurally different variants on one page, switchable via ?variant=A|B|C|D,
+  each viewable in a phone frame or desktop width via ?device=phone|desktop.
+  Plain HTML/CSS/JS, in-memory data, no build: double-click to open.
+  Givens (from issue #13): one search over Published Recipes the Member can see, every typed
+  word must match the start of a word in title, Ingredient names, Tags or author name; ranked
+  own > Group > Public; limited to the Group on a Group Page; Drafts never searched; the only
+  filter is Total Time (Any / Under 15 / Under 30 / Under 1 h / 1-2 h / Over 2 h), on every list.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>PROTOTYPE - search and filters</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 16px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; background: #e7e2da; color: #2a241f; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+
+  /* ---------- stage / device frame ---------- */
+  #stage { position: fixed; inset: 0 0 64px 0; display: flex; align-items: center; justify-content: center; }
+  .frame { position: relative; background: #fbf8f4; overflow: hidden; }
+  .frame.phone { width: 390px; height: min(820px, 100%); border-radius: 36px; border: 10px solid #1c1917; box-shadow: 0 20px 60px #0004; }
+  .frame.desktop { width: 100%; height: 100%; }
+  @media (max-width: 600px) { /* on a real phone, fill the screen */
+    #stage { inset: 0 0 56px 0; }
+    .frame.phone, .frame.desktop { width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; }
+  }
+
+  /* ---------- app shell (container queries: layout follows the frame, not the window) ---------- */
+  .app { container-type: inline-size; height: 100%; position: relative; }
+  .layout { display: flex; flex-direction: column; height: 100%; position: relative; }
+  .side { display: none; }
+  .main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .top { padding: 12px 16px 8px; background: #fbf8f4; border-bottom: 1px solid #eee6dc; }
+  .scroll { flex: 1; overflow: auto; padding: 4px 0 96px; }
+  .tabbar { display: flex; border-top: 1px solid #e4dbd0; background: #fff; padding-bottom: env(safe-area-inset-bottom); }
+  .tabbar button { flex: 1; min-height: 60px; border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; color: #7a6d62; }
+  .tabbar button .ic { font-size: 22px; line-height: 1; }
+  .tabbar button.on { color: #b4441c; font-weight: 600; }
+  .fab { position: absolute; right: 16px; bottom: 76px; width: 60px; height: 60px; border-radius: 30px; border: 0; background: #b4441c; color: #fff; font-size: 30px; box-shadow: 0 6px 16px #b4441c55; z-index: 5; }
+
+  h1 { font-size: 24px; margin: 4px 0 10px; display: flex; align-items: center; gap: 8px; }
+  h1 .back { border: 0; background: none; font-size: 24px; width: 44px; height: 44px; margin-left: -10px; }
+  .iconbtn { width: 48px; height: 48px; border-radius: 24px; border: 1px solid #e0d6ca; background: #fff; font-size: 20px; position: relative; flex: none; }
+  .iconbtn .dot { position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 5px; background: #b4441c; border: 2px solid #fff; }
+
+  .searchbox { flex: 1; display: flex; align-items: center; gap: 8px; height: 48px; border-radius: 24px; background: #fff; border: 1px solid #e0d6ca; padding: 0 6px 0 16px; min-width: 0; }
+  .searchbox input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; height: 100%; font-size: 16px; }
+  .searchbox .clear { border: 0; background: #eee6dc; width: 32px; height: 32px; border-radius: 16px; font-size: 14px; flex: none; }
+  .searchbox:focus-within { border-color: #b4441c; box-shadow: 0 0 0 3px #b4441c22; }
+  .row-flex { display: flex; gap: 8px; align-items: center; }
+
+  .chip { min-height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid #d9cdbf; background: #fff; white-space: nowrap; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; }
+  .chip.on { background: #2a241f; color: #fff; border-color: #2a241f; }
+  .chip.active { background: #fbe3d6; border-color: #e7b597; color: #8a3214; font-weight: 600; }
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 10px 16px 4px; margin: 0 -16px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+
+  /* ---------- lists ---------- */
+  .listhead { padding: 10px 16px 4px; font-size: 14px; color: #7a6d62; }
+  .rec { display: flex; gap: 12px; padding: 10px 16px; align-items: center; }
+  .cover { width: 64px; height: 64px; border-radius: 14px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 32px; }
+  .info { min-width: 0; flex: 1; }
+  .title { font-weight: 600; font-size: 17px; }
+  .meta { color: #7a6d62; font-size: 14px; margin-top: 2px; }
+  .hint { color: #8a3214; font-size: 13px; margin-top: 2px; }
+  .badge { font-size: 12px; font-weight: 600; background: #f3e3a8; color: #6b5200; padding: 1px 8px; border-radius: 10px; margin-left: 4px; vertical-align: 2px; }
+  mark { background: #fde1a8; color: inherit; border-radius: 3px; }
+  .empty { padding: 40px 24px; text-align: center; color: #7a6d62; }
+  .empty button { margin-top: 12px; }
+  .group { display: flex; gap: 12px; align-items: center; padding: 12px 16px; width: 100%; border: 0; background: none; text-align: left; min-height: 72px; }
+  .group .cover { background: #e9efe2; }
+
+  /* ---------- A: bottom sheet ---------- */
+  .backdrop { position: absolute; inset: 0; background: #0005; z-index: 20; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 20px 20px 0 0; padding: 8px 16px 20px; z-index: 21; box-shadow: 0 -8px 30px #0002; }
+  .sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: #d9cdbf; margin: 4px auto 12px; }
+  .sheet h2 { font-size: 18px; margin: 0 0 8px; }
+  .opt { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; border: 0; border-bottom: 1px solid #f0e9e0; background: none; font-size: 17px; padding: 0 4px; }
+  .opt .cnt { color: #a39486; font-size: 14px; }
+  .opt.on { font-weight: 700; color: #b4441c; }
+  .primary { width: 100%; min-height: 52px; border: 0; border-radius: 26px; background: #b4441c; color: #fff; font-size: 17px; font-weight: 600; margin-top: 14px; }
+  .ghost { min-height: 44px; border: 0; background: none; color: #b4441c; font-weight: 600; padding: 0 12px; }
+
+  /* ---------- C: dedicated search screen ---------- */
+  .sscreen { position: absolute; inset: 0; background: #fbf8f4; z-index: 30; display: flex; flex-direction: column; }
+  .sscreen .shead { padding: 12px 16px 8px; border-bottom: 1px solid #eee6dc; }
+  .scope { font-size: 14px; color: #7a6d62; margin: 8px 2px 0; }
+  .tgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .tgrid .chip { justify-content: center; padding: 0 6px; min-height: 48px; border-radius: 12px; font-size: 14px; }
+  .sbody { flex: 1; overflow: auto; padding-bottom: 40px; }
+  .seclabel { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: #a39486; padding: 14px 16px 4px; }
+  .recent { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 16px; }
+  .fakesearch { flex: 1; height: 48px; border-radius: 24px; border: 1px solid #e0d6ca; background: #fff; text-align: left; padding: 0 16px; color: #a39486; }
+
+  .sscreen .panel { display: flex; flex-direction: column; height: 100%; width: 100%; }
+
+  /* ---------- D: thumb dock ---------- */
+  .dock { position: absolute; left: 0; right: 0; bottom: 60px; padding: 8px 12px; display: flex; gap: 8px; background: linear-gradient(#fbf8f400, #fbf8f4 30%); z-index: 6; }
+  .dock .searchbox { box-shadow: 0 4px 14px #0001; }
+  .dial { position: absolute; right: 12px; bottom: 128px; z-index: 22; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+  .dial .chip { min-height: 48px; font-size: 16px; box-shadow: 0 4px 12px #0002; }
+  .timebtn { height: 48px; border-radius: 24px; border: 1px solid #e0d6ca; background: #fff; padding: 0 14px; white-space: nowrap; flex: none; font-size: 15px; box-shadow: 0 4px 14px #0001; }
+  .timebtn.active { background: #fbe3d6; border-color: #e7b597; color: #8a3214; font-weight: 600; }
+  .d-desktop-only { display: none; }
+
+  /* ---------- desktop ---------- */
+  @container (min-width: 800px) {
+    .layout { flex-direction: row; }
+    .side { display: flex; flex-direction: column; gap: 4px; width: 248px; flex: none; padding: 20px 14px; border-right: 1px solid #eee6dc; background: #f6f1ea; overflow: auto; }
+    .side .logo { font-weight: 800; font-size: 20px; padding: 0 10px 16px; }
+    .side .create { min-height: 48px; border: 0; border-radius: 24px; background: #b4441c; color: #fff; font-weight: 600; margin-bottom: 14px; }
+    .side .nav { min-height: 44px; border: 0; background: none; text-align: left; padding: 0 12px; border-radius: 10px; display: flex; gap: 10px; align-items: center; }
+    .side .nav.on { background: #fff; font-weight: 600; color: #b4441c; }
+    .tabbar, .fab, .fabmini, .dock, .dial { display: none !important; }
+    .top { padding: 20px 32px 12px; }
+    .top-inner, .results-inner { max-width: 980px; }
+    .scroll { padding: 8px 16px 40px; }
+    .results-inner { display: grid; grid-template-columns: repeat(2, 1fr); }
+    .results-inner > .listhead, .results-inner > .empty { grid-column: 1 / -1; }
+    .chips { overflow: visible; flex-wrap: wrap; margin: 0; padding: 10px 0 4px; }
+    /* A: sheet becomes a popover */
+    .backdrop { background: transparent; }
+    .sheet { left: auto; right: 32px; top: 80px; bottom: auto; width: 320px; border-radius: 14px; }
+    .sheet .grab { display: none; }
+    /* B: chips sit beside the search box */
+    .b-desk { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+    .b-desk .searchbox { max-width: 420px; }
+    .b-desk .chips { padding: 0; }
+    /* C: search screen becomes a command palette */
+    .sscreen { inset: 0; background: #0004; align-items: center; padding-top: 60px; }
+    .sscreen .panel { width: 680px; height: auto; max-height: 80%; background: #fbf8f4; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 20px 60px #0003; }
+    .sscreen .sbody .results-inner { grid-template-columns: 1fr; }
+    .tgrid { grid-template-columns: repeat(6, 1fr); }
+    /* D: search and Total Time live in the sidebar */
+    .d-desktop-only { display: block; }
+    .d-side-search { margin: 14px 0 6px; }
+    .d-side-search .searchbox { height: 44px; }
+    .d-side-time .opt { min-height: 40px; font-size: 15px; border: 0; border-radius: 8px; padding: 0 12px; }
+    .d-side-time .opt.on { background: #fff; }
+  }
+
+  /* ---------- prototype chrome (not part of the design) ---------- */
+  #switcher { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 1000; display: flex; align-items: center; gap: 4px; background: #111; color: #fff; border-radius: 26px; padding: 5px; box-shadow: 0 6px 20px #0006; font: 13px system-ui, sans-serif; white-space: nowrap; }
+  #switcher button { background: #333; color: #fff; border: 0; height: 34px; min-width: 34px; border-radius: 17px; padding: 0 10px; }
+  #switcher button.on { background: #f5c542; color: #111; font-weight: 700; }
+  #switcher .lbl { padding: 0 10px; min-width: 190px; text-align: center; }
+  #state { position: fixed; top: 10px; right: 10px; z-index: 1000; background: #111d; color: #cfe; font: 11px/1.5 ui-monospace, monospace; padding: 6px 10px; border-radius: 8px; max-width: 360px; white-space: pre-wrap; pointer-events: none; }
+  #notes { position: fixed; top: 10px; left: 10px; z-index: 1000; background: #fffd; font-size: 12px; padding: 8px 12px; border-radius: 8px; max-width: 300px; box-shadow: 0 2px 8px #0002; }
+  body.desk #state, body.desk #notes, body.hidenotes #notes, body.hidenotes #state { display: none; }
+  body.desk.shownotes #notes { display: block; top: auto; bottom: 64px; }
+  @media (max-width: 1100px) { #state, #notes { display: none; } body.shownotes #notes { display: block; } }
+</style>
+</head>
+<body>
+<div id="stage"><div class="frame" id="frame"><div class="app" id="app"></div></div></div>
+<div id="notes"></div>
+<div id="state"></div>
+<div id="switcher"></div>
+
+<script>
+/* ======================= fake data ======================= */
+const ME = 'Sana Malik';
+const GROUPS = { g1: { name: 'Malik Family', emoji: '🏠', members: 9 }, g2: { name: 'Office Lunch Club', emoji: '🥡', members: 14 } };
+const MY_GROUPS = ['g1', 'g2'];
+const PALETTE = ['#f7e1cf', '#e3efd9', '#f3dbe0', '#dbe7f3', '#f5ecc9', '#e6def3'];
+// [id, title, author, visibility, groups, tags, ingredients, minutes|null, publishedDaysAgo|null(=Draft), editedDaysAgo, emoji]
+const RAW = [
+  [1, 'Chicken Biryani', ME, 'group', ['g1'], ['spicy', 'festive'], ['basmati rice', 'chicken', 'yogurt', 'fried onions', 'biryani masala', 'saffron', 'mint'], 90, 40, 2, '🍛'],
+  [2, 'Daal Chawal', ME, 'private', [], ['everyday'], ['masoor daal', 'rice', 'garlic', 'cumin seeds', 'ghee'], 45, 60, 9, '🥣'],
+  [3, 'Aloo Paratha', ME, 'public', [], ['everyday'], ['wheat flour', 'potatoes', 'green chillies', 'ghee', 'ajwain'], 45, 20, 20, '🫓'],
+  [4, 'Masala Chai', ME, 'public', [], ['drink', 'quick'], ['black tea', 'milk', 'cardamom', 'ginger', 'sugar'], 15, 12, 12, '☕'],
+  [5, "Nani's Nihari", ME, 'private', [], ['festive'], ['beef shank', 'nihari masala', 'wheat flour', 'ginger'], null, null, 0, '🍲'],
+  [6, 'Shami Kebab', ME, 'private', [], ['snack'], ['beef mince', 'chana daal', 'eggs', 'mint'], 120, null, 1, '🧆'],
+  [7, 'Gajar ka Halwa', ME, 'group', ['g1'], ['sweet', 'dessert', 'festive'], ['carrots', 'milk', 'sugar', 'ghee', 'cardamom', 'pistachios'], 120, 70, 30, '🥕'],
+  [8, 'Chicken Karahi', 'Rukhsana Malik', 'group', ['g1'], ['spicy'], ['chicken', 'tomatoes', 'ginger', 'garlic', 'green chillies', 'black pepper'], 45, 5, 5, '🍗'],
+  [9, 'Haleem', 'Rukhsana Malik', 'group', ['g1'], ['festive'], ['wheat', 'barley', 'lentils', 'beef', 'garam masala', 'fried onions'], 180, 33, 33, '🥘'],
+  [10, 'Kheer', 'Rukhsana Malik', 'group', ['g1'], ['sweet', 'dessert'], ['rice', 'milk', 'sugar', 'cardamom', 'almonds'], 75, 15, 15, '🍚'],
+  [11, 'Chana Chaat', 'Bilal Ahmed', 'group', ['g2'], ['snack', 'quick', 'vegetarian'], ['chickpeas', 'potatoes', 'onion', 'tamarind chutney', 'chaat masala'], 15, 3, 3, '🥗'],
+  [12, 'Shakshuka', 'Lena Hoffmann', 'public', ['g2'], ['vegetarian', 'everyday'], ['eggs', 'tomatoes', 'red pepper', 'onion', 'cumin', 'feta'], 30, 8, 8, '🍳'],
+  [13, 'Overnight Oats', 'Tom Becker', 'group', ['g2'], ['quick', 'sweet'], ['rolled oats', 'milk', 'chia seeds', 'honey', 'berries'], 15, 25, 25, '🥣'],
+  [14, 'Lemon Rice', 'Priya Nair', 'public', [], ['vegetarian', 'quick'], ['rice', 'lemon', 'curry leaves', 'mustard seeds', 'peanuts', 'turmeric'], 30, 1, 1, '🍋'],
+  [15, 'Appam with Stew', 'Priya Nair', 'public', [], ['festive'], ['rice', 'coconut milk', 'yeast', 'potatoes', 'carrots', 'curry leaves'], 180, 9, 9, '🥥'],
+  [16, 'Butter Chicken', 'Fatima Zaidi', 'public', [], [], ['chicken', 'butter', 'tomatoes', 'cream', 'kasuri methi', 'garam masala'], 60, 2, 2, '🍲'],
+  [17, 'Rose Falooda', 'Fatima Zaidi', 'public', [], ['drink', 'sweet', 'dessert'], ['rose syrup', 'milk', 'vermicelli', 'basil seeds', 'ice cream'], 30, 18, 18, '🌹'],
+  [18, 'Apfelstrudel', 'Lena Hoffmann', 'public', [], ['baking', 'dessert'], ['apples', 'filo pastry', 'butter', 'raisins', 'cinnamon', 'breadcrumbs'], 105, 6, 6, '🍎'],
+  [19, 'Fluffy Pancakes', 'Tom Becker', 'public', [], ['sweet', 'everyday'], ['flour', 'milk', 'eggs', 'baking powder', 'butter', 'maple syrup'], 30, 11, 11, '🥞'],
+  [20, 'Chicken Pulao', 'Bilal Ahmed', 'public', [], ['everyday'], ['chicken', 'basmati rice', 'whole spices', 'onion', 'yogurt'], 75, 4, 4, '🍚'],
+  [21, 'Spicy Chickpea Curry', 'Lena Hoffmann', 'public', [], ['spicy', 'vegetarian'], ['chickpeas', 'tomatoes', 'onion', 'garam masala', 'spinach'], 45, 14, 14, '🫘'],
+  [22, 'Zarda', 'Rukhsana Malik', 'public', ['g1'], ['sweet', 'festive'], ['basmati rice', 'sugar', 'raisins', 'ghee', 'cardamom'], 60, 22, 22, '🍯'],
+  [23, 'Pakoras', ME, 'group', ['g2'], ['snack', 'quick'], ['gram flour', 'onion', 'potatoes', 'green chillies', 'ajwain'], 30, 7, 7, '🍤'],
+  [24, 'Mango Lassi', 'Priya Nair', 'public', [], ['drink', 'quick'], ['mango', 'yogurt', 'milk', 'cardamom'], 15, 0, 0, '🥭'],
+  [25, 'Sourdough Bread', 'Tom Becker', 'public', [], ['baking'], ['bread flour', 'sourdough starter', 'salt', 'water'], 180, 27, 27, '🍞'],
+];
+const RECIPES = RAW.map(([id, title, author, vis, groups, tags, ings, mins, pub, edited, emoji]) =>
+  ({ id, title, author, vis, groups, tags, ings, mins, pub, edited, emoji, draft: pub === null, color: PALETTE[id % PALETTE.length] }));
+const FAVS = [8, 14, 18, 10, 16, 24]; // most recently favorited first
+
+const TIMES = [
+  { k: 'any', label: 'Any time', short: 'Any', test: () => true },
+  { k: 'u15', label: 'Under 15 min', short: '< 15 min', test: m => m <= 15 },
+  { k: 'u30', label: 'Under 30 min', short: '< 30 min', test: m => m <= 30 },
+  { k: 'u60', label: 'Under 1 h', short: '< 1 h', test: m => m <= 60 },
+  { k: 'h12', label: '1-2 h', short: '1-2 h', test: m => m > 60 && m <= 120 },
+  { k: 'o2', label: 'Over 2 h', short: '2 h +', test: m => m > 120 },
+];
+const timeOf = k => TIMES.find(t => t.k === k);
+const TABS = [
+  { k: 'mine', label: 'My Recipes', ic: '📖' },
+  { k: 'favs', label: 'Favorites', ic: '♥' },
+  { k: 'groups', label: 'Groups', ic: '👥' },
+  { k: 'explore', label: 'Explore', ic: '🧭' },
+];
+
+/* ======================= domain-ish logic ======================= */
+const fmt = m => m == null ? 'no time yet' : m > 120 ? '2+ h' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+const words = s => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const visible = r => r.author === ME || r.vis === 'public' || r.groups.some(g => MY_GROUPS.includes(g));
+const rankOf = r => r.author === ME ? 0 : r.groups.some(g => MY_GROUPS.includes(g)) ? 1 : 2;
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function matchRecipe(r, tokens) {
+  const fields = [
+    ['title', [r.title]], ['Ingredient', r.ings], ['Tag', r.tags], ['author', [r.author]],
+  ];
+  const hints = [];
+  for (const t of tokens) {
+    let hit = null;
+    for (const [kind, vals] of fields) {
+      const v = vals.find(v => words(v).some(w => w.startsWith(t)));
+      if (v) { hit = [kind, v]; break; }
+    }
+    if (!hit) return null;
+    if (hit[0] !== 'title') hints.push(hit[0] === 'author' ? `by ${hit[1]}` : `${hit[0]}: ${hit[1]}`);
+  }
+  return { hints: [...new Set(hints)] };
+}
+
+// The list a view shows, before the Total Time filter.
+function baseList(view) {
+  const tokens = words(view.query || '');
+  if (tokens.length) {
+    let pool = RECIPES.filter(r => !r.draft && visible(r));
+    if (view.group) pool = pool.filter(r => r.groups.includes(view.group));
+    const hits = [];
+    for (const r of pool) { const m = matchRecipe(r, tokens); if (m) hits.push({ r, hints: m.hints }); }
+    hits.sort((a, b) => rankOf(a.r) - rankOf(b.r) || a.r.pub - b.r.pub);
+    return { kind: 'search', items: hits, tokens };
+  }
+  if (view.group) return { kind: 'list', items: RECIPES.filter(r => !r.draft && r.groups.includes(view.group)).sort((a, b) => a.pub - b.pub).map(r => ({ r })) };
+  if (view.tab === 'mine') return { kind: 'list', items: RECIPES.filter(r => r.author === ME).sort((a, b) => a.edited - b.edited).map(r => ({ r })) };
+  if (view.tab === 'favs') return { kind: 'list', items: FAVS.map(id => ({ r: RECIPES.find(r => r.id === id) })) };
+  if (view.tab === 'explore') return { kind: 'list', items: RECIPES.filter(r => !r.draft && r.vis === 'public').sort((a, b) => a.pub - b.pub).map(r => ({ r })) };
+  return { kind: 'groups', items: [] };
+}
+function applyTime(items, k) { const t = timeOf(k); return k === 'any' ? items : items.filter(({ r }) => r.mins != null && t.test(r.mins)); }
+function countFor(view, k) { const b = baseList(view); return b.kind === 'groups' ? 0 : applyTime(b.items, k).length; }
+
+function listName(view) { return view.group ? GROUPS[view.group].name : TABS.find(t => t.k === view.tab).label; }
+function placeholder(view) { return view.group ? `Search ${GROUPS[view.group].name}` : 'Search Recipes, Ingredients, Tags, people'; }
+function filterable(view) { return !!(view.query.trim() || view.group || view.tab !== 'groups'); }
+
+/* ======================= rendering helpers ======================= */
+function hl(text, tokens) {
+  if (!tokens || !tokens.length) return esc(text);
+  let out = esc(text);
+  for (const t of tokens) out = out.replace(new RegExp(`(^|[^a-z0-9])(${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'), '$1<mark>$2</mark>');
+  return out;
+}
+function visLabel(r) {
+  if (r.vis === 'private') return '🔒 Private';
+  if (r.vis === 'public') return '🌐 Public';
+  return '👥 ' + r.groups.map(g => GROUPS[g].name).join(', ');
+}
+function recRow({ r, hints }, tokens) {
+  return `<div class="rec">
+    <div class="cover" style="background:${r.color}">${r.emoji}</div>
+    <div class="info">
+      <div class="title">${hl(r.title, tokens)}${r.draft ? '<span class="badge">Draft</span>' : ''}</div>
+      <div class="meta">${r.author === ME ? 'You' : esc(r.author)} · ⏱ ${fmt(r.mins)} · ${visLabel(r)}</div>
+      ${hints && hints.length ? `<div class="hint">${hl(hints.join(' · '), tokens)}</div>` : ''}
+    </div></div>`;
+}
+function groupRows() {
+  return MY_GROUPS.map(g => `<button class="group" data-act="group:${g}">
+    <div class="cover">${GROUPS[g].emoji}</div>
+    <div class="info"><div class="title">${GROUPS[g].name}</div>
+    <div class="meta">${GROUPS[g].members} members · ${RECIPES.filter(r => !r.draft && r.groups.includes(g)).length} Recipes</div></div>
+    <span style="font-size:22px;color:#a39486">›</span></button>`).join('');
+}
+// Shared list renderer: returns html for a view (tab/group/query/time).
+function listHtml(view, { showHead = true } = {}) {
+  const b = baseList(view);
+  if (b.kind === 'groups') return `<div class="results-inner">${groupRows()}</div>`;
+  const items = applyTime(b.items, view.time);
+  const t = timeOf(view.time);
+  let head = '';
+  if (showHead) {
+    if (b.kind === 'search') head = `${items.length} Recipe${items.length === 1 ? '' : 's'} for “${esc(view.query.trim())}”${view.group ? ` in ${GROUPS[view.group].name}` : ''}${view.time !== 'any' ? ` · ${t.label.toLowerCase()}` : ''}`;
+    else if (view.time !== 'any') head = `${items.length} of ${b.items.length} · ${t.label.toLowerCase()}`;
+  }
+  let body;
+  if (!items.length) {
+    const without = b.items.length;
+    body = `<div class="empty">${b.kind === 'search' && !without
+      ? `No Recipes match “${esc(view.query.trim())}”.<br><small>Search looks at titles, Ingredients, Tags and people. Words must match from the start.</small>`
+      : `Nothing ${t.label.toLowerCase()} here.<br><button class="chip" data-act="time:any">Show all ${without}</button>`}</div>`;
+  } else body = items.map(i => recRow(i, b.tokens)).join('');
+  return `<div class="results-inner">${head ? `<div class="listhead">${head}</div>` : ''}${body}</div>`;
+}
+function searchInput(view, extra = '') {
+  return `<label class="searchbox"><span>🔍</span>
+    <input class="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="${placeholder(view)}" value="${esc(view.query)}" ${extra} />
+    ${view.query ? '<button class="clear" data-act="clearq" aria-label="Clear">✕</button>' : ''}</label>`;
+}
+function titleBar(view, right = '') {
+  const back = view.group ? '<button class="back" data-act="back" aria-label="Back">‹</button>' : '';
+  return `<h1>${back}<span style="flex:1">${listName(view)}</span>${right}</h1>`;
+}
+function sideNav(view, extra = '') {
+  return `<aside class="side"><div class="logo">🍽 Recipe Dock</div>
+    <button class="create">＋ New Recipe</button>
+    ${TABS.map(t => `<button class="nav ${view.tab === t.k ? 'on' : ''}" data-act="tab:${t.k}"><span>${t.ic}</span>${t.label}</button>`).join('')}
+    ${extra}</aside>`;
+}
+function tabBar(view) {
+  return `<nav class="tabbar">${TABS.map(t => `<button class="${view.tab === t.k ? 'on' : ''}" data-act="tab:${t.k}"><span class="ic">${t.ic}</span>${t.label}</button>`).join('')}</nav>`;
+}
+function timeChips(view, cls = 'chip') {
+  return TIMES.map(t => `<button class="${cls} ${view.time === t.k ? (t.k === 'any' ? 'on' : 'on') : ''}" data-act="time:${t.k === view.time && t.k !== 'any' ? 'any' : t.k}">${t.k === 'any' ? '⏱ ' : ''}${t.label}</button>`).join('');
+}
+
+/* ======================= variants ======================= */
+// Each variant: shell(view) -> full html (rendered on navigation), dyn(view) -> {selector: html} (re-rendered on typing / filter change).
+const VARIANTS = {
+  A: {
+    name: 'Filter button + bottom sheet',
+    notes: 'Search bar on top with a filter button. Tapping it opens a bottom sheet (popover on desktop) with Total Time choices and live counts. The active filter shows as a removable chip under the search bar.',
+    shell: v => `<div class="layout">${sideNav(v)}
+      <main class="main"><header class="top"><div class="top-inner">
+        ${titleBar(v)}
+        <div class="row-flex">${searchInput(v)}<span id="a-btn"></span></div>
+        <div id="a-chip"></div></div></header>
+        <div class="scroll" id="results"></div></main>
+      ${tabBar(v)}<button class="fab" aria-label="New Recipe">＋</button>
+      <div id="a-sheet"></div></div>`,
+    dyn: v => ({
+      '#a-btn': filterable(v) ? `<button class="iconbtn" data-act="sheet" aria-label="Filter">⚙︎${v.time !== 'any' ? '<span class="dot"></span>' : ''}</button>` : '',
+      '#a-chip': filterable(v) && v.time !== 'any' ? `<div class="chips"><button class="chip active" data-act="time:any">⏱ ${timeOf(v.time).label} ✕</button></div>` : '',
+      '#results': listHtml(v),
+      '#a-sheet': v.sheet ? `<div class="backdrop" data-act="unsheet"></div><div class="sheet"><div class="grab"></div>
+          <div class="row-flex"><h2 style="flex:1">Total Time</h2>${v.time !== 'any' ? '<button class="ghost" data-act="time:any">Reset</button>' : ''}</div>
+          ${TIMES.map(t => `<button class="opt ${v.time === t.k ? 'on' : ''}" data-act="time:${t.k}"><span>${v.time === t.k ? '● ' : '○ '}${t.label}</span><span class="cnt">${countFor(v, t.k)}</span></button>`).join('')}
+          <button class="primary" data-act="unsheet">Show ${countFor(v, v.time)} Recipes</button></div>` : '',
+    }),
+  },
+  B: {
+    name: 'Always-visible chip row',
+    notes: 'Total Time choices are a scrollable chip row under the search bar, always visible, one tap to apply. Tap the selected chip again to clear. On desktop the chips sit beside the search box.',
+    shell: v => `<div class="layout">${sideNav(v)}
+      <main class="main"><header class="top"><div class="top-inner">
+        ${titleBar(v)}
+        <div class="b-desk">${searchInput(v)}<div id="b-chips"></div></div></div></header>
+        <div class="scroll" id="results"></div></main>
+      ${tabBar(v)}<button class="fab" aria-label="New Recipe">＋</button></div>`,
+    dyn: v => ({
+      '#b-chips': filterable(v) ? `<div class="chips">${timeChips(v)}</div>` : '',
+      '#results': listHtml(v),
+    }),
+  },
+  C: {
+    name: 'Dedicated search screen',
+    notes: 'Lists stay clean for browsing. A search field (or the 🔍) opens a full search screen (command palette on desktop) holding the query, the Total Time grid and results. With no query typed, it filters the list you came from. A small chip on the list shows a filter is on.',
+    shell: v => `<div class="layout">${sideNav(v)}
+      <main class="main"><header class="top"><div class="top-inner">
+        ${titleBar(v)}
+        <div class="row-flex"><button class="fakesearch" data-act="ssopen">🔍&nbsp; ${placeholder(v)}</button></div>
+        <div id="c-chip"></div></div></header>
+        <div class="scroll" id="results"></div></main>
+      ${tabBar(v)}<button class="fab" aria-label="New Recipe">＋</button>
+      ${v.ss ? `<div class="sscreen" data-act="ssbackdrop"><div class="panel">
+        <div class="shead"><div class="row-flex"><button class="iconbtn" style="border:0" data-act="ssclose" aria-label="Back">‹</button>${searchInput(v, 'autofocus')}</div>
+          <div class="scope" id="c-scope"></div>
+          <div class="tgrid" id="c-grid"></div></div>
+        <div class="sbody" id="c-results"></div></div></div>` : ''}</div>`,
+    dyn: v => {
+      const out = {
+        '#c-chip': filterable(v) && v.time !== 'any' ? `<div class="chips"><button class="chip active" data-act="time:any">⏱ ${timeOf(v.time).label} ✕</button></div>` : '',
+        '#results': listHtml({ ...v, query: '' }),
+      };
+      if (v.ss) {
+        const q = v.query.trim();
+        out['#c-scope'] = q ? `Searching ${v.group ? GROUPS[v.group].name : 'all Recipes you can see'}` : (filterable(v) ? `No search yet, so Total Time filters <b>${listName(v)}</b>` : 'Type to search all Recipes you can see');
+        out['#c-grid'] = filterable(v) ? TIMES.map(t => `<button class="chip ${v.time === t.k ? 'on' : ''}" data-act="time:${t.k}">${t.label}</button>`).join('') : '';
+        out['#c-results'] = q || (filterable(v) && v.time !== 'any') ? listHtml(v)
+          : `<div class="seclabel">Recent searches</div><div class="recent">${['chicken', 'chai', 'nani'].map(s => `<button class="chip" data-act="q:${s}">🕘 ${s}</button>`).join('')}</div>
+             <div class="seclabel">Tags</div><div class="recent">${['quick', 'spicy', 'sweet', 'vegetarian', 'dessert', 'snack', 'baking', 'drink', 'festive', 'everyday'].map(s => `<button class="chip" data-act="q:${s}">${s}</button>`).join('')}</div>`;
+      }
+      return out;
+    },
+  },
+  D: {
+    name: 'Thumb dock at the bottom',
+    notes: 'Search lives at the bottom, just above the tabs, where the thumb already is (and where the keyboard pushes it). The ⏱ button opens Total Time as a stack of big buttons right under the thumb. On desktop, search and Total Time move into the sidebar.',
+    shell: v => `<div class="layout">${sideNav(v, `<div class="d-desktop-only"><div class="d-side-search">${searchInput(v)}</div><div class="d-side-time" id="d-side"></div></div>`)}
+      <main class="main"><header class="top"><div class="top-inner">
+        ${titleBar(v, '<button class="iconbtn fabmini" aria-label="New Recipe" style="background:#b4441c;color:#fff;border:0">＋</button>')}
+        <div id="d-chip"></div></div></header>
+        <div class="scroll" id="results" style="padding-bottom:140px"></div></main>
+      <div class="dock">${searchInput(v)}<span id="d-btn"></span></div>
+      <div id="d-dial"></div>${tabBar(v)}</div>`,
+    dyn: v => ({
+      '#d-btn': filterable(v) ? `<button class="timebtn ${v.time !== 'any' ? 'active' : ''}" data-act="dial">⏱ ${v.time === 'any' ? 'Time' : timeOf(v.time).short}</button>` : '',
+      '#d-chip': '',
+      '#results': listHtml(v),
+      '#d-dial': v.dial ? `<div class="backdrop" data-act="undial" style="background:#0003"></div><div class="dial">
+          ${TIMES.slice().reverse().map(t => `<button class="chip ${v.time === t.k ? 'on' : ''}" data-act="time:${t.k}">${t.label} <small style="opacity:.6">${countFor(v, t.k)}</small></button>`).join('')}</div>` : '',
+      '#d-side': filterable(v) ? `<div class="seclabel" style="padding-left:12px">Total Time</div>${TIMES.map(t => `<button class="opt ${v.time === t.k ? 'on' : ''}" data-act="time:${t.k}"><span>${t.label}</span><span class="cnt">${countFor(v, t.k)}</span></button>`).join('')}` : '',
+    }),
+  },
+};
+const KEYS = Object.keys(VARIANTS);
+
+/* ======================= state + wiring ======================= */
+const params = new URLSearchParams(location.search);
+const S = {
+  variant: KEYS.includes(params.get('variant')) ? params.get('variant') : 'A',
+  device: params.get('device') === 'desktop' ? 'desktop' : 'phone',
+  tab: 'mine', group: null, query: '', time: 'any', sheet: false, ss: false, dial: false,
+};
+const app = document.getElementById('app');
+
+function syncUrl() {
+  const p = new URLSearchParams(location.search); p.set('variant', S.variant); p.set('device', S.device);
+  history.replaceState(null, '', '?' + p);
+}
+function full() {
+  syncUrl();
+  document.getElementById('frame').className = 'frame ' + S.device;
+  app.innerHTML = VARIANTS[S.variant].shell(S);
+  dyn();
+  const af = app.querySelector('input[autofocus]'); if (af) { af.focus(); af.setSelectionRange(af.value.length, af.value.length); }
+  renderChrome();
+}
+function dyn() {
+  for (const [sel, html] of Object.entries(VARIANTS[S.variant].dyn(S))) { const el = app.querySelector(sel); if (el) el.innerHTML = html; }
+  // keep every search input (phone dock + desktop sidebar) in sync, without stealing focus
+  app.querySelectorAll('input.q').forEach(i => { if (i !== document.activeElement) i.value = S.query; i.placeholder = placeholder(S); });
+  app.querySelectorAll('.searchbox').forEach(sb => {
+    let c = sb.querySelector('.clear');
+    if (S.query && !c) sb.insertAdjacentHTML('beforeend', '<button class="clear" data-act="clearq" aria-label="Clear">✕</button>');
+    if (!S.query && c) c.remove();
+  });
+  renderState();
+}
+function renderState() {
+  const b = baseList(S); const n = b.kind === 'groups' ? '-' : applyTime(b.items, S.time).length;
+  document.getElementById('state').textContent =
+    `variant=${S.variant} device=${S.device}\ntab=${S.tab} group=${S.group || '-'}\nquery="${S.query}" time=${S.time}\nmode=${b.kind} shown=${n}${b.kind === 'groups' ? '' : ' of ' + b.items.length}\noverlay=${S.sheet ? 'sheet' : S.ss ? 'search-screen' : S.dial ? 'dial' : '-'}`;
+}
+function renderChrome() {
+  const v = VARIANTS[S.variant];
+  document.getElementById('switcher').innerHTML = `
+    <button data-sw="prev" aria-label="Previous variant">◀</button>
+    <span class="lbl">${S.variant} · ${v.name}</span>
+    <button data-sw="next" aria-label="Next variant">▶</button>
+    <button data-sw="phone" class="${S.device === 'phone' ? 'on' : ''}">📱</button>
+    <button data-sw="desktop" class="${S.device === 'desktop' ? 'on' : ''}">🖥</button>
+    <button data-sw="notes" title="Show/hide notes">ⓘ</button>`;
+  document.body.classList.toggle('desk', S.device === 'desktop');
+  document.getElementById('notes').innerHTML = `<b>PROTOTYPE ${S.variant}: ${v.name}</b><br>${v.notes}<br><br><small>Try: search “chick” (own > Group > Public ranking), “ch ma”, “priya”; open Groups › Malik Family and search there; filter on My Recipes (Drafts without time drop out).</small>`;
+  renderState();
+}
+function cycle(d) { const i = KEYS.indexOf(S.variant); S.variant = KEYS[(i + d + KEYS.length) % KEYS.length]; S.sheet = S.ss = S.dial = false; full(); }
+
+document.getElementById('switcher').addEventListener('click', e => {
+  const b = e.target.closest('[data-sw]'); if (!b) return;
+  const a = b.dataset.sw;
+  if (a === 'notes') { document.body.classList.toggle(S.device === 'desktop' || innerWidth <= 1100 ? 'shownotes' : 'hidenotes'); return; }
+  if (a === 'prev') cycle(-1); else if (a === 'next') cycle(1); else { S.device = a; full(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea, [contenteditable]')) { if (e.key === 'Escape') e.target.blur(); return; }
+  if (e.key === 'ArrowLeft') cycle(-1);
+  if (e.key === 'ArrowRight') cycle(1);
+});
+app.addEventListener('input', e => { if (e.target.matches('input.q')) { S.query = e.target.value; dyn(); } });
+app.addEventListener('keydown', e => { if (e.target.matches('input.q') && e.key === 'Enter') e.target.blur(); }); // hide keyboard, keep results
+app.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const [act, arg] = el.dataset.act.split(':');
+  if (act === 'ssbackdrop') { if (e.target === el && S.device === 'desktop') { S.ss = false; full(); } return; }
+  e.preventDefault();
+  switch (act) {
+    case 'tab': S.tab = arg; S.group = null; S.query = ''; S.time = 'any'; S.sheet = S.ss = S.dial = false; return full();
+    case 'group': S.group = arg; S.query = ''; S.time = 'any'; return full();
+    case 'back': S.group = null; S.query = ''; S.time = 'any'; return full();
+    case 'time': S.time = arg; if (S.variant === 'D') S.dial = false; return dyn();
+    case 'clearq': S.query = ''; dyn(); const i = [...app.querySelectorAll('input.q')].find(x => x.offsetParent); if (i) { i.value = ''; i.focus(); } return;
+    case 'q': S.query = arg; const qi = app.querySelector('input.q'); if (qi) qi.value = arg; return dyn();
+    case 'sheet': S.sheet = true; return dyn();
+    case 'unsheet': S.sheet = false; return dyn();
+    case 'dial': S.dial = !S.dial; return dyn();
+    case 'undial': S.dial = false; return dyn();
+    case 'ssopen': S.ss = true; return full();
+    case 'ssclose': S.ss = false; return full();
+  }
+});
+full();
+</script>
+</body>
+</html>

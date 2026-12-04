@@ -111,6 +111,8 @@
   /* ---------- search screen (phone) and suggestions (shared with desktop dropdown) ---------- */
   .sscreen { position: absolute; inset: 0; background: var(--bg); z-index: 30; display: flex; flex-direction: column; }
   .sscreen .shead { padding: calc(var(--safe-top) + 12px) var(--pad) 12px; border-bottom: 1px solid var(--line); }
+  /* field starts on the content's left edge; Cancel sits on the right (thumb side), text flush with the right edge */
+  .sscreen .textbtn.cancel { padding: 0 0 0 8px; }
   .sbody { flex: 1; overflow: auto; padding-bottom: 24px; }
   .seclabel { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); padding: 14px var(--pad) 4px; }
   .srow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 4px var(--pad); border: 0; background: none; text-align: left; cursor: pointer; }
@@ -370,7 +372,7 @@ function suggHtml(v) {
 }
 function searchScreen(v) {
   return `<div class="sscreen">
-    <div class="shead"><div class="mrow">${backBtn('ssclose')}${searchBox(v, 'draft', 'autofocus')}</div></div>
+    <div class="shead"><div class="mrow">${searchBox(v, 'draft', 'autofocus')}<button class="textbtn cancel" data-act="ssclose">Cancel</button></div></div>
     <div class="sbody" data-slot="sugg"></div></div>`;
 }
 function sideNav(v) {

@@ -398,7 +398,7 @@ const VARIANTS = {
     name: 'Final: icon opens search screen',
     notes: 'Smallest header with a title: title and a search icon, then one row of Total Time chips. The icon opens a full search screen with suggestions (Recipes, Tags, Ingredients, people). Submitting shows results back on the list, where the chips still filter them.',
     mhead: v => inResults(v)
-      ? `<div class="mrow">${backBtn('clearsearch')}${queryPill(v)}</div><div class="chips" data-slot="chips"></div>`
+      ? `<div class="mrow">${queryPill(v)}</div><div class="chips" data-slot="chips"></div>`
       : `<div class="mrow">${v.group ? backBtn('back') : ''}<h1 class="title">${listName(v)}</h1>
            <button class="iconbtn" data-act="ssopen" aria-label="Search" style="margin-right:-10px">${I('search')}</button></div>
          <div class="chips" data-slot="chips"></div>`,

@@ -103,10 +103,12 @@
   @container (min-width: 700px) {
     .ov { display: grid; grid-template-columns: minmax(340px, 42%) 1fr; overflow: hidden; }
     .ovleft { position: relative; display: flex; flex-direction: column; overflow: hidden; }
-    .ovhero { height: auto; flex: 1; } .ovhero .emo { font-size: 180px; }
+    .ovhero { height: auto; flex: 1; margin: 24px 24px 0; border-radius: 24px; border: 1px solid #2a221c14; box-shadow: 0 10px 30px #2a221c14; }
+    .ovhero .emo { font-size: 180px; }
+    .ovhero .crumbs { top: 14px; left: 14px; right: 14px; }
     .ovleftfoot { padding: 24px 32px 28px; background: var(--bg); }
     .ovleftfoot h1 { font-size: 36px; }
-    .ovright { overflow: auto; padding: 36px 48px 48px; }
+    .ovright { overflow: auto; padding: 36px 48px 48px; border-left: 1px solid var(--line-strong); }
     .ovright .sec:first-child { margin-top: 0; }
     .ovsheet, .ovphone-start { display: none; }
     .startwrap { position: static; background: none; padding: 22px 0 0; }
@@ -284,8 +286,9 @@
   .coach.shake .target .say { animation: shake .4s; }
   @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
   .spot { position: absolute; inset: 0; z-index: 35; animation: fadein .35s; }
-  .spot .hole { position: absolute; width: 56px; height: 56px; border-radius: 50%; box-shadow: 0 0 0 9999px #0b0806e6; outline: 2px dashed var(--accent-2); outline-offset: 4px; animation: ring 1.6s ease-in-out infinite; }
-  @keyframes ring { 50% { outline-offset: 8px; } }
+  .bring { position: absolute; inset: -3px; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 9999px #0b0806f7; outline: 2px dashed var(--accent-2); outline-offset: 2px; animation: ring 1.6s ease-in-out infinite, fadein .35s; }
+  .ctop { padding-right: 16px !important; }
+  @keyframes ring { 50% { outline-offset: 5px; } }
   .spot .msg { position: absolute; left: 24px; right: 24px; text-align: right; color: #fff; }
   .spot .msg .say { font: 600 24px/1.3 var(--serif); margin: 6px 0 6px auto; max-width: 280px; }
   .spot .msg p { margin: 0 0 22px auto; color: var(--night-muted); max-width: 280px; }
@@ -576,7 +579,7 @@ function layoutStage(instant) {
 function updateChrome(instant) {
   const bar = document.getElementById('progbar');
   if (bar) bar.style.width = `${(S.i / N()) * 100}%`;
-  const ctr = document.getElementById('ctr'); if (ctr) ctr.textContent = S.i === 0 ? '' : `${S.i} / ${N()}`;
+  const ctr = document.getElementById('ctr'); if (ctr) ctr.textContent = `${S.i} / ${N()}`;
   const n = stepUses(S.i).length, bn = document.getElementById('baskn'), bk = document.getElementById('bask');
   if (bn) { bn.textContent = n || ''; if (n && !instant) { bk.classList.remove('pulse'); void bk.offsetWidth; bk.classList.add('pulse'); } }
   showScene(S.i === 0 ? 'pot' : sceneFor(R().steps[S.i - 1].text));
@@ -649,7 +652,7 @@ function exitCook() { S.screen = 'overview'; S.tut = 0; render(); wake(false); }
 
 /* ---- tutorial ---- */
 function renderCoach() {
-  document.getElementById('coach')?.remove(); document.getElementById('spot')?.remove();
+  document.getElementById('coach')?.remove(); document.getElementById('spot')?.remove(); document.getElementById('bring')?.remove();
   const wrap = document.getElementById('stagewrap'); if (!wrap || !S.tut) return;
   if (S.tut === 3) return renderSpot();
   const c = document.createElement('div'); c.id = 'coach'; c.className = 'coach ' + S.nav;
@@ -672,15 +675,14 @@ function renderCoach() {
 function renderSpot() {
   const bk = document.getElementById('bask'), a = app.getBoundingClientRect(), b = bk.getBoundingClientRect();
   const s = document.createElement('div'); s.id = 'spot'; s.className = 'spot';
-  const hx = Math.min(b.left - a.left + b.width / 2 - 28, a.width - 56 - 18), hy = Math.max(b.top - a.top + b.height / 2 - 28, 14);
-  s.innerHTML = `<div class="hole" style="left:${hx}px;top:${hy}px"></div>
-    <div class="msg" style="top:${b.bottom - a.top + 34}px"><span class="stepn">3 of 3</span><div class="say">Ingredients live here</div>
+  bk.insertAdjacentHTML('beforeend', '<span class="bring" id="bring"></span>');
+  s.innerHTML = `<div class="msg" style="top:${b.bottom - a.top + 34}px"><span class="stepn">3 of 3</span><div class="say">Ingredients live here</div>
     <p>The number shows how many the Step needs. Tap it to see them and tick them off.</p>
     <button class="gotit" data-act="tut-done">Let's cook</button></div>`;
   app.appendChild(s);
 }
 function shakeCoach() { const c = document.getElementById('coach'); if (!c) return; c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); buzz([10, 30, 10]); }
-function endTutorial() { S.tut = 0; document.getElementById('coach')?.remove(); document.getElementById('spot')?.remove(); renderSwitcher(); }
+function endTutorial() { S.tut = 0; document.getElementById('coach')?.remove(); document.getElementById('spot')?.remove(); document.getElementById('bring')?.remove(); renderSwitcher(); }
 
 /* ---- sheets ---- */
 function closeSheet() { document.getElementById('sheet')?.remove(); }

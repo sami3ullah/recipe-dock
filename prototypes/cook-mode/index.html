@@ -1,0 +1,587 @@
+<!doctype html>
+<!--
+  PROTOTYPE - THROWAWAY. Never merge into main.
+  Question: How should Cook Mode look and behave on a phone, so a cook with messy hands can follow a
+  Recipe without being overwhelmed?
+  Ticket: https://github.com/sami3ullah/recipe-dock/issues/8
+
+  Round 1. One shared Recipe Overview (Ingredient checklist, "Start cooking") and four structurally
+  different Cook Mode variants:
+    A  Focus card       - one Step fills the screen; tap anywhere (left third = back, rest = next) or swipe
+    B  Rolling window   - previous / current / next 1-2 Steps stacked; big Next bar in the thumb zone
+    C  Carousel + tray  - current Step card with the next one peeking; "For this Step" Ingredient tray below
+    D  Checklist        - every Step in one list; the current one is expanded with a big "Done" button
+  URL params: ?variant=A|B|C|D  ?device=phone|tablet|desktop  ?recipe=pizza|sandwich  ?screen=overview|cook  &step=N
+  Plain HTML/CSS/JS, in-memory state, no build: double-click to open. On a real phone, open it directly
+  and the frame disappears.
+
+  Keys: in Cook Mode, arrows / space are PART OF THE DESIGN (desktop keyboard navigation), so the
+  prototype switcher uses [ and ] to cycle variants instead.
+
+  Givens from closed tickets:
+  - Wake Lock works everywhere; v1 leans on tap / swipe / keys (issue #6). Hands-free and read-aloud are
+    decided in "Is there hands-free control in v1 Cook Mode?" (#18), not here.
+  - Cook Mode shows only the outer Recipe's Steps; a linked Ingredient has a "how to make" link that opens
+    the Linked Recipe with a way back to the Step you left (#24).
+  - Assumption to validate (feeds "What is a Recipe..." #9): each Step can name the Ingredients it uses,
+    optionally with the amount used in that Step.
+  Not decided here: visual identity (placeholder look), offline (#22), do's and don'ts (#23), timers and scaling (fog).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>PROTOTYPE - Cook Mode (round 1)</title>
+<style>
+  :root {
+    --bg: #fbf8f4; --surface: #fff; --sunken: #f4efe8; --line: #ebe3d9; --line-strong: #dcd1c4;
+    --ink: #2a241f; --muted: #7a6d62; --faint: #a39486;
+    --accent: #b4441c; --accent-ink: #8a3214; --accent-soft: #fbe3d6; --ok: #2f7a45; --ok-soft: #dcefe1;
+    --pad: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #e7e2da; color: var(--ink); overscroll-behavior: none; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  svg.i.sm { width: 16px; height: 16px; } svg.i.lg { width: 28px; height: 28px; }
+
+  /* ---------- stage / device frames ---------- */
+  #stage { position: fixed; inset: 0 0 64px 0; display: flex; align-items: center; justify-content: center; }
+  .frame { position: relative; background: var(--bg); overflow: hidden; }
+  .frame.phone { width: 410px; height: min(864px, 100%); border-radius: 40px; border: 10px solid #1c1917; box-shadow: 0 20px 60px #0004; }
+  .frame.tablet { width: min(840px, 100%); height: min(1100px, 100%); border-radius: 28px; border: 12px solid #1c1917; box-shadow: 0 20px 60px #0004; }
+  .frame.desktop { width: 100%; height: 100%; }
+  @media (max-width: 600px) {
+    #stage { inset: 0 0 52px 0; }
+    .frame.phone, .frame.tablet, .frame.desktop { width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; }
+  }
+  .app { container-type: inline-size; height: 100%; position: relative; --safe-top: env(safe-area-inset-top, 0px); }
+  .frame.phone .app { --safe-top: 40px; }
+  .statusbar { display: none; }
+  .frame.phone .statusbar { display: flex; position: absolute; top: 0; left: 0; right: 0; height: 40px; padding: 0 28px; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 600; z-index: 60; pointer-events: none; }
+  @media (max-width: 600px) { .frame.phone .app { --safe-top: env(safe-area-inset-top, 0px); } .frame.phone .statusbar { display: none; } }
+
+  .iconbtn { width: 44px; height: 44px; border-radius: 50%; border: 0; background: none; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .iconbtn:active { background: var(--sunken); }
+  .linkbtn { border: 0; background: none; color: var(--accent); font-weight: 600; padding: 6px 0; font-size: 14px; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+
+  /* ---------- Recipe Overview ---------- */
+  .ov { height: 100%; display: flex; flex-direction: column; }
+  .ovtop { display: flex; align-items: center; gap: 4px; padding: calc(var(--safe-top) + 6px) 8px 6px; border-bottom: 1px solid var(--line); background: var(--bg); }
+  .ovtop .crumb { flex: 1; font-weight: 600; color: var(--muted); font-size: 15px; }
+  .ovscroll { flex: 1; overflow: auto; padding-bottom: 120px; }
+  .hero { height: 190px; display: flex; align-items: center; justify-content: center; font-size: 96px; }
+  .ovhead { padding: 16px var(--pad) 4px; }
+  .ovhead h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.15; }
+  .meta { color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+  .meta span { display: inline-flex; align-items: center; gap: 4px; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .tag { font-size: 13px; padding: 3px 10px; border-radius: 12px; background: var(--sunken); color: var(--muted); }
+  .sec { padding: 18px var(--pad) 4px; }
+  .sechead { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+  .sechead h2 { margin: 0; font-size: 19px; flex: 1; }
+  .sechead .count { color: var(--muted); font-size: 14px; }
+  .ing { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 0; border-bottom: 1px solid var(--line); cursor: pointer; user-select: none; }
+  .ing:last-child { border-bottom: 0; }
+  .box { width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--line-strong); flex: none; display: flex; align-items: center; justify-content: center; color: #fff; background: var(--surface); }
+  .ing.on .box { background: var(--ok); border-color: var(--ok); }
+  .ing .nm { flex: 1; min-width: 0; }
+  .ing .qty { font-weight: 700; }
+  .ing.on .nm { color: var(--faint); text-decoration: line-through; }
+  .ing .optional { color: var(--faint); font-size: 13px; }
+  .stepsprev { margin: 0; padding: 0 0 0 0; list-style: none; counter-reset: s; }
+  .stepsprev li { counter-increment: s; display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .stepsprev li::before { content: counter(s); font-weight: 700; color: var(--accent); min-width: 22px; text-align: right; }
+  .stepsprev li.done { color: var(--faint); }
+  .startbar { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px var(--pad) calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 30%); display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+  .bigbtn { height: 60px; border-radius: 30px; border: 0; background: var(--accent); color: #fff; font-size: 19px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 6px 18px #b4441c44; }
+  .bigbtn.ghost { background: var(--surface); color: var(--ink); box-shadow: none; border: 1px solid var(--line-strong); height: 44px; font-size: 15px; font-weight: 600; }
+  .startbar .row { display: flex; gap: 8px; } .startbar .row .bigbtn { flex: 1; }
+  .ovgrid { display: block; }
+  @container (min-width: 760px) {
+    .ovscroll { padding-bottom: 40px; }
+    .ovinner { max-width: 1100px; margin: 0 auto; }
+    .hero { height: 240px; border-radius: 0 0 20px 20px; }
+    .ovhead { display: flex; align-items: flex-end; gap: 24px; padding: 24px 32px 8px; }
+    .ovhead .hl { flex: 1; } .ovhead h1 { font-size: 34px; }
+    .startbar { position: static; background: none; padding: 0; width: 280px; }
+    .ovgrid { display: grid; grid-template-columns: 360px 1fr; gap: 32px; padding: 0 16px; }
+    .ovgrid .ingsec { position: sticky; top: 0; align-self: start; }
+  }
+
+  /* ---------- Cook Mode shell ---------- */
+  .cook { height: 100%; display: flex; flex-direction: column; background: var(--bg); user-select: none; }
+  .ctop { display: flex; align-items: center; gap: 6px; padding: calc(var(--safe-top) + 4px) 8px 4px; }
+  .ctop .t { flex: 1; min-width: 0; }
+  .ctop .t b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ctop .t small { color: var(--muted); font-size: 13px; }
+  .wake { font-size: 12px; color: var(--ok); background: var(--ok-soft); border-radius: 12px; padding: 3px 9px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .wake.off { color: var(--muted); background: var(--sunken); }
+  .cbody { flex: 1; min-height: 0; display: flex; }
+  .cmain { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+  .cside { display: none; }
+  @container (min-width: 760px) {
+    .cside { display: flex; flex-direction: column; width: 340px; border-right: 1px solid var(--line); background: var(--surface); overflow: auto; padding: 8px 20px 24px; }
+    .cside h3 { font-size: 15px; margin: 12px 0 4px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .cside .ing.cur { background: var(--accent-soft); margin: 0 -10px; padding: 4px 10px; border-radius: 10px; border-color: transparent; }
+    .cside .kbd { margin-top: auto; padding-top: 16px; font-size: 13px; color: var(--muted); }
+    .cmain { max-width: 900px; margin: 0 auto; }
+  }
+  kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--bg); }
+
+  /* chips of Ingredients a Step uses */
+  .uses { display: flex; flex-wrap: wrap; gap: 8px; }
+  .use { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line-strong); font-size: 16px; }
+  .use b { font-weight: 700; }
+  .use .lk { color: var(--accent); font-weight: 600; font-size: 14px; border: 0; background: none; padding: 0 0 0 4px; border-left: 1px solid var(--line); margin-left: 2px; }
+  .steptext { font-size: 27px; line-height: 1.32; font-weight: 500; margin: 0; }
+  @container (min-width: 760px) { .steptext { font-size: 34px; } }
+
+  /* nav buttons (B, C) */
+  .navbar { display: flex; gap: 10px; padding: 10px var(--pad) calc(12px + env(safe-area-inset-bottom)); }
+  .navbar button { height: 72px; border-radius: 22px; border: 0; font-size: 20px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .navbar .back { flex: 1; background: var(--sunken); color: var(--ink); }
+  .navbar .next { flex: 2.2; background: var(--accent); color: #fff; }
+  .navbar button:disabled { opacity: .35; }
+
+  /* entry animation */
+  @keyframes inR { from { transform: translateX(40px); opacity: 0; } }
+  @keyframes inL { from { transform: translateX(-40px); opacity: 0; } }
+  @keyframes inU { from { transform: translateY(40px); opacity: .3; } }
+  @keyframes inD { from { transform: translateY(-40px); opacity: .3; } }
+  .anim-1 { animation: inR .22s ease-out; } .anim--1 { animation: inL .22s ease-out; }
+  .animv-1 { animation: inU .25s ease-out; } .animv--1 { animation: inD .25s ease-out; }
+
+  /* ---------- A: focus card ---------- */
+  .a-prog { display: flex; gap: 3px; padding: 4px var(--pad) 0; }
+  .a-prog i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
+  .a-prog i.done { background: var(--accent); } .a-prog i.cur { background: var(--accent); opacity: .45; }
+  .a-zone { flex: 1; display: flex; flex-direction: column; padding: 18px var(--pad) 12px; position: relative; touch-action: pan-y; cursor: pointer; }
+  .a-num { font-size: 15px; font-weight: 700; color: var(--accent); margin-bottom: 10px; letter-spacing: .03em; }
+  .a-zone .uses { margin-bottom: 18px; }
+  .a-edge { position: absolute; bottom: 14px; display: flex; align-items: center; gap: 2px; color: var(--faint); font-size: 14px; font-weight: 600; pointer-events: none; }
+  .a-edge.l { left: 10px; } .a-edge.r { right: 10px; }
+  .a-hint { position: absolute; inset: 0; display: flex; z-index: 5; }
+  .a-hint div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #fff; font-weight: 700; font-size: 18px; text-align: center; }
+  .a-hint .hl { width: 33.3%; background: #2a241fcc; border-right: 2px dashed #fff8; }
+  .a-hint .hr { flex: 1; background: #b4441ccc; }
+  .a-hint small { font-weight: 400; font-size: 14px; opacity: .9; max-width: 180px; }
+
+  /* ---------- B: rolling window ---------- */
+  .b-wrap { flex: 1; display: flex; min-height: 0; touch-action: pan-x; }
+  .b-rail { width: 30px; display: flex; flex-direction: column; align-items: center; padding: 18px 0; gap: 0; }
+  .b-rail i { width: 8px; flex: 1; max-height: 34px; border-radius: 4px; margin: 2px 0; background: var(--line); }
+  .b-rail i.done { background: var(--accent); } .b-rail i.cur { background: var(--accent); width: 12px; }
+  .b-list { flex: 1; min-width: 0; padding: 10px var(--pad) 0 4px; overflow: hidden; display: flex; flex-direction: column; gap: 14px; }
+  .b-step { border-radius: 18px; padding: 12px 14px; }
+  .b-step .n { font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
+  .b-step.prev { opacity: .45; font-size: 15px; padding-top: 4px; padding-bottom: 4px; cursor: pointer; }
+  .b-step.prev p { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .b-step.cur { background: var(--surface); box-shadow: 0 4px 20px #2a241f14; border: 2px solid var(--accent); }
+  .b-step.cur .n { color: var(--accent); font-size: 15px; }
+  .b-step.cur .uses { margin-top: 14px; }
+  .b-step.next { color: var(--muted); font-size: 18px; cursor: pointer; }
+  .b-step.next p { margin: 0; }
+  .b-step.next2 { color: var(--faint); font-size: 16px; }
+  .b-step.next2 p { margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+  /* ---------- C: carousel + tray ---------- */
+  .c-count { padding: 2px var(--pad) 8px; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .c-count .bar { flex: 1; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .c-count .bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .25s; }
+  .c-view { overflow: hidden; padding: 0 0 6px var(--pad); flex: 1 1 auto; min-height: 220px; display: flex; touch-action: pan-y; }
+  .c-track { display: flex; gap: 12px; transition: transform .28s ease; width: 100%; }
+  .c-card { flex: 0 0 84%; background: var(--surface); border-radius: 22px; padding: 18px; box-shadow: 0 4px 18px #2a241f12; border: 1px solid var(--line); overflow: auto; }
+  .c-card .n { font-weight: 700; color: var(--accent); font-size: 15px; margin-bottom: 8px; }
+  .c-card .steptext { font-size: 25px; }
+  .c-card.peek { opacity: .55; cursor: pointer; }
+  .c-tray { background: var(--surface); border-top: 1px solid var(--line); border-radius: 22px 22px 0 0; padding: 12px var(--pad) 0; box-shadow: 0 -6px 20px #2a241f0d; max-height: 42%; display: flex; flex-direction: column; }
+  .c-tray.open { position: absolute; inset: 70px 0 0 0; max-height: none; z-index: 8; }
+  .c-tray .th { display: flex; align-items: center; gap: 8px; }
+  .c-tray .th b { flex: 1; font-size: 15px; }
+  .c-tray .tl { overflow: auto; }
+  .c-tray .none { color: var(--muted); padding: 10px 0 14px; font-size: 15px; }
+  @container (min-width: 760px) { .c-tray { display: none; } .c-card { flex-basis: 80%; } }
+
+  /* ---------- D: checklist ---------- */
+  .d-head { padding: 0 var(--pad) 8px; display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); font-weight: 600; }
+  .d-head .bar { flex: 1; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .d-head .bar i { display: block; height: 100%; background: var(--ok); }
+  .d-list { flex: 1; overflow: auto; padding: 4px var(--pad) 50vh; scroll-behavior: smooth; }
+  .d-step { display: flex; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--line); cursor: pointer; align-items: flex-start; }
+  .d-step .tick { width: 30px; height: 30px; border-radius: 15px; border: 2px solid var(--line-strong); flex: none; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .d-step p { margin: 3px 0 0; flex: 1; font-size: 17px; }
+  .d-step.done p { color: var(--faint); text-decoration: line-through; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .d-step.done .tick { background: var(--ok); border-color: var(--ok); color: #fff; width: 24px; height: 24px; margin: 3px; }
+  .d-step.cur { background: var(--surface); border-radius: 20px; border: 2px solid var(--accent); padding: 16px 14px; margin: 8px -6px; box-shadow: 0 4px 20px #2a241f14; flex-direction: column; cursor: default; }
+  .d-step.cur .row { display: flex; gap: 12px; align-items: flex-start; }
+  .d-step.cur .tick { border-color: var(--accent); color: var(--accent); }
+  .d-step.cur p { font-size: 25px; line-height: 1.3; font-weight: 500; margin: 0; }
+  .d-step.cur .uses { margin: 4px 0 0 42px; }
+  .d-done { align-self: stretch; height: 64px; border: 0; border-radius: 20px; background: var(--ok); color: #fff; font-size: 19px; font-weight: 700; margin-top: 6px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+  /* ---------- finish + linked recipe ---------- */
+  .finish { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; gap: 10px; }
+  .finish .big { font-size: 80px; } .finish h2 { margin: 0; font-size: 26px; } .finish p { margin: 0 0 14px; color: var(--muted); }
+  .finish .bigbtn { width: 100%; max-width: 360px; }
+  .linked { position: absolute; inset: 0; background: var(--bg); z-index: 40; display: flex; flex-direction: column; }
+  .linked .lt { display: flex; align-items: center; gap: 4px; padding: calc(var(--safe-top) + 6px) 8px 6px; border-bottom: 1px solid var(--line); }
+  .linked .lt .backto { border: 0; background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; border-radius: 22px; height: 44px; padding: 0 16px 0 8px; display: inline-flex; align-items: center; gap: 2px; }
+  .linked .lb { flex: 1; overflow: auto; padding: 8px var(--pad) 40px; }
+  .linked h1 { font-size: 24px; margin: 8px 0 4px; }
+  .linked .note { font-size: 14px; color: var(--muted); background: var(--sunken); padding: 10px 12px; border-radius: 12px; margin: 10px 0; }
+  .linked ul { padding-left: 20px; } .linked li { margin: 6px 0; }
+
+  /* ---------- prototype switcher (not part of the design) ---------- */
+  #switcher { position: fixed; left: 0; right: 0; bottom: 0; height: 64px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #111; color: #eee; font: 13px system-ui, sans-serif; padding: 0 8px; z-index: 100; overflow-x: auto; }
+  #switcher button, #switcher select { background: #2a2a2a; color: #eee; border: 1px solid #444; border-radius: 8px; height: 34px; padding: 0 10px; font: inherit; }
+  #switcher .lbl { min-width: 170px; text-align: center; font-weight: 600; }
+  #switcher .state { color: #9ad; font: 12px ui-monospace, monospace; white-space: nowrap; }
+  #switcher .tagp { background: #c33; color: #fff; font-weight: 700; padding: 2px 6px; border-radius: 4px; font-size: 11px; }
+  @media (max-width: 600px) { #switcher { height: 52px; justify-content: flex-start; } #switcher .state, #switcher .lbl small { display: none; } #switcher .lbl { min-width: 0; } }
+</style>
+</head>
+<body>
+<div id="stage"><div class="frame" id="frame"><div class="app" id="app"></div></div></div>
+<div id="switcher"></div>
+
+<script>
+/* ================= data ================= */
+const RECIPES = {
+  pizza: {
+    title: 'Chicken Supreme Pizza', emoji: '🍕', color: '#f6dcc7', time: '2 h+', yields: 'Makes 2 large pizzas', author: 'you',
+    tags: ['Pizza', 'Dinner', 'Weekend'],
+    ingredients: [
+      { id: 'dough', qty: '2 balls', name: 'Medium-crust pizza dough', link: 'dough' },
+      { id: 'sauce', qty: '320 g', name: 'Secret tomato pizza sauce', link: 'sauce' },
+      { id: 'chicken', qty: '300 g', name: 'Smoky BBQ chicken', link: 'chicken' },
+      { id: 'sausage', qty: '150 g', name: 'Halal chicken sausages' },
+      { id: 'pepperoni', qty: '90 g', name: 'Halal chicken pepperoni' },
+      { id: 'mushroom', qty: '150 g', name: 'Fresh mushrooms' },
+      { id: 'capsicum', qty: '1', name: 'Green capsicum' },
+      { id: 'onion', qty: '1', name: 'Red onion' },
+      { id: 'olives', qty: '40 g', name: 'Black olives' },
+      { id: 'mozz', qty: '350 g', name: 'Low-moisture mozzarella, grated' },
+      { id: 'cheddar', qty: '100 g', name: 'Cheddar, grated' },
+      { id: 'parm', qty: '20 g', name: 'Parmesan, grated' },
+      { id: 'oregano', qty: '½ tsp', name: 'Dried oregano' },
+      { id: 'chilli', qty: '', name: 'Chilli flakes', optional: true },
+    ],
+    steps: [
+      { text: 'Take the dough out of the fridge 1½-2 hours before baking.', uses: [['dough']] },
+      { text: 'Put a heavy baking tray upside down on the lower-middle rack. Preheat the oven to 220°C for 40-45 minutes.', uses: [] },
+      { text: 'Slice the sausages into thin diagonal rounds. Pan-fry for 2-3 minutes until lightly golden.', uses: [['sausage']] },
+      { text: 'Slice the pepperoni thinly and blot off any oil.', uses: [['pepperoni']] },
+      { text: 'Slice the mushrooms thinly. Pan-fry for 3-4 minutes and drain off the liquid.', uses: [['mushroom']] },
+      { text: 'Cut the capsicum into thin strips, slice the onion thinly and slice the olives into rings.', uses: [['capsicum'], ['onion'], ['olives']] },
+      { text: 'On baking paper, stretch one dough ball into a 12-13 inch round. Leave a slightly raised border.', uses: [['dough', '1 ball']] },
+      { text: 'Spread the cooled sauce evenly over the base.', uses: [['sauce', '160 g']] },
+      { text: 'Sprinkle a third of the mozzarella. Add half the chicken, sausages and pepperoni.', uses: [['mozz', '60 g'], ['chicken', '150 g'], ['sausage', '75 g'], ['pepperoni', '45 g']] },
+      { text: 'Add half the mushrooms, capsicum, onion and olives.', uses: [['mushroom', '75 g'], ['capsicum', '½'], ['onion', '½'], ['olives', '20 g']] },
+      { text: 'Cover with the rest of this pizza\'s mozzarella and the cheddar. Finish with parmesan and a little oregano.', uses: [['mozz', '115 g'], ['cheddar', '50 g'], ['parm', '10 g'], ['oregano', 'a pinch']] },
+      { text: 'Slide the pizza on its paper onto the hot tray. Bake 13-17 minutes; check the bottom from 11 minutes.', uses: [] },
+      { text: 'Rest 2-3 minutes, add chilli flakes if you like, then cut. Repeat from Step 7 for the second pizza.', uses: [['chilli']] },
+    ],
+  },
+  sandwich: {
+    title: 'Creamy Cold Chicken Mayo Sandwiches', emoji: '🥪', color: '#efe7c9', time: '1 h', yields: 'Makes 4 sandwiches', author: 'Ammi',
+    tags: ['Lunch', 'Kids', 'No-bake'],
+    ingredients: [
+      { id: 'chicken', qty: '300 g', name: 'Chicken breast' },
+      { id: 'mayo', qty: '3 tbsp', name: 'Mayonnaise' },
+      { id: 'yogurt', qty: '2 tbsp', name: 'Thick plain yogurt' },
+      { id: 'lemon', qty: '1 tsp', name: 'Lemon juice' },
+      { id: 'pepper', qty: '⅛ tsp', name: 'Black pepper' },
+      { id: 'garlic', qty: '⅛ tsp', name: 'Garlic powder', optional: true },
+      { id: 'salt', qty: '', name: 'Salt, to taste' },
+      { id: 'bread', qty: '8 slices', name: 'Soft white bread' },
+      { id: 'celery', qty: '2 tbsp', name: 'Celery, finely diced', optional: true },
+    ],
+    steps: [
+      { text: 'Put the chicken in a saucepan with water and a little salt.', uses: [['chicken'], ['salt', 'a little']] },
+      { text: 'Simmer until fully cooked, 12-18 minutes depending on thickness.', uses: [] },
+      { text: 'Take it out, let it cool completely, then shred it very finely.', uses: [] },
+      { text: 'In a bowl, mix the mayonnaise, yogurt, lemon juice, pepper, garlic powder and salt until smooth.', uses: [['mayo'], ['yogurt'], ['lemon'], ['pepper'], ['garlic'], ['salt', 'to taste']] },
+      { text: 'Add the shredded chicken (and celery, if using) and mix until every piece is coated.', uses: [['celery']] },
+      { text: 'Chill the filling in the fridge for 20-30 minutes.', uses: [] },
+      { text: 'Spread the filling generously over 4 slices of bread and cover with the other 4. Press gently.', uses: [['bread']] },
+      { text: 'Remove the crusts if you like and cut into triangles.', uses: [] },
+    ],
+  },
+};
+const LINKED = {
+  dough: { title: 'Medium-crust pizza dough', ing: ['550 g pizza flour (Type 00)', '355 ml lukewarm water', '3.5 g instant yeast', '10 g sugar', '11 g salt', '22 g olive oil'], steps: ['Mix water, yeast and sugar; add the flour and rest 15 minutes.', 'Add salt and oil; knead 8-10 minutes until smooth.', 'Rest 30-45 minutes, divide into two balls, refrigerate 18-24 hours.'] },
+  sauce: { title: 'Secret tomato pizza sauce', ing: ['300 g passata', '40 g tomato paste', '1 small onion', '3 cloves garlic', '15 g butter', 'Oregano, basil, thyme'], steps: ['Soften onion and garlic in butter.', 'Add passata, paste and herbs; simmer 20 minutes.', 'Cool completely before using.'] },
+  chicken: { title: 'Smoky BBQ chicken', ing: ['300 g chicken breast or thigh', '1 tsp smoked paprika', '1 tsp soy sauce', '1½ tbsp BBQ sauce', '1 tsp lemon juice'], steps: ['Cut into 1-1.5 cm chunks and marinate 30 minutes.', 'Brown in a hot pan in one layer.', 'Toss with BBQ sauce, finish with butter, cool.'] },
+};
+const VARIANTS = { A: 'Focus card', B: 'Rolling window', C: 'Carousel + tray', D: 'Checklist' };
+
+/* ================= state ================= */
+const qs = new URLSearchParams(location.search);
+const S = {
+  variant: VARIANTS[qs.get('variant')] ? qs.get('variant') : 'A',
+  device: ['phone', 'tablet', 'desktop'].includes(qs.get('device')) ? qs.get('device') : 'phone',
+  recipe: RECIPES[qs.get('recipe')] ? qs.get('recipe') : 'pizza',
+  screen: qs.get('screen') === 'cook' ? 'cook' : 'overview',
+  step: Math.max(0, (+qs.get('step') || 1) - 1),
+  started: qs.get('screen') === 'cook',
+  ticked: new Set(), linked: null, hintSeen: false, dir: 0, tray: false, wake: 'off',
+};
+const R = () => RECIPES[S.recipe];
+const ingById = id => R().ingredients.find(i => i.id === id);
+
+function syncUrl() {
+  const p = new URLSearchParams({ variant: S.variant, device: S.device, recipe: S.recipe, screen: S.screen === 'overview' ? 'overview' : 'cook' });
+  if (S.screen !== 'overview') p.set('step', S.step + 1);
+  history.replaceState(null, '', '?' + p);
+}
+
+/* ================= icons ================= */
+const P = { x: 'M6 6l12 12M18 6L6 18', l: 'M15 18l-6-6 6-6', r: 'M9 6l6 6-6 6', check: 'M5 12l5 5 9-10', sun: 'M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 8a4 4 0 100 8 4 4 0 000-8z', clock: 'M12 7v5l3 2M12 3a9 9 0 100 18 9 9 0 000-18z', heart: 'M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10z', share: 'M12 3v12M7 8l5-5 5 5M5 14v5h14v-5', users: 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 010 6M18 15c2 .5 3 2 3 5', play: 'M8 5l11 7-11 7z', up: 'M6 15l6-6 6 6', list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01' };
+const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24"><path d="${P[n]}"/></svg>`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ================= shared pieces ================= */
+function ingRow(i, extra = '') {
+  return `<div class="ing ${S.ticked.has(i.id) ? 'on' : ''} ${extra}" data-tick="${i.id}">
+    <span class="box">${ic('check', 'sm')}</span>
+    <span class="nm">${i.qty ? `<span class="qty">${esc(i.qty)}</span> ` : ''}${esc(i.name)}${i.optional ? ' <span class="optional">(optional)</span>' : ''}</span>
+    ${i.link ? `<button class="linkbtn" data-link="${i.link}">How to make ${ic('r', 'sm')}</button>` : ''}
+  </div>`;
+}
+function usesChips(step) {
+  if (!step.uses.length) return '';
+  return `<div class="uses">${step.uses.map(([id, amt]) => {
+    const i = ingById(id); const q = amt ?? i.qty;
+    return `<span class="use">${q ? `<b>${esc(q)}</b>` : ''} ${esc(i.name)}${i.link ? `<button class="lk" data-link="${i.link}">How to make</button>` : ''}</span>`;
+  }).join('')}</div>`;
+}
+function cookTop() {
+  const n = R().steps.length;
+  return `<div class="ctop">
+    <button class="iconbtn" data-act="exit" aria-label="Leave Cook Mode">${ic('x')}</button>
+    <div class="t"><b>${esc(R().title)}</b><small>${S.screen === 'done' ? 'Finished' : `Step ${S.step + 1} of ${n}`}</small></div>
+    <span class="wake ${S.wake === 'on' ? '' : 'off'}">${ic('sun', 'sm')} ${S.wake === 'on' ? 'Screen stays on' : 'Screen on (simulated)'}</span>
+  </div>`;
+}
+function sidePanel() {
+  const cur = new Set((R().steps[S.step]?.uses || []).map(u => u[0]));
+  return `<aside class="cside"><h3>Ingredients</h3>
+    ${R().ingredients.map(i => ingRow(i, cur.has(i.id) ? 'cur' : '')).join('')}
+    <div class="kbd"><kbd>→</kbd> or <kbd>Space</kbd> next · <kbd>←</kbd> back · <kbd>Esc</kbd> leave. Highlighted rows are used in this Step.</div></aside>`;
+}
+
+/* ================= Recipe Overview ================= */
+function overview() {
+  const r = R(); const done = r.ingredients.filter(i => S.ticked.has(i.id)).length;
+  const resume = S.started && S.step > 0;
+  return `<div class="ov">
+    <div class="ovtop"><button class="iconbtn">${ic('l')}</button><span class="crumb">My Recipes</span>
+      <button class="iconbtn">${ic('heart')}</button><button class="iconbtn">${ic('share')}</button></div>
+    <div class="ovscroll"><div class="ovinner">
+      <div class="hero" style="background:${r.color}">${r.emoji}</div>
+      <div class="ovhead"><div class="hl">
+        <h1>${esc(r.title)}</h1>
+        <div class="meta"><span>${ic('clock', 'sm')} ${r.time}</span><span>${ic('users', 'sm')} ${r.yields}</span><span>by ${r.author}</span></div>
+        <div class="tags">${r.tags.map(t => `<span class="tag">${t}</span>`).join('')}</div></div>
+        ${startBar(resume)}
+      </div>
+      <div class="ovgrid">
+        <div class="sec ingsec"><div class="sechead"><h2>Ingredients</h2><span class="count">${done} of ${r.ingredients.length} ready</span>
+          ${done ? '<button class="linkbtn" data-act="clear">Clear</button>' : ''}</div>
+          ${r.ingredients.map(i => ingRow(i)).join('')}</div>
+        <div class="sec"><div class="sechead"><h2>Steps</h2><span class="count">${r.steps.length}</span></div>
+          <ol class="stepsprev">${r.steps.map((s, k) => `<li class="${resume && k < S.step ? 'done' : ''}">${esc(s.text)}</li>`).join('')}</ol></div>
+      </div>
+    </div></div>
+  </div>`;
+}
+function startBar(resume) {
+  return `<div class="startbar">${resume
+    ? `<button class="bigbtn" data-act="start">${ic('play')} Resume at Step ${S.step + 1}</button><button class="bigbtn ghost" data-act="restart">Start from Step 1</button>`
+    : `<button class="bigbtn" data-act="start">${ic('play')} Start cooking</button>`}</div>`;
+}
+
+/* ================= Cook Mode variants ================= */
+const anim = () => S.dir ? `anim-${S.dir === 1 ? 1 : '-1'}` : '';
+const animv = () => S.dir ? `animv-${S.dir === 1 ? 1 : '-1'}` : '';
+
+function variantA() {
+  const r = R(); const s = r.steps[S.step];
+  return `<div class="a-prog">${r.steps.map((_, k) => `<i class="${k < S.step ? 'done' : k === S.step ? 'cur' : ''}"></i>`).join('')}</div>
+  <div class="a-zone" data-swipe="h" data-tapzones="1">
+    <div class="${anim()}">
+      <div class="a-num">STEP ${S.step + 1}</div>
+      ${usesChips(s)}
+      <p class="steptext">${esc(s.text)}</p>
+    </div>
+    ${S.step > 0 ? `<span class="a-edge l">${ic('l', 'sm')} Back</span>` : ''}
+    <span class="a-edge r">${S.step === r.steps.length - 1 ? 'Finish' : 'Next'} ${ic('r', 'sm')}</span>
+    ${S.hintSeen ? '' : `<div class="a-hint" data-act="hint"><div class="hl">${ic('l', 'lg')}Back<small>Tap the left third</small></div><div class="hr">Next ${ic('r', 'lg')}<small>Tap anywhere else, or swipe. Tap to try it.</small></div></div>`}
+  </div>`;
+}
+
+function variantB() {
+  const r = R(); const k = S.step; const st = r.steps;
+  const prev = k > 0 ? `<div class="b-step prev" data-go="${k - 1}"><div class="n">Step ${k}</div><p>${esc(st[k - 1].text)}</p></div>` : '';
+  const next = st[k + 1] ? `<div class="b-step next" data-go="${k + 1}"><div class="n">Next · Step ${k + 2}</div><p>${esc(st[k + 1].text)}</p></div>` : `<div class="b-step next"><div class="n">That's the last Step</div></div>`;
+  const next2 = st[k + 2] ? `<div class="b-step next2"><div class="n">Then · Step ${k + 3}</div><p>${esc(st[k + 2].text)}</p></div>` : '';
+  return `<div class="b-wrap" data-swipe="v">
+    <div class="b-rail">${st.map((_, j) => `<i class="${j < k ? 'done' : j === k ? 'cur' : ''}"></i>`).join('')}</div>
+    <div class="b-list ${animv()}">${prev}
+      <div class="b-step cur"><div class="n">Step ${k + 1} of ${st.length}</div><p class="steptext">${esc(st[k].text)}</p>${usesChips(st[k])}</div>
+      ${next}${next2}</div>
+  </div>
+  <div class="navbar"><button class="back" data-act="prev" ${k === 0 ? 'disabled' : ''}>${ic('up')} Back</button>
+    <button class="next" data-act="next">${k === st.length - 1 ? 'Finish' : 'Next Step'} ${ic('r')}</button></div>`;
+}
+
+function variantC() {
+  const r = R(); const k = S.step; const st = r.steps; const s = st[k];
+  const pct = Math.round((k + 1) / st.length * 100);
+  const ids = s.uses.map(([id, amt]) => ({ ...ingById(id), qty: amt ?? ingById(id).qty }));
+  const list = S.tray ? r.ingredients : ids;
+  return `<div class="c-count">${k + 1}/${st.length}<span class="bar"><i style="width:${pct}%"></i></span></div>
+  <div class="c-view" data-swipe="h"><div class="c-track" style="transform:translateX(calc(${-k} * (84% + 12px)))">
+    ${st.map((x, j) => `<div class="c-card ${j === k + 1 ? 'peek' : ''}" ${j === k + 1 ? 'data-act="next"' : j === k - 1 ? 'data-act="prev"' : ''}><div class="n">Step ${j + 1}</div><p class="steptext">${esc(x.text)}</p></div>`).join('')}
+  </div></div>
+  <div class="c-tray ${S.tray ? 'open' : ''}">
+    <div class="th"><b>${S.tray ? 'All Ingredients' : 'For this Step'}</b><button class="linkbtn" data-act="tray">${S.tray ? 'Back to this Step' : 'All Ingredients'} ${ic(S.tray ? 'x' : 'up', 'sm')}</button></div>
+    <div class="tl">${list.length ? list.map(i => ingRow(i)).join('') : '<div class="none">Nothing new to add in this Step.</div>'}</div>
+  </div>
+  ${S.tray ? '' : `<div class="navbar"><button class="back" data-act="prev" ${k === 0 ? 'disabled' : ''}>${ic('l')} Back</button>
+    <button class="next" data-act="next">${k === st.length - 1 ? 'Finish' : 'Next'} ${ic('r')}</button></div>`}`;
+}
+
+function variantD() {
+  const r = R(); const k = S.step; const st = r.steps;
+  return `<div class="d-head">${k} of ${st.length} done<span class="bar"><i style="width:${k / st.length * 100}%"></i></span></div>
+  <div class="d-list" id="dlist">${st.map((x, j) => j === k
+    ? `<div class="d-step cur" id="dcur"><div class="row"><span class="tick">${j + 1}</span><p>${esc(x.text)}</p></div>${usesChips(x)}
+        <button class="d-done" data-act="next">${ic('check')} ${j === st.length - 1 ? 'Done, finish' : 'Done, next Step'}</button></div>`
+    : `<div class="d-step ${j < k ? 'done' : ''}" data-go="${j}"><span class="tick">${j < k ? ic('check', 'sm') : j + 1}</span><p>${esc(x.text)}</p></div>`).join('')}
+  </div>`;
+}
+
+function cook() {
+  if (S.screen === 'done') {
+    return `<div class="cook">${cookTop()}<div class="finish"><div class="big">${R().emoji}</div><h2>That's every Step</h2>
+      <p>Enjoy your ${esc(R().title)}.</p>
+      <button class="bigbtn" data-act="exit-done">Back to the Recipe</button>
+      <button class="bigbtn ghost" data-act="last">Back to the last Step</button></div></div>`;
+  }
+  const body = { A: variantA, B: variantB, C: variantC, D: variantD }[S.variant]();
+  return `<div class="cook">${cookTop()}<div class="cbody">${sidePanel()}<div class="cmain">${body}</div></div></div>`;
+}
+
+function linkedView() {
+  const L = LINKED[S.linked];
+  const back = S.screen === 'overview' ? 'Back to the Recipe' : `Back to Step ${S.step + 1}`;
+  return `<div class="linked"><div class="lt"><button class="backto" data-act="unlink">${ic('l')} ${back}</button></div>
+    <div class="lb"><h1>${esc(L.title)}</h1><div class="meta"><span>Linked Recipe · by you</span></div>
+      <div class="note">Opened from ${esc(R().title)}. Your place in Cook Mode is kept.</div>
+      <h3>Ingredients</h3><ul>${L.ing.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <h3>Steps</h3><ol>${L.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div></div>`;
+}
+
+/* ================= render ================= */
+const app = document.getElementById('app');
+function render() {
+  document.getElementById('frame').className = 'frame ' + S.device;
+  const screen = S.screen === 'overview' ? overview() : cook();
+  app.innerHTML = `<div class="statusbar"><span>9:41</span><span>●●● 100%</span></div>${screen}${S.linked ? linkedView() : ''}`;
+  if (S.variant === 'D' && S.screen === 'cook') {
+    const cur = document.getElementById('dcur'), list = document.getElementById('dlist');
+    if (cur && list) { list.style.scrollBehavior = S.dir ? 'smooth' : 'auto'; list.scrollTop = cur.offsetTop - list.offsetTop - 70; }
+  }
+  S.dir = 0;
+  renderSwitcher(); syncUrl();
+}
+function renderSwitcher() {
+  const n = R().steps.length;
+  const st = S.screen === 'overview' ? 'overview' : S.screen === 'done' ? 'cook: finished' : `cook: step ${S.step + 1}/${n}`;
+  document.getElementById('switcher').innerHTML = `<span class="tagp">PROTOTYPE</span>
+    <button data-sw="-1" title="[ key">‹</button><span class="lbl">${S.variant} <small>(${VARIANTS[S.variant]})</small></span><button data-sw="1" title="] key">›</button>
+    <select data-sel="device">${['phone', 'tablet', 'desktop'].map(d => `<option ${d === S.device ? 'selected' : ''}>${d}</option>`).join('')}</select>
+    <select data-sel="recipe">${Object.keys(RECIPES).map(d => `<option ${d === S.recipe ? 'selected' : ''}>${d}</option>`).join('')}</select>
+    <span class="state">${st} · ingredients ticked ${S.ticked.size}/${R().ingredients.length} · wake lock ${S.wake}${S.linked ? ' · linked: ' + S.linked : ''}</span>`;
+}
+
+/* ================= actions ================= */
+let wakeSentinel = null;
+async function wake(on) {
+  try {
+    if (on && 'wakeLock' in navigator) { wakeSentinel = await navigator.wakeLock.request('screen'); S.wake = 'on'; }
+    else { await wakeSentinel?.release(); wakeSentinel = null; S.wake = 'off'; }
+  } catch { S.wake = 'off'; }
+  render();
+}
+function go(to) {
+  const n = R().steps.length;
+  if (to >= n) { S.screen = 'done'; render(); return; }
+  if (to < 0) return;
+  S.dir = to > S.step ? 1 : -1; S.step = to; S.screen = 'cook'; render();
+}
+const next = () => go(S.step + 1), prev = () => go(S.step - 1);
+function exitCook() { S.screen = 'overview'; S.tray = false; wake(false); }
+
+app.addEventListener('click', e => {
+  const t = e.target.closest('[data-link],[data-act],[data-tick],[data-go],[data-tapzones]');
+  if (!t || swallowClick) return;
+  if (t.dataset.link) { e.stopPropagation(); S.linked = t.dataset.link; render(); return; }
+  if (t.dataset.tick) { S.ticked.has(t.dataset.tick) ? S.ticked.delete(t.dataset.tick) : S.ticked.add(t.dataset.tick); render(); return; }
+  if (t.dataset.go) { go(+t.dataset.go); return; }
+  const a = t.dataset.act;
+  if (a === 'start') { S.screen = 'cook'; S.started = true; wake(true); }
+  else if (a === 'restart') { S.step = 0; S.screen = 'cook'; S.started = true; wake(true); }
+  else if (a === 'exit') exitCook();
+  else if (a === 'exit-done') { S.started = false; S.step = 0; exitCook(); }
+  else if (a === 'last') { S.screen = 'cook'; render(); }
+  else if (a === 'next') next();
+  else if (a === 'prev') prev();
+  else if (a === 'clear') { S.ticked.clear(); render(); }
+  else if (a === 'tray') { S.tray = !S.tray; render(); }
+  else if (a === 'unlink') { S.linked = null; render(); }
+  else if (a === 'hint') { S.hintSeen = true; render(); }
+  else if (t.dataset.tapzones) {
+    const r = t.getBoundingClientRect();
+    (e.clientX - r.left) < r.width / 3 ? prev() : next();
+  }
+});
+
+/* swipe: horizontal (A, C) or vertical (B). A swipe suppresses the click that follows it. */
+let sw = null, swallowClick = false;
+app.addEventListener('pointerdown', e => { const z = e.target.closest('[data-swipe]'); sw = z ? { x: e.clientX, y: e.clientY, axis: z.dataset.swipe } : null; });
+app.addEventListener('pointerup', e => {
+  if (!sw) return;
+  const dx = e.clientX - sw.x, dy = e.clientY - sw.y; const ax = sw.axis; sw = null;
+  const d = ax === 'h' ? dx : dy, other = ax === 'h' ? dy : dx;
+  if (Math.abs(d) > 50 && Math.abs(d) > Math.abs(other)) { swallowClick = true; setTimeout(() => swallowClick = false, 50); S.hintSeen = true; d < 0 ? next() : prev(); }
+});
+
+document.getElementById('switcher').addEventListener('click', e => { const b = e.target.closest('[data-sw]'); if (b) cycle(+b.dataset.sw); });
+document.getElementById('switcher').addEventListener('change', e => {
+  const k = e.target.dataset.sel; S[k] = e.target.value;
+  if (k === 'recipe') { S.ticked.clear(); S.step = 0; S.started = false; if (S.screen === 'done') S.screen = 'cook'; S.linked = null; }
+  render();
+});
+function cycle(d) { const ks = Object.keys(VARIANTS); S.variant = ks[(ks.indexOf(S.variant) + d + ks.length) % ks.length]; S.tray = false; render(); }
+
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input,textarea,select,[contenteditable]')) return;
+  if (e.key === '[') return cycle(-1);
+  if (e.key === ']') return cycle(1);
+  if (S.linked) { if (e.key === 'Escape') { S.linked = null; render(); } return; }
+  if (S.screen === 'cook') {
+    if (e.key === 'ArrowRight' || e.key === ' ' || (S.variant === 'B' && e.key === 'ArrowDown')) { e.preventDefault(); next(); }
+    else if (e.key === 'ArrowLeft' || (S.variant === 'B' && e.key === 'ArrowUp')) { e.preventDefault(); prev(); }
+    else if (e.key === 'Escape') exitCook();
+  }
+});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.screen !== 'overview') wake(true); });
+
+if (S.screen === 'cook') wake(true); else render();
+</script>
+</body>
+</html>

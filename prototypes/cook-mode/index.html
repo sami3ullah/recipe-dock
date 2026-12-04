@@ -5,40 +5,38 @@
   Recipe without being overwhelmed?
   Ticket: https://github.com/sami3ullah/recipe-dock/issues/8
 
-  Round 2 (round 1 is in this branch's history). Owner feedback on round 1: too much on screen, dry, not
-  pretty; liked the top-to-bottom flow and seeing the next Step; unsure about next/back; desktop broken.
-  So every variant is now one calm Step with the next one peeking below, with motion and small delights.
+  Round 3 (rounds 1-2 are in this branch's history). The owner picked round 2's G "Spotlight" (dark, one
+  calm Step, the next one peeking below). Changes from their feedback:
+  - No highlighted words in the Step text; a basket button in the top bar (with a count) opens this Step's
+    Ingredients, with an "All" tab. The brightness / wake icon is gone (Wake Lock still runs silently).
+  - A faint animated line drawing behind each Step, chosen from the Step's words (pot, pan, knife, bowl,
+    oven, sprinkle, hourglass), plus drifting embers.
+  - A hands-on tutorial the first time Cook Mode starts: tap forward, tap back, find the Ingredients.
+  - Three Start cooking button styles: ?start=pill|slide|card
+  - Two tablet / desktop layouts: ?wide=column|split
+  Still switchable: ?nav=vertical|sides|button  ?device=phone|tablet|desktop  ?recipe=pizza|sandwich
+  ?screen=overview|cook  &step=N (0 = intro). Double-click to open; on a real phone open it directly.
+  Switcher keys: n cycles navigation, t replays the tutorial (arrows and space belong to the design).
 
-  Look (?variant=):
-    E  Stage      - the Step card grows out of the peek and flies up when done; Ingredients behind a pill
-    F  Reel       - native vertical scroll with snap and momentum, like a feed; Ingredients as one quiet line
-    G  Spotlight  - dark, high-contrast; Ingredient words glow inside the Step text, tap one for its amount
-  Navigation (?nav=), independent of the look:
-    vertical  - tap the lower 60% for next, the upper 40% for back; swipe up / down
-    sides     - tap the right 60% for next, the left 40% for back; swipe left / right
-    button    - one big round Next button under the thumb; swipe for back; taps elsewhere do nothing
-  Also ?device=phone|tablet|desktop  ?recipe=pizza|sandwich  ?screen=overview|cook  &step=N (0 = intro)
-  Plain HTML/CSS/JS, in-memory state, no build: double-click to open. On a real phone, open it directly.
-  Switcher keys: [ ] cycle the look, n cycles navigation (arrows and space belong to the design).
-
-  Givens: Wake Lock on entry (#6); hands-free / read-aloud is #18, not here; "How to make" opens the
-  Linked Recipe with a way back to the Step (#24). Assumption to confirm (feeds #9): a Step can name the
-  Ingredients it uses, optionally with the amount used in that Step. Look and colours are placeholders
-  (visual identity is in the map's fog); motion and density are what's being judged.
+  Givens: Wake Lock on entry (#6); hands-free / read-aloud is #18; "How to make" opens the Linked Recipe
+  with a way back to the Step (#24). Assumption to confirm (feeds #9): a Step can name the Ingredients it
+  uses, optionally with the amount used in that Step. Colours and type are placeholders (visual identity
+  is in the map's fog).
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>PROTOTYPE - Cook Mode (round 2)</title>
+<title>PROTOTYPE - Cook Mode (round 3)</title>
 <style>
   :root {
     --bg: #fbf7f1; --surface: #fff; --sunken: #f3ece3; --line: #ece3d8; --line-strong: #dccfc0;
     --ink: #2a221c; --muted: #85766a; --faint: #b3a496;
-    --accent: #c2491d; --accent-2: #e8833a; --accent-soft: #fde6d8; --ok: #2f8a50;
+    --accent: #c2491d; --accent-2: #e8833a; --ok: #3a9a5c;
+    --night: #17120f; --night-2: #231b16; --night-line: #ffffff17; --night-ink: #fbf3ea; --night-muted: #b3a393;
     --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
     --spring: cubic-bezier(.3, 1.25, .5, 1); --ease: cubic-bezier(.2, .8, .2, 1);
-    --pad: 22px;
+    --pad: 24px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; }
@@ -49,7 +47,7 @@
 
   /* ---------- stage / device frames ---------- */
   #stage { position: fixed; inset: 0 0 60px 0; display: flex; align-items: center; justify-content: center; }
-  .frame { position: relative; background: var(--bg); overflow: hidden; transition: width .3s, height .3s; }
+  .frame { position: relative; background: var(--bg); overflow: hidden; }
   .frame.phone { width: 410px; height: min(864px, 100%); border-radius: 44px; border: 10px solid #1a1613; box-shadow: 0 30px 80px #0005; }
   .frame.tablet { width: min(860px, 100%); height: min(1120px, 100%); border-radius: 30px; border: 12px solid #1a1613; box-shadow: 0 30px 80px #0005; }
   .frame.desktop { width: 100%; height: 100%; }
@@ -60,36 +58,36 @@
   .app { container-type: size; height: 100%; position: relative; overflow: hidden; --safe-top: env(safe-area-inset-top, 0px); }
   .frame.phone .app { --safe-top: 42px; }
   .statusbar { display: none; }
-  .frame.phone .statusbar { display: flex; position: absolute; top: 0; left: 0; right: 0; height: 42px; padding: 0 30px; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 600; z-index: 90; pointer-events: none; transition: color .4s; }
-  .app.dark .statusbar { color: #f5ece2; }
+  .frame.phone .statusbar { display: flex; position: absolute; top: 0; left: 0; right: 0; height: 42px; padding: 0 30px; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 600; z-index: 90; pointer-events: none; }
+  .app.dark .statusbar { color: var(--night-ink); }
   @media (max-width: 600px) { .frame.phone .app { --safe-top: env(safe-area-inset-top, 0px); } .frame.phone .statusbar { display: none; } }
 
-  /* ---------- animated checkbox (shared) ---------- */
-  .ing { display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 6px 0; cursor: pointer; user-select: none; flex-shrink: 0; }
+  /* ---------- animated checkbox rows ---------- */
+  .ing { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 6px 0; cursor: pointer; user-select: none; flex-shrink: 0; }
   .ing + .ing { border-top: 1px solid var(--line); }
   .box { width: 28px; height: 28px; border-radius: 9px; border: 2px solid var(--line-strong); flex: none; display: flex; align-items: center; justify-content: center; color: #fff; transition: background .2s, border-color .2s; }
   .box svg { width: 18px; height: 18px; stroke-width: 3; stroke-dasharray: 24; stroke-dashoffset: 24; transition: stroke-dashoffset .3s .05s var(--ease); }
   .ing.on .box { background: var(--ok); border-color: var(--ok); animation: pop .35s var(--spring); }
   .ing.on .box svg { stroke-dashoffset: 0; }
   @keyframes pop { 0% { transform: scale(.7); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
-  .ing .nm { flex: 1; min-width: 0; position: relative; transition: color .3s; }
+  .ing .nm { flex: 1; min-width: 0; position: relative; transition: opacity .3s; }
   .ing .qty { font-weight: 700; }
-  .ing .opt { color: var(--faint); font-size: 13px; }
-  .ing.on .nm { color: var(--faint); }
-  .ing .nm::after { content: ""; position: absolute; left: 0; top: 50%; height: 1.5px; width: 0; background: var(--faint); transition: width .35s var(--ease); }
+  .ing .opt { opacity: .6; font-size: 13px; }
+  .ing.on .nm { opacity: .5; }
+  .ing .nm::after { content: ""; position: absolute; left: 0; top: 50%; height: 1.5px; width: 0; background: currentColor; opacity: .6; transition: width .35s var(--ease); }
   .ing.on .nm::after { width: 100%; }
-  .howto { color: var(--accent); font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; padding: 8px 0 8px 6px; }
+  .howto { color: var(--accent); font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; padding: 10px 0 10px 6px; }
+  .dark .howto, .sheet:not(.light) .howto { color: var(--accent-2); }
 
   /* ---------- Recipe Overview ---------- */
-  .ov { height: 100%; overflow: auto; position: relative; scroll-behavior: smooth; }
-  .ovhero { position: relative; height: 330px; display: flex; align-items: center; justify-content: center; overflow: hidden;
-            background: radial-gradient(120% 90% at 50% 40%, var(--h1) 0%, var(--h2) 100%); }
+  .ov { height: 100%; overflow: auto; position: relative; }
+  .ovhero { position: relative; height: 330px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: radial-gradient(120% 90% at 50% 40%, var(--h1) 0%, var(--h2) 100%); }
   .ovhero .emo { font-size: 128px; filter: drop-shadow(0 18px 24px #0003); animation: bob 4s ease-in-out infinite; }
   @keyframes bob { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-10px) rotate(4deg); } }
   .ovhero .crumbs { position: absolute; top: calc(var(--safe-top) + 6px); left: 12px; right: 12px; display: flex; gap: 8px; }
   .glass { width: 42px; height: 42px; border-radius: 21px; background: #ffffffb0; backdrop-filter: blur(8px); display: inline-flex; align-items: center; justify-content: center; }
-  .ovsheet { position: relative; margin-top: -28px; background: var(--bg); border-radius: 28px 28px 0 0; padding: 26px var(--pad) 140px; }
-  .ovsheet h1 { font: 600 30px/1.12 var(--serif); margin: 0 0 10px; letter-spacing: -.01em; }
+  .ovsheet { position: relative; margin-top: -28px; background: var(--bg); border-radius: 28px 28px 0 0; padding: 26px var(--pad) 160px; }
+  .ovsheet h1, .ovleftfoot h1 { font: 600 30px/1.12 var(--serif); margin: 0 0 10px; letter-spacing: -.01em; }
   .meta { color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
   .meta span { display: inline-flex; align-items: center; gap: 5px; }
   .sec { margin-top: 30px; }
@@ -99,168 +97,225 @@
   .steplist { margin: 0; padding: 0; list-style: none; }
   .steplist li { display: flex; gap: 14px; padding: 10px 0; color: #4a3f36; font-size: 15px; }
   .steplist li b { font: 600 15px var(--serif); color: var(--accent); min-width: 18px; text-align: right; }
-  .startwrap { position: absolute; left: 0; right: 0; bottom: 0; padding: 30px var(--pad) calc(18px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 40%); pointer-events: none; z-index: 5; }
-  .startbtn { pointer-events: auto; position: relative; overflow: hidden; width: 100%; height: 62px; border-radius: 31px; color: #fff; font-size: 19px; font-weight: 700; letter-spacing: .01em;
-              background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 10px 26px #c2491d55; display: flex; align-items: center; justify-content: center; gap: 10px; transition: transform .15s; }
-  .startbtn:active { transform: scale(.97); }
-  .startbtn::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, #fff5 50%, transparent 70%); transform: translateX(-100%); animation: shine 3.5s ease-in-out 1s infinite; }
-  @keyframes shine { 0%, 60% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
-  .startsub { pointer-events: auto; display: block; margin: 10px auto 0; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .startwrap { position: absolute; left: 0; right: 0; bottom: 0; padding: 34px var(--pad) calc(18px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 38%); pointer-events: none; z-index: 5; }
+  .startwrap > * { pointer-events: auto; }
+  .startsub { display: block; margin: 10px auto 0; color: var(--muted); font-size: 14px; font-weight: 600; }
   @container (min-width: 700px) {
     .ov { display: grid; grid-template-columns: minmax(340px, 42%) 1fr; overflow: hidden; }
     .ovleft { position: relative; display: flex; flex-direction: column; overflow: hidden; }
-    .ovhero { height: auto; flex: 1; }
-    .ovhero .emo { font-size: 180px; }
+    .ovhero { height: auto; flex: 1; } .ovhero .emo { font-size: 180px; }
     .ovleftfoot { padding: 24px 32px 28px; background: var(--bg); }
-    .ovleftfoot h1 { font: 600 36px/1.1 var(--serif); margin: 0 0 10px; }
+    .ovleftfoot h1 { font-size: 36px; }
     .ovright { overflow: auto; padding: 36px 48px 48px; }
     .ovright .sec:first-child { margin-top: 0; }
-    .ovsheet { display: none; }
+    .ovsheet, .ovphone-start { display: none; }
     .startwrap { position: static; background: none; padding: 22px 0 0; }
   }
   @container (max-width: 699px) { .ovleftfoot, .ovright { display: none; } }
-  @container (min-width: 700px) { .ovphone-start { display: none; } }
+
+  /* Start button: pill */
+  .st-pill { position: relative; width: 100%; height: 68px; border-radius: 34px; background: var(--night); color: var(--night-ink); display: flex; align-items: center; gap: 14px; padding: 0 10px 0 8px; box-shadow: 0 12px 30px #17120f40; transition: transform .15s var(--ease); text-align: left; }
+  .st-pill:active { transform: scale(.97); }
+  .st-pill .badge { width: 52px; height: 52px; border-radius: 26px; background: linear-gradient(140deg, var(--accent-2), var(--accent)); display: flex; align-items: center; justify-content: center; flex: none; animation: glow 2.4s ease-out infinite; }
+  @keyframes glow { 0% { box-shadow: 0 0 0 0 #e8833a88; } 70%, 100% { box-shadow: 0 0 0 14px #e8833a00; } }
+  .st-pill .txt { flex: 1; min-width: 0; }
+  .st-pill .txt b { display: block; font-size: 18px; letter-spacing: .01em; }
+  .st-pill .txt small { color: var(--night-muted); font-size: 13px; }
+  .st-pill .go { width: 44px; height: 44px; border-radius: 22px; background: #ffffff14; display: flex; align-items: center; justify-content: center; animation: nudgeR 1.8s ease-in-out infinite; }
+  @keyframes nudgeR { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
+  .flame { width: 26px; height: 26px; overflow: visible; }
+  .flame path { fill: #fff; transform-origin: 50% 100%; animation: flick 1.1s ease-in-out infinite alternate; }
+  .flame path + path { fill: #ffd8a8; animation-duration: .8s; animation-delay: -.3s; }
+  @keyframes flick { 0% { transform: scale(1, 1) skewX(0); } 50% { transform: scale(.94, 1.08) skewX(3deg); } 100% { transform: scale(1.04, .94) skewX(-3deg); } }
+
+  /* Start button: slide to cook */
+  .st-slide { position: relative; height: 68px; border-radius: 34px; background: var(--night); overflow: hidden; box-shadow: 0 12px 30px #17120f40; touch-action: none; user-select: none; }
+  .st-slide .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 68px; border-radius: 34px; background: linear-gradient(90deg, #c2491d55, #e8833a88); }
+  .st-slide .lab { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding-left: 50px; font-weight: 700; font-size: 17px;
+                   background: linear-gradient(90deg, #8a7a6c 0%, #fff 45%, #8a7a6c 60%) 0 0 / 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: sheen 2.6s linear infinite; }
+  @keyframes sheen { from { background-position: 120% 0; } to { background-position: -100% 0; } }
+  .st-slide .knob { position: absolute; left: 6px; top: 6px; width: 56px; height: 56px; border-radius: 28px; background: linear-gradient(140deg, var(--accent-2), var(--accent)); display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; }
+  .st-slide.back .knob, .st-slide.back .fill { transition: transform .4s var(--spring), width .4s var(--spring); }
+  .st-slide.hint .knob { animation: tug .8s var(--ease); }
+  @keyframes tug { 30% { transform: translateX(36px); } }
+
+  /* Start button: card */
+  .st-card { width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 14px 14px 18px; border-radius: 26px; text-align: left; color: var(--night-ink);
+             background: radial-gradient(120% 140% at 0% 0%, #3a2a20, var(--night)); box-shadow: 0 14px 34px #17120f45; position: relative; overflow: hidden; transition: transform .15s; }
+  .st-card:active { transform: scale(.98); }
+  .st-card .emo { font-size: 40px; animation: bob 3s ease-in-out infinite; }
+  .st-card .txt { flex: 1; } .st-card .txt b { display: block; font: 600 20px var(--serif); } .st-card .txt small { color: var(--night-muted); font-size: 13px; }
+  .st-card .play { width: 54px; height: 54px; border-radius: 27px; background: var(--night-ink); color: var(--night); display: flex; align-items: center; justify-content: center; position: relative; flex: none; }
+  .st-card .play::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px dashed #fbf3ea55; animation: spin 9s linear infinite; }
+  .st-card .play svg { fill: currentColor; margin-left: 3px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 
   /* circle reveal into Cook Mode */
-  .reveal { position: absolute; inset: 0; z-index: 80; pointer-events: none; background: linear-gradient(135deg, var(--accent), var(--accent-2)); clip-path: circle(0 at var(--cx) var(--cy)); transition: clip-path .55s cubic-bezier(.6, 0, .3, 1), opacity .35s; }
+  .reveal { position: absolute; inset: 0; z-index: 80; pointer-events: none; background: radial-gradient(circle at var(--cx) var(--cy), #3a2416, var(--night) 60%); clip-path: circle(0 at var(--cx) var(--cy)); transition: clip-path .6s cubic-bezier(.6, 0, .3, 1), opacity .35s; }
   .reveal.go { clip-path: circle(150% at var(--cx) var(--cy)); }
   .reveal.out { opacity: 0; }
 
-  /* ---------- Cook Mode shell ---------- */
-  .cook { height: 100%; display: flex; flex-direction: column; background: var(--bg); position: relative; transition: background .4s; }
-  .ctop { display: flex; align-items: center; gap: 12px; padding: calc(var(--safe-top) + 6px) 14px 8px; position: relative; z-index: 10; }
-  .ctop .x { width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
-  .ctop .x:active { background: var(--sunken); }
-  .prog { flex: 1; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  /* ---------- Cook Mode (dark spotlight) ---------- */
+  .cook { height: 100%; display: flex; flex-direction: column; background: var(--night); color: var(--night-ink); position: relative; }
+  .ctop { display: flex; align-items: center; gap: 12px; padding: calc(var(--safe-top) + 6px) 12px 8px; position: relative; z-index: 20; }
+  .ctop .x, .ctop .bask { width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; color: var(--night-muted); position: relative; flex: none; }
+  .ctop .x:active, .ctop .bask:active { background: #ffffff14; }
+  .bask .n { position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent-2); color: var(--night); font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; transition: transform .3s var(--spring); }
+  .bask .n:empty { transform: scale(0); }
+  .bask.pulse .n { animation: pop .5s var(--spring); }
+  .bask.pulse svg { animation: wob .6s var(--ease); }
+  @keyframes wob { 25% { transform: rotate(-12deg); } 60% { transform: rotate(8deg); } }
+  .prog { flex: 1; height: 4px; border-radius: 2px; background: var(--night-line); overflow: hidden; }
   .prog i { display: block; height: 100%; width: 0; border-radius: 2px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .6s var(--ease); }
-  .ctr { font: 600 14px var(--serif); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 42px; text-align: right; }
-  .sun { color: var(--ok); display: flex; opacity: .8; }
-  .sun.off { color: var(--faint); }
-  .stagewrap { flex: 1; min-height: 0; position: relative; }
-  .stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: pointer; user-select: none; }
-  .stage .inner { position: relative; height: 100%; max-width: 780px; margin: 0 auto; }
-
-  /* cards that move between "next peek", "current" and "gone" */
-  .card { position: absolute; left: var(--pad); right: var(--pad); top: 0; transform-origin: 0 0; will-change: transform, opacity;
-          transition: transform .62s var(--spring), opacity .45s var(--ease); }
+  .ctr { font: 600 14px var(--serif); color: var(--night-muted); font-variant-numeric: tabular-nums; min-width: 40px; text-align: right; }
+  .stagewrap { flex: 1; min-height: 0; position: relative; display: flex; }
+  .stage { position: relative; flex: 1; overflow: hidden; touch-action: none; cursor: pointer; user-select: none; }
+  .stage .inner { position: relative; height: 100%; max-width: 640px; margin: 0 auto; }
   .noanim .card, .noanim .prog i { transition: none !important; }
-  .card .lbl { font: 600 13px system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
-  .card .lbl .nextword { display: none; color: var(--muted); }
-  .card.isnext .lbl .nextword { display: inline; }
-  .card.isnext .lbl .stepword { color: var(--muted); }
-  .card .txt { font: 500 31px/1.3 var(--serif); margin: 0; letter-spacing: -.005em; }
-  @container (min-width: 700px) { .card .txt { font-size: 42px; } }
+
+  /* glow + embers + scene */
+  .stage::before { content: ""; position: absolute; left: -20%; right: -20%; top: var(--glow, 20%); height: 440px; background: radial-gradient(closest-side, #e8833a2a, transparent); transition: top .6s var(--spring); pointer-events: none; }
+  .ember { position: absolute; bottom: -10px; width: 4px; height: 4px; border-radius: 50%; background: #ffb070; box-shadow: 0 0 8px 2px #e8833a88; opacity: 0; pointer-events: none; animation: rise linear infinite; }
+  @keyframes rise { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: .7; } 100% { transform: translate(var(--dx), -105cqh); opacity: 0; } }
+  .scene { position: absolute; left: 50%; top: 3%; width: min(60%, 250px); transform: translateX(-50%); color: var(--accent-2); pointer-events: none; transition: opacity .5s; }
+  .scene svg { width: 100%; height: auto; display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .scene .in { animation: scenein .7s var(--spring); }
+  @keyframes scenein { from { opacity: 0; transform: translateY(14px) scale(.92); } }
+  .scene .soft { opacity: .45; } .scene .fillw { fill: currentColor; stroke: none; }
+  .steam { stroke-dasharray: 60; animation: steam 2.8s ease-in-out infinite; } .steam.d2 { animation-delay: -.9s; } .steam.d3 { animation-delay: -1.8s; }
+  @keyframes steam { 0% { stroke-dashoffset: 60; opacity: 0; transform: translateY(6px); } 40% { opacity: 1; } 100% { stroke-dashoffset: -60; opacity: 0; transform: translateY(-10px); } }
+  .fl { transform-box: fill-box; transform-origin: 50% 100%; animation: flick .9s ease-in-out infinite alternate; } .fl.d2 { animation-delay: -.4s; } .fl.d3 { animation-delay: -.2s; animation-duration: .7s; }
+  .sizzle { transform-box: fill-box; animation: sizzle 1.2s ease-out infinite; } .sizzle.d2 { animation-delay: -.4s; } .sizzle.d3 { animation-delay: -.8s; }
+  @keyframes sizzle { 0% { transform: translate(0, 0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(var(--sx, 0), -22px); opacity: 0; } }
+  .chop { transform-box: view-box; transform-origin: 168px 50px; animation: chop .9s cubic-bezier(.5, 0, .5, 1) infinite; }
+  @keyframes chop { 0%, 100% { transform: rotate(-14deg); } 45%, 55% { transform: rotate(0deg); } }
+  .piece { transform-box: fill-box; animation: slide 1.8s ease-out infinite; } .piece.d2 { animation-delay: -.6s; } .piece.d3 { animation-delay: -1.2s; }
+  @keyframes slide { 0% { transform: translateX(0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateX(-46px); opacity: 0; } }
+  .whisk { transform-box: view-box; transform-origin: 104px 30px; animation: whisk 1.4s ease-in-out infinite; }
+  @keyframes whisk { 0%, 100% { transform: rotate(-16deg); } 50% { transform: rotate(16deg); } }
+  .swirl { stroke-dasharray: 30 200; animation: swirl 1.6s linear infinite; }
+  @keyframes swirl { to { stroke-dashoffset: -230; } }
+  .heat { animation: heat 1.8s ease-in-out infinite; } .heat.d2 { animation-delay: -.6s; } .heat.d3 { animation-delay: -1.2s; }
+  @keyframes heat { 0% { transform: translateY(8px); opacity: 0; } 50% { opacity: 1; } 100% { transform: translateY(-8px); opacity: 0; } }
+  .ovglow { animation: ovglow 2.4s ease-in-out infinite; }
+  @keyframes ovglow { 50% { opacity: .35; } 0%, 100% { opacity: .12; } }
+  .drop { transform-box: fill-box; animation: drop 1.6s ease-in infinite; }
+  @keyframes drop { 0% { transform: translateY(-50px); opacity: 0; } 15%, 85% { opacity: 1; } 100% { transform: translateY(0); opacity: 0; } }
+  .glass2 { transform-box: view-box; transform-origin: 100px 75px; animation: flip 5s ease-in-out infinite; }
+  @keyframes flip { 0%, 80% { transform: rotate(0); } 95%, 100% { transform: rotate(180deg); } }
+  .sand { stroke-dasharray: 4 6; animation: sand .6s linear infinite; }
+  @keyframes sand { to { stroke-dashoffset: -10; } }
+
+  /* cards */
+  .card { position: absolute; left: var(--pad); right: var(--pad); top: 0; transform-origin: 0 0; will-change: transform, opacity; transition: transform .62s var(--spring), opacity .45s var(--ease); }
+  .card .lbl { font: 600 13px system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-2); margin-bottom: 12px; }
+  .card .lbl .nextword { display: none; }
+  .card.isnext .lbl { color: var(--night-muted); } .card.isnext .lbl .nextword { display: inline; }
+  .card .txt { font: 500 31px/1.3 var(--serif); margin: 0; letter-spacing: -.005em; color: var(--night-ink); }
+  .card.isnext .txt { color: var(--night-muted); }
   .card.isnext { pointer-events: none; }
-  .card.isnext .pill, .card.isnext .ilist { opacity: 0; }
+  .intro .emo { font-size: 76px; display: inline-block; animation: bob 3s ease-in-out infinite; }
+  .intro h2 { font: 600 36px/1.1 var(--serif); margin: 4px 0 8px; }
+  .intro .sub { color: var(--night-muted); font-size: 16px; margin-bottom: 20px; }
+  .ready { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px 10px 12px; border-radius: 26px; background: #ffffff12; font-size: 15px; color: var(--night-ink); }
+  .ready .ring { width: 30px; height: 30px; } .ready .ring circle { fill: none; stroke-width: 4; }
+  .card.isnext .ready { opacity: 0; }
 
-  /* intro card */
-  .intro .emo { font-size: 84px; display: inline-block; animation: bob 3s ease-in-out infinite; margin-bottom: 4px; }
-  .intro h2 { font: 600 34px/1.1 var(--serif); margin: 0 0 8px; }
-  .intro .sub { color: var(--muted); font-size: 16px; margin-bottom: 18px; }
-  .ready { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px 10px 12px; border-radius: 26px; background: var(--surface); box-shadow: 0 4px 16px #2a221c10; font-size: 15px; }
-  .ready .ring { width: 30px; height: 30px; }
-  .ready .ring circle { fill: none; stroke-width: 4; }
-  .hint { margin-top: 26px; color: var(--muted); font-size: 15px; display: flex; align-items: center; gap: 8px; animation: nudge 2s ease-in-out infinite; }
-  @keyframes nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
-
-  /* E: Ingredient pill that unfolds */
-  .pill { margin-top: 22px; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px; border-radius: 22px; background: var(--surface); box-shadow: 0 3px 14px #2a221c12; font-size: 15px; font-weight: 600; transition: opacity .3s, background .2s; }
-  .pill .chev { transition: transform .35s var(--spring); }
-  .pill.open .chev { transform: rotate(180deg); }
-  .pill .dots { display: flex; gap: 3px; }
-  .pill .dots i { width: 7px; height: 7px; border-radius: 4px; background: var(--line-strong); transition: background .3s; }
-  .pill .dots i.on { background: var(--ok); }
-  .ilist { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s var(--ease), opacity .3s; }
-  .ilist.open { grid-template-rows: 1fr; }
-  .ilist > div { overflow: hidden; }
-  .ilist .ing { font-size: 17px; }
-  .ilist .pad { padding-top: 6px; }
+  /* tablet / desktop: ?wide=column|split */
+  .upnext { display: none; }
+  @container (min-width: 700px) {
+    .card .txt { font-size: 40px; }
+    .cook.column .stage .inner { max-width: 600px; }
+    .cook.column .scene { width: 300px; }
+    .cook.split .stage .inner { max-width: none; margin: 0 0 0 4%; }
+    .cook.split .scene { left: 8%; transform: none; }
+    .cook.split .upnext { display: flex; flex-direction: column; gap: 22px; width: 38%; max-width: 420px; padding: 28px 32px 32px; border-left: 1px solid var(--night-line); overflow: auto; }
+  }
+  .upnext h4 { margin: 0 0 8px; font: 600 12px system-ui; letter-spacing: .12em; text-transform: uppercase; color: var(--night-muted); }
+  .upnext .nx { font: 500 21px/1.35 var(--serif); color: var(--night-ink); opacity: .8; animation: fadeup .45s var(--ease); }
+  .upnext .nx2 { font: 500 17px/1.4 var(--serif); color: var(--night-muted); animation: fadeup .55s var(--ease); }
+  @keyframes fadeup { from { opacity: 0; transform: translateY(10px); } }
+  .upnext .ing { flex-wrap: wrap; } .upnext .howto { flex-basis: 100%; padding: 0 0 6px 42px; }
+  .upnext .ings { border-top: 1px solid var(--night-line); padding-top: 18px; }
+  .dark .ing + .ing { border-color: var(--night-line); }
+  .dark .box { border-color: #ffffff33; }
 
   /* tap feedback */
-  .ripple { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: var(--accent); opacity: .25; pointer-events: none; animation: rip .55s ease-out forwards; z-index: 3; }
+  .ripple { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: var(--accent-2); opacity: .3; pointer-events: none; animation: rip .55s ease-out forwards; z-index: 3; }
   @keyframes rip { to { transform: scale(14); opacity: 0; } }
-  .cue { position: absolute; left: 50%; transform: translateX(-50%); color: var(--accent); opacity: 0; pointer-events: none; z-index: 4; animation: cue .5s ease-out; }
-  .cue.dn { bottom: 18px; } .cue.up { top: 6px; }
-  .cue.lf { left: 14px; top: 45%; transform: none; } .cue.rt { left: auto; right: 14px; top: 45%; transform: none; }
-  @keyframes cue { 30% { opacity: .9; } 100% { opacity: 0; } }
-
-  /* Next button (nav=button) */
-  .fabnext { position: absolute; right: 22px; bottom: calc(22px + env(safe-area-inset-bottom)); width: 84px; height: 84px; border-radius: 42px; z-index: 12; color: #fff;
-             background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 12px 28px #c2491d55; display: flex; align-items: center; justify-content: center; transition: transform .15s; }
+  .fabnext { position: absolute; right: 22px; bottom: calc(22px + env(safe-area-inset-bottom)); width: 84px; height: 84px; border-radius: 42px; z-index: 32; color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 12px 28px #c2491d66; display: flex; align-items: center; justify-content: center; transition: transform .15s; }
   .fabnext:active { transform: scale(.92); }
   .fabnext svg { width: 34px; height: 34px; stroke-width: 2.5; }
 
-  /* ---------- F: reel ---------- */
-  .reel { position: absolute; inset: 0; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; }
-  .reel::-webkit-scrollbar { display: none; }
-  .page { position: relative; height: calc(100% - 128px); scroll-snap-align: start; padding: 28px var(--pad) 0; max-width: 780px; margin: 0 auto; overflow: hidden;
-          transition: opacity .45s var(--ease), transform .55s var(--spring); opacity: .3; transform: scale(.97); transform-origin: 50% 0; }
-  .page.last { height: 100%; }
-  .page.cur { opacity: 1; transform: none; }
-  .page .num { position: absolute; right: 10px; top: -10px; font: 700 190px/1 var(--serif); color: var(--accent); opacity: .07; pointer-events: none; letter-spacing: -.05em; }
-  .page .lbl { font: 600 13px system-ui; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-bottom: 12px; }
-  .page .txt { font: 500 31px/1.3 var(--serif); margin: 0; position: relative; }
-  @container (min-width: 700px) { .page .txt { font-size: 42px; } }
-  .withline { margin-top: 20px; color: var(--muted); font-size: 16px; line-height: 1.7; position: relative; }
-  .withline b { color: var(--ink); font-weight: 600; }
-  .withline .lk { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-
-  /* ---------- G: spotlight (dark) ---------- */
-  .app.dark .cook { background: #17120f; color: #f5ece2; }
-  .app.dark .prog { background: #ffffff1c; }
-  .app.dark .ctr, .app.dark .ctop .x { color: #b8a898; }
-  .app.dark .stage::before { content: ""; position: absolute; left: -20%; right: -20%; top: var(--glow, 20%); height: 420px; background: radial-gradient(closest-side, #e8833a2e, transparent); transition: top .6s var(--spring); pointer-events: none; }
-  .app.dark .card .txt { color: #fbf3ea; }
-  .app.dark .card.isnext .txt { color: #b8a898; }
-  .app.dark .card .lbl { color: var(--accent-2); }
-  .app.dark .intro .sub, .app.dark .hint { color: #b8a898; }
-  .app.dark .ready { background: #ffffff12; box-shadow: none; }
-  .mk { display: inline; cursor: pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone; border-radius: 6px; padding: 0 2px; margin: 0 -2px;
-        background-image: linear-gradient(transparent 62%, #e8833a66 62%); transition: background-color .2s; }
-  .app:not(.dark) .mk { background-image: linear-gradient(transparent 62%, #f6c9a6 62%); }
-  .mk.on { background-image: linear-gradient(transparent 62%, #2f8a5088 62%); }
-  .bubble { position: absolute; z-index: 30; background: #fff; color: var(--ink); border-radius: 16px; padding: 12px 14px; box-shadow: 0 12px 34px #0005; font-size: 16px; display: flex; align-items: center; gap: 12px;
-            transform-origin: 50% 100%; animation: bub .3s var(--spring); max-width: calc(100% - 32px); }
-  .bubble::after { content: ""; position: absolute; bottom: -7px; left: var(--ax, 40px); width: 14px; height: 14px; background: #fff; transform: rotate(45deg); border-radius: 3px; }
-  .bubble .box { width: 26px; height: 26px; }
-  .bubble.on .box { background: var(--ok); border-color: var(--ok); } .bubble.on .box svg { stroke-dashoffset: 0; }
-  @keyframes bub { from { transform: scale(.6) translateY(8px); opacity: 0; } }
+  /* ---------- tutorial ---------- */
+  .coach { position: absolute; inset: 0; z-index: 30; pointer-events: none; animation: fadein .35s; }
+  .coach .zone { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; transition: background .4s; padding: 20px; }
+  .coach.sides .zone { top: 0; bottom: 0; right: auto; }
+  .coach .zone.dim { background: #0b0806d9; }
+  .coach .zone.target { background: radial-gradient(80% 70% at 50% 50%, #3b2213f2, #1e140ef2); outline: 2px dashed #e8833a99; outline-offset: -10px; border-radius: 22px; }
+  .coach .say { font: 600 22px/1.3 var(--serif); color: #fff; max-width: 260px; }
+  .coach .zone.dim .say { opacity: .45; font-size: 17px; }
+  .coach .alt { font: 15px system-ui; color: #fff; opacity: .7; }
+  .stepn { font: 700 12px system-ui; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-2); }
+  .coach .hand { width: 64px; height: 64px; color: #fff; animation: tapme 1.4s ease-in-out infinite; filter: drop-shadow(0 6px 10px #0008); }
+  .coach .hand.swipedn { animation: swipedn 1.6s ease-in-out infinite; }
+  @keyframes tapme { 0%, 100% { transform: scale(1); } 40% { transform: scale(.85) translateY(4px); } }
+  @keyframes swipedn { 0% { transform: translateY(-30px); opacity: 0; } 20%, 80% { opacity: 1; } 100% { transform: translateY(40px); opacity: 0; } }
+  .coach .skip { position: absolute; top: 10px; right: 14px; pointer-events: auto; color: #fff; opacity: .85; font-weight: 600; font-size: 14px; padding: 10px 14px; background: #ffffff1a; border-radius: 20px; z-index: 2; }
+  .coach.shake .target .say { animation: shake .4s; }
+  @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+  .spot { position: absolute; inset: 0; z-index: 35; animation: fadein .35s; }
+  .spot .hole { position: absolute; width: 64px; height: 64px; border-radius: 50%; box-shadow: 0 0 0 9999px #0b0806e6; outline: 2px dashed var(--accent-2); outline-offset: 4px; animation: ring 1.6s ease-in-out infinite; }
+  @keyframes ring { 50% { outline-offset: 10px; } }
+  .spot .msg { position: absolute; left: 24px; right: 24px; text-align: right; color: #fff; }
+  .spot .msg .say { font: 600 24px/1.3 var(--serif); margin: 6px 0 6px auto; max-width: 280px; }
+  .spot .msg p { margin: 0 0 22px auto; color: var(--night-muted); max-width: 280px; }
+  .gotit { height: 56px; padding: 0 28px; border-radius: 28px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; font-weight: 700; font-size: 17px; }
 
   /* ---------- finish ---------- */
-  .finish { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px; gap: 8px;
-            background: radial-gradient(100% 70% at 50% 40%, #fff6ec, var(--bg)); animation: fadein .4s ease-out; overflow: hidden; }
+  .finish { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px; gap: 8px; color: var(--night-ink);
+            background: radial-gradient(100% 70% at 50% 40%, #3a2416, var(--night)); animation: fadein .4s ease-out; overflow: hidden; }
   .finish .emo { font-size: 110px; animation: popin .7s var(--spring); }
-  .finish h2 { font: 600 38px var(--serif); margin: 6px 0 0; }
-  .finish p { color: var(--muted); margin: 0 0 22px; font-size: 17px; }
-  .finish .startbtn { max-width: 340px; }
-  .finish .startsub { margin-top: 6px; }
+  .finish h2 { font: 600 40px var(--serif); margin: 6px 0 0; }
+  .finish p { color: var(--night-muted); margin: 0 0 24px; font-size: 17px; }
+  .finish .gotit { height: 60px; width: 100%; max-width: 340px; border-radius: 30px; }
+  .finish .startsub { color: var(--night-muted); }
   .confetti { position: absolute; top: -40px; font-size: 26px; pointer-events: none; animation: fall linear forwards; }
   @keyframes fall { to { transform: translateY(110cqh) rotate(540deg); } }
   @keyframes popin { 0% { transform: scale(0) rotate(-30deg); } 100% { transform: none; } }
   @keyframes fadein { from { opacity: 0; } }
 
-  /* ---------- Linked Recipe sheet ---------- */
-  .scrim { position: absolute; inset: 0; background: #0006; z-index: 60; animation: fadein .3s; }
-  .sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 82%; z-index: 61; background: var(--bg); color: var(--ink); border-radius: 26px 26px 0 0; display: flex; flex-direction: column; animation: up .45s var(--spring); max-width: 720px; margin: 0 auto; }
+  /* ---------- sheets ---------- */
+  .scrim { position: absolute; inset: 0; background: #0008; z-index: 60; animation: fadein .3s; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 80%; z-index: 61; background: var(--night-2); color: var(--night-ink); border-radius: 26px 26px 0 0; display: flex; flex-direction: column; animation: up .45s var(--spring); max-width: 640px; margin: 0 auto; }
+  .sheet.light { background: var(--bg); color: var(--ink); }
   @keyframes up { from { transform: translateY(100%); } }
-  .sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line-strong); margin: 10px auto 4px; }
-  .sheet .sb { overflow: auto; padding: 6px var(--pad) 20px; }
+  .sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: #ffffff30; margin: 10px auto 4px; }
+  .sheet.light .grab { background: var(--line-strong); }
+  .sheet .sb { overflow: auto; padding: 6px var(--pad) 12px; }
   .sheet h3 { font: 600 24px var(--serif); margin: 6px 0 2px; }
-  .sheet h4 { margin: 18px 0 4px; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .sheet h4 { margin: 18px 0 4px; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; opacity: .6; }
   .sheet ul, .sheet ol { margin: 0; padding-left: 20px; } .sheet li { margin: 7px 0; }
-  .sheet .backbtn { margin: 6px var(--pad) calc(16px + env(safe-area-inset-bottom)); height: 56px; border-radius: 28px; background: var(--ink); color: #fff; font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .sheet:not(.light) .meta { color: var(--night-muted); }
+  .sheet:not(.light) .ing + .ing { border-color: var(--night-line); } .sheet:not(.light) .box { border-color: #ffffff33; }
+  .tabs { display: flex; gap: 6px; background: #ffffff10; padding: 4px; border-radius: 14px; margin: 10px 0 6px; }
+  .tabs button { flex: 1; height: 38px; border-radius: 10px; font-weight: 600; font-size: 14px; color: var(--night-muted); transition: background .2s, color .2s; }
+  .tabs button.on { background: var(--night-ink); color: var(--night); }
+  .sheet .none { color: var(--night-muted); padding: 18px 0; }
+  .sheet .backbtn { margin: 6px var(--pad) calc(16px + env(safe-area-inset-bottom)); height: 56px; border-radius: 28px; background: var(--night-ink); color: var(--night); font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center; gap: 6px; flex: none; }
+  .sheet.light .backbtn { background: var(--ink); color: #fff; }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .12s !important; }
+    .ember { display: none; }
   }
 
   /* ---------- prototype switcher (not part of the design) ---------- */
   #switcher { position: fixed; left: 0; right: 0; bottom: 0; height: 60px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #111; color: #eee; font: 13px system-ui, sans-serif; padding: 0 8px; z-index: 100; overflow-x: auto; white-space: nowrap; }
-  #switcher button, #switcher select { background: #2a2a2a; color: #eee; border: 1px solid #444; border-radius: 8px; height: 34px; padding: 0 10px; font: inherit; }
-  #switcher .lbl { min-width: 130px; text-align: center; font-weight: 600; }
+  #switcher button, #switcher select { background: #2a2a2a; color: #eee; border: 1px solid #444; border-radius: 8px; height: 34px; padding: 0 8px; font: inherit; }
   #switcher .state { color: #9ad; font: 12px ui-monospace, monospace; }
   #switcher .tagp { background: #c33; color: #fff; font-weight: 700; padding: 2px 6px; border-radius: 4px; font-size: 11px; }
-  @media (max-width: 600px) { #switcher { height: 50px; justify-content: flex-start; } #switcher .state, #switcher .tagp { display: none; } #switcher .lbl { min-width: 0; } }
+  @media (max-width: 600px) { #switcher { height: 50px; justify-content: flex-start; } #switcher .state, #switcher .tagp { display: none; } }
 </style>
 </head>
 <body>
@@ -273,20 +328,20 @@ const RECIPES = {
   pizza: {
     title: 'Chicken Supreme Pizza', emoji: '🍕', h1: '#ffe2c4', h2: '#f4b98c', time: '2 h+', yields: 'Makes 2 large pizzas', author: 'you', confetti: ['🍕', '🧀', '🍄', '🫒', '🌶️'],
     ingredients: [
-      { id: 'dough', key: 'dough', qty: '2 balls', name: 'Medium-crust pizza dough', link: 'dough' },
-      { id: 'sauce', key: 'sauce', qty: '320 g', name: 'Secret tomato pizza sauce', link: 'sauce' },
-      { id: 'chicken', key: 'chicken', qty: '300 g', name: 'Smoky BBQ chicken', link: 'chicken' },
-      { id: 'sausage', key: 'sausage', qty: '150 g', name: 'Halal chicken sausages' },
-      { id: 'pepperoni', key: 'pepperoni', qty: '90 g', name: 'Halal chicken pepperoni' },
-      { id: 'mushroom', key: 'mushroom', qty: '150 g', name: 'Fresh mushrooms' },
-      { id: 'capsicum', key: 'capsicum', qty: '1', name: 'Green capsicum' },
-      { id: 'onion', key: 'onion', qty: '1', name: 'Red onion' },
-      { id: 'olives', key: 'olive', qty: '40 g', name: 'Black olives' },
-      { id: 'mozz', key: 'mozzarella', qty: '350 g', name: 'Mozzarella, grated' },
-      { id: 'cheddar', key: 'cheddar', qty: '100 g', name: 'Cheddar, grated' },
-      { id: 'parm', key: 'parmesan', qty: '20 g', name: 'Parmesan, grated' },
-      { id: 'oregano', key: 'oregano', qty: '½ tsp', name: 'Dried oregano' },
-      { id: 'chilli', key: 'chilli', qty: '', name: 'Chilli flakes', optional: true },
+      { id: 'dough', qty: '2 balls', name: 'Medium-crust pizza dough', link: 'dough' },
+      { id: 'sauce', qty: '320 g', name: 'Secret tomato pizza sauce', link: 'sauce' },
+      { id: 'chicken', qty: '300 g', name: 'Smoky BBQ chicken', link: 'chicken' },
+      { id: 'sausage', qty: '150 g', name: 'Halal chicken sausages' },
+      { id: 'pepperoni', qty: '90 g', name: 'Halal chicken pepperoni' },
+      { id: 'mushroom', qty: '150 g', name: 'Fresh mushrooms' },
+      { id: 'capsicum', qty: '1', name: 'Green capsicum' },
+      { id: 'onion', qty: '1', name: 'Red onion' },
+      { id: 'olives', qty: '40 g', name: 'Black olives' },
+      { id: 'mozz', qty: '350 g', name: 'Mozzarella, grated' },
+      { id: 'cheddar', qty: '100 g', name: 'Cheddar, grated' },
+      { id: 'parm', qty: '20 g', name: 'Parmesan, grated' },
+      { id: 'oregano', qty: '½ tsp', name: 'Dried oregano' },
+      { id: 'chilli', qty: '', name: 'Chilli flakes', optional: true },
     ],
     steps: [
       { text: 'Take the dough out of the fridge 1½-2 hours before baking.', uses: [['dough']] },
@@ -307,15 +362,15 @@ const RECIPES = {
   sandwich: {
     title: 'Creamy Chicken Mayo Sandwiches', emoji: '🥪', h1: '#fbf0c8', h2: '#e9cf86', time: '1 h', yields: 'Makes 4 sandwiches', author: 'Ammi', confetti: ['🥪', '🍗', '🍋', '🥒'],
     ingredients: [
-      { id: 'chicken', key: 'chicken', qty: '300 g', name: 'Chicken breast' },
-      { id: 'mayo', key: 'mayonnaise', qty: '3 tbsp', name: 'Mayonnaise' },
-      { id: 'yogurt', key: 'yogurt', qty: '2 tbsp', name: 'Thick plain yogurt' },
-      { id: 'lemon', key: 'lemon', qty: '1 tsp', name: 'Lemon juice' },
-      { id: 'pepper', key: 'pepper', qty: '⅛ tsp', name: 'Black pepper' },
-      { id: 'garlic', key: 'garlic', qty: '⅛ tsp', name: 'Garlic powder', optional: true },
-      { id: 'salt', key: 'salt', qty: '', name: 'Salt, to taste' },
-      { id: 'bread', key: 'bread', qty: '8 slices', name: 'Soft white bread' },
-      { id: 'celery', key: 'celery', qty: '2 tbsp', name: 'Celery, finely diced', optional: true },
+      { id: 'chicken', qty: '300 g', name: 'Chicken breast' },
+      { id: 'mayo', qty: '3 tbsp', name: 'Mayonnaise' },
+      { id: 'yogurt', qty: '2 tbsp', name: 'Thick plain yogurt' },
+      { id: 'lemon', qty: '1 tsp', name: 'Lemon juice' },
+      { id: 'pepper', qty: '⅛ tsp', name: 'Black pepper' },
+      { id: 'garlic', qty: '⅛ tsp', name: 'Garlic powder', optional: true },
+      { id: 'salt', qty: '', name: 'Salt, to taste' },
+      { id: 'bread', qty: '8 slices', name: 'Soft white bread' },
+      { id: 'celery', qty: '2 tbsp', name: 'Celery, finely diced', optional: true },
     ],
     steps: [
       { text: 'Put the chicken in a saucepan with water and a little salt.', uses: [['chicken'], ['salt', 'a little']] },
@@ -334,40 +389,81 @@ const LINKED = {
   sauce: { title: 'Secret tomato pizza sauce', ing: ['300 g passata', '40 g tomato paste', '1 small onion', '3 cloves garlic', '15 g butter', 'Oregano, basil, thyme'], steps: ['Soften onion and garlic in butter.', 'Add passata, paste and herbs; simmer 20 minutes.', 'Cool completely before using.'] },
   chicken: { title: 'Smoky BBQ chicken', ing: ['300 g chicken breast or thigh', '1 tsp smoked paprika', '1 tsp soy sauce', '1½ tbsp BBQ sauce', '1 tsp lemon juice'], steps: ['Cut into 1-1.5 cm chunks and marinate 30 minutes.', 'Brown in a hot pan in one layer.', 'Toss with BBQ sauce, finish with butter, cool.'] },
 };
-const LOOKS = { E: 'Stage', F: 'Reel', G: 'Spotlight' };
-const NAVS = { vertical: 'Tap: lower 60% next', sides: 'Tap: right 60% next', button: 'Big Next button' };
+const NAVS = { vertical: 'Nav: lower 60% next', sides: 'Nav: right 60% next', button: 'Nav: big Next button' };
+const STARTS = { pill: 'Start: flame pill', slide: 'Start: slide to cook', card: 'Start: card' };
+const WIDES = { column: 'Wide: one column', split: 'Wide: two columns' };
 
 /* ================= state ================= */
 const qs = new URLSearchParams(location.search);
 const pick = (v, ok, d) => (ok.includes(v) ? v : d);
 const S = {
-  look: pick(qs.get('variant'), Object.keys(LOOKS), 'E'),
   nav: pick(qs.get('nav'), Object.keys(NAVS), 'vertical'),
+  start: pick(qs.get('start'), Object.keys(STARTS), 'pill'),
+  wide: pick(qs.get('wide'), Object.keys(WIDES), 'column'),
   device: pick(qs.get('device'), ['phone', 'tablet', 'desktop'], 'phone'),
   recipe: pick(qs.get('recipe'), Object.keys(RECIPES), 'pizza'),
   screen: qs.get('screen') === 'cook' ? 'cook' : 'overview',
-  i: Math.max(0, +qs.get('step') || 0),   // 0 = intro card, k = Step k
-  done: false, ticked: new Set(), open: false, linked: null, wake: 'off', bubble: null,
+  i: Math.max(0, +qs.get('step') || 0),
+  done: false, ticked: new Set(),
+  tut: 0, tutSeen: qs.get('screen') === 'cook',   // tutorial: 0 off, 1 forward, 2 back, 3 Ingredients
 };
 const R = () => RECIPES[S.recipe];
 const N = () => R().steps.length;
 S.i = Math.min(S.i, N());
+if (S.screen === 'cook') S.tut = Math.min(3, Math.max(0, +qs.get('tut') || 0));   // &tut=1..3 opens a tutorial step directly
 const ingById = id => R().ingredients.find(x => x.id === id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const buzz = () => navigator.vibrate?.(8);
+const buzz = (p = 8) => { try { navigator.vibrate?.(p); } catch {} };
 function syncUrl() {
-  const p = new URLSearchParams({ variant: S.look, nav: S.nav, device: S.device, recipe: S.recipe, screen: S.screen });
+  const p = new URLSearchParams({ nav: S.nav, start: S.start, wide: S.wide, device: S.device, recipe: S.recipe, screen: S.screen });
   if (S.screen === 'cook') p.set('step', S.i);
   history.replaceState(null, '', '?' + p);
 }
 
 /* ================= icons ================= */
-const P = { x: 'M6 6l12 12M18 6L6 18', l: 'M15 18l-6-6 6-6', r: 'M9 6l6 6-6 6', dn: 'M6 9l6 6 6-6', up: 'M6 15l6-6 6 6', check: 'M5 12.5l4.5 4.5L19 7.5', sun: 'M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 8a4 4 0 100 8 4 4 0 000-8z', clock: 'M12 7v5l3 2M12 3a9 9 0 100 18 9 9 0 000-18z', heart: 'M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10z', share: 'M12 3v12M7 8l5-5 5 5M5 14v5h14v-5', users: 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 010 6M18 15c2 .5 3 2 3 5', play: 'M8 5l11 7-11 7z', basket: 'M4 10h16l-1.5 9h-13zM8 10l4-6 4 6', tap: 'M9 11V5a2 2 0 014 0v6m0-2a2 2 0 014 0v4a6 6 0 01-6 6h-1a5 5 0 01-4-2l-3-4a2 2 0 013-2l1 1' };
+const P = { x: 'M6 6l12 12M18 6L6 18', l: 'M15 18l-6-6 6-6', r: 'M9 6l6 6-6 6', dn: 'M6 9l6 6 6-6', check: 'M5 12.5l4.5 4.5L19 7.5', clock: 'M12 7v5l3 2M12 3a9 9 0 100 18 9 9 0 000-18z', heart: 'M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10z', share: 'M12 3v12M7 8l5-5 5 5M5 14v5h14v-5', users: 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 010 6M18 15c2 .5 3 2 3 5', basket: 'M3 10h18l-1.8 9.2a2 2 0 01-2 1.8H6.8a2 2 0 01-2-1.8zM7.5 10L11 4M16.5 10L13 4M9 14v3M15 14v3M12 14v3' };
 const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24"><path d="${P[n]}"/></svg>`;
+const flame = `<svg class="flame" viewBox="0 0 24 24"><path d="M12 2c1 4 6 6 6 12a6 6 0 01-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z"/><path d="M12 12c.5 2 3 3 3 5.5a3 3 0 01-6 0c0-1.5 1-2.5 1.5-3 0 1 .5 1.5 1 1.5 0-1.5-.3-2.5.5-4z"/></svg>`;
+const handSvg = `<svg viewBox="0 0 24 24" fill="currentColor" stroke="#17120f" stroke-width="1"><path d="M9 11.5V4.5a1.8 1.8 0 013.6 0V10l.1-1a1.7 1.7 0 013.3.2l.1.8a1.7 1.7 0 013.2.6v4.9c0 3.6-2.6 6.5-6.2 6.5h-1.3c-1.9 0-3.6-.9-4.7-2.4L4 15.2a1.7 1.7 0 012.6-2.2L9 15z"/></svg>`;
+
+/* ================= background scenes, chosen from the Step's words ================= */
+const SCENES = {
+  pot: `<path d="M48 72h104v34a18 18 0 01-18 18H66a18 18 0 01-18-18z"/><path d="M40 72h120"/><path class="soft" d="M48 84H34M152 84h14"/>
+        <path class="steam" d="M80 60c-8-9 8-15 0-26"/><path class="steam d2" d="M100 58c-8-9 8-15 0-28"/><path class="steam d3" d="M120 60c-8-9 8-15 0-26"/>
+        <path class="fl" d="M86 140c-1-6 5-8 5-14 4 5 5 9 4 14"/><path class="fl d2" d="M98 140c-1-7 6-10 6-17 4 6 6 11 4 17"/><path class="fl d3" d="M112 140c-1-6 5-8 5-14 4 5 5 9 4 14"/>`,
+  pan: `<ellipse cx="88" cy="98" rx="58" ry="15"/><path d="M146 95l46-10"/><path class="soft" d="M30 98c0 16 26 26 58 26s58-10 58-26"/>
+        <ellipse class="soft" cx="72" cy="96" rx="12" ry="4"/><ellipse class="soft" cx="100" cy="99" rx="12" ry="4"/><ellipse class="soft" cx="88" cy="92" rx="10" ry="3"/>
+        <circle class="sizzle fillw" cx="66" cy="84" r="2.5" style="--sx:-8px"/><circle class="sizzle d2 fillw" cx="92" cy="80" r="2.5"/><circle class="sizzle d3 fillw" cx="112" cy="84" r="2.5" style="--sx:8px"/>
+        <path class="steam" d="M76 70c-6-8 6-12 0-22"/><path class="steam d2" d="M104 68c-6-8 6-12 0-22"/>`,
+  knife: `<rect x="24" y="104" width="152" height="16" rx="7"/><g class="chop"><path d="M58 100l96-48h10v8l-102 44z"/><path d="M164 56l26-14"/></g>
+          <rect class="piece fillw soft" x="48" y="96" width="8" height="8" rx="2"/><rect class="piece d2 fillw soft" x="48" y="96" width="8" height="8" rx="2"/><rect class="piece d3 fillw soft" x="48" y="96" width="8" height="8" rx="2"/>`,
+  bowl: `<path d="M34 78h132c0 30-30 48-66 48S34 108 34 78z"/><path class="soft" d="M74 132h52"/>
+         <path class="swirl soft" d="M70 90c10 8 50 8 60 0M78 100c10 6 34 6 44 0"/>
+         <g class="whisk"><path d="M104 30l-8 50"/><path d="M96 80c-10-6-8-22 2-30M96 80c10-4 12-20 6-30M96 80c-4-8 0-22 6-28"/></g>`,
+  oven: `<rect x="42" y="26" width="116" height="104" rx="12"/><rect x="56" y="54" width="88" height="60" rx="8"/><rect class="ovglow fillw" x="58" y="56" width="84" height="56" rx="7"/>
+         <circle class="soft" cx="64" cy="40" r="4"/><circle class="soft" cx="80" cy="40" r="4"/><path class="soft" d="M120 40h24"/>
+         <path class="heat" d="M76 104c-5-6 5-10 0-18"/><path class="heat d2" d="M100 104c-5-6 5-10 0-18"/><path class="heat d3" d="M124 104c-5-6 5-10 0-18"/>`,
+  sprinkle: `<ellipse cx="100" cy="112" rx="72" ry="18"/><ellipse class="soft" cx="100" cy="112" rx="58" ry="12"/>
+             ${[60, 78, 92, 108, 122, 140, 70, 130].map((x, k) => `<circle class="drop fillw" cx="${x}" cy="${104 + (k % 3) * 4}" r="${2 + (k % 2)}" style="animation-delay:${(-k * .21).toFixed(2)}s"/>`).join('')}`,
+  wait: `<g class="glass2"><path d="M72 26h56M72 124h56"/><path d="M78 26c0 34 44 36 44 49s-44 15-44 49M122 26c0 34-44 36-44 49s44 15 44 49"/>
+         <path class="sand" d="M100 76v38"/><path class="soft fillw" d="M86 118c4-8 24-8 28 0z"/></g>`,
+};
+function sceneFor(text) {
+  const t = text.toLowerCase();
+  const rules = [['oven', /preheat|bake|oven/], ['pan', /pan-fry|fry|brown/], ['pot', /simmer|boil|saucepan/], ['knife', /slice|cut|chop|shred/],
+    ['bowl', /mix|stir|whisk|coat|bowl/], ['wait', /fridge|chill|rest\b|cool/], ['sprinkle', /sprinkle|spread|cover|add|finish|stretch|press/]];
+  return (rules.find(([, re]) => re.test(t)) || ['pot'])[0];
+}
+let sceneShown = null;
+function showScene(name) {
+  const host = document.getElementById('scene'); if (!host || sceneShown === name) return;
+  sceneShown = name;
+  host.innerHTML = `<svg class="in" viewBox="0 0 200 150">${SCENES[name]}</svg>`;
+}
 
 /* ================= shared pieces ================= */
-function ingRow(x, qtyOverride) {
-  const q = qtyOverride ?? x.qty;
+function ingRow(x, q2) {
+  const q = q2 ?? x.qty;
   return `<div class="ing ${S.ticked.has(x.id) ? 'on' : ''}" data-tick="${x.id}" data-nozone>
     <span class="box">${ic('check')}</span>
     <span class="nm">${q ? `<span class="qty">${esc(q)}</span> ` : ''}${esc(x.name)}${x.optional ? ' <span class="opt">optional</span>' : ''}</span>
@@ -375,196 +471,222 @@ function ingRow(x, qtyOverride) {
 }
 function readyRing() {
   const n = R().ingredients.length, k = R().ingredients.filter(x => S.ticked.has(x.id)).length, c = 2 * Math.PI * 12;
-  return `<svg class="ring" viewBox="0 0 30 30"><circle cx="15" cy="15" r="12" stroke="var(--line-strong)"/>
+  return `<svg class="ring" viewBox="0 0 30 30"><circle cx="15" cy="15" r="12" stroke="#ffffff22"/>
     <circle cx="15" cy="15" r="12" stroke="var(--ok)" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - k / n)}" transform="rotate(-90 15 15)" style="transition:stroke-dashoffset .5s"/></svg>`;
 }
-function hintText() {
-  return { vertical: [ic('dn'), 'Tap the lower part of the screen to begin'], sides: [ic('r'), 'Tap the right side of the screen to begin'], button: [ic('dn'), 'Tap the big button to begin'] }[S.nav];
-}
+const stepUses = k => (k >= 1 ? R().steps[k - 1].uses : []);
 
 /* ================= Recipe Overview ================= */
+function startButton() {
+  const r = R(), resume = S.i > 0 && !S.done;
+  const label = resume ? `Carry on from Step ${S.i}` : 'Start cooking', sub = resume ? `${N() - S.i + 1} Steps to go` : `${N()} Steps · ${r.time}`;
+  let b;
+  if (S.start === 'pill') b = `<button class="st-pill" data-act="start"><span class="badge">${flame}</span><span class="txt"><b>${label}</b><small>${sub}</small></span><span class="go">${ic('r')}</span></button>`;
+  else if (S.start === 'slide') b = `<div class="st-slide" data-slide><span class="fill"></span><span class="lab">${resume ? `Slide to carry on (Step ${S.i})` : 'Slide to start cooking'}</span><span class="knob">${flame}</span></div>`;
+  else b = `<button class="st-card" data-act="start"><span class="emo">${r.emoji}</span><span class="txt"><b>${resume ? label : 'Ready to cook?'}</b><small>${sub}</small></span><span class="play"><svg class="i" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></span></button>`;
+  return `<div class="startwrap">${b}${resume ? '<button class="startsub" data-act="restart">Start from the beginning</button>' : ''}</div>`;
+}
 function overview() {
   const r = R(), done = r.ingredients.filter(x => S.ticked.has(x.id)).length;
   const head = `<h1>${esc(r.title)}</h1><div class="meta"><span>${ic('clock', 'sm')} ${r.time}</span><span>${ic('users', 'sm')} ${r.yields}</span><span>by ${r.author}</span></div>`;
-  const resume = S.i > 0 && !S.done;
-  const start = `<div class="startwrap"><button class="startbtn" data-act="start">${ic('play')} ${resume ? `Carry on from Step ${S.i}` : 'Start cooking'}</button>
-    ${resume ? '<button class="startsub" data-act="restart">Start from the beginning</button>' : ''}</div>`;
-  const body = `<div class="sec"><div class="sechead"><h2>Ingredients</h2><span class="count" id="ingcount">${done} of ${r.ingredients.length} ready</span></div>
+  const body = `<div class="sec"><div class="sechead"><h2>Ingredients</h2><span class="count ingcount">${done} of ${r.ingredients.length} ready</span></div>
       ${r.ingredients.map(x => ingRow(x)).join('')}</div>
     <div class="sec"><div class="sechead"><h2>Steps</h2><span class="count">${r.steps.length}</span></div>
       <ol class="steplist">${r.steps.map((s, k) => `<li><b>${k + 1}</b><span>${esc(s.text)}</span></li>`).join('')}</ol></div>`;
   const hero = `<div class="ovhero" style="--h1:${r.h1};--h2:${r.h2}"><div class="crumbs"><button class="glass">${ic('l')}</button><span style="flex:1"></span>
       <button class="glass">${ic('heart')}</button><button class="glass">${ic('share')}</button></div><div class="emo">${r.emoji}</div></div>`;
-  return `<div class="ov" id="ov">
-    <div class="ovleft">${hero}<div class="ovleftfoot">${head}${start}</div></div>
-    <div class="ovright">${body}</div>
-    <div class="ovsheet">${head}${body}</div>
-  </div><div class="ovphone-start">${start}</div>`;
+  return `<div class="ov"><div class="ovleft">${hero}<div class="ovleftfoot">${head}${startButton()}</div></div>
+    <div class="ovright">${body}</div><div class="ovsheet">${head}${body}</div></div><div class="ovphone-start">${startButton()}</div>`;
 }
 
 /* ================= Cook Mode ================= */
-function cookTop() {
-  return `<div class="ctop"><button class="x" data-act="exit" aria-label="Leave Cook Mode">${ic('x')}</button>
-    <div class="prog"><i id="progbar"></i></div><span class="ctr" id="ctr"></span>
-    <span class="sun ${S.wake === 'on' ? '' : 'off'}" title="${S.wake === 'on' ? 'Screen stays on' : 'Screen on (simulated)'}">${ic('sun', 'sm')}</span></div>`;
-}
 function introCard() {
   const r = R(), n = r.ingredients.length, k = r.ingredients.filter(x => S.ticked.has(x.id)).length;
-  const [hi, ht] = hintText();
   return `<div class="card intro" data-k="0"><div class="emo">${r.emoji}</div><h2>Let's cook</h2>
     <div class="sub">${esc(r.title)} · ${r.steps.length} Steps · ${r.time}</div>
-    <button class="ready" data-act="ings" data-nozone>${readyRing()}<span><b id="readyk">${k}</b> of ${n} Ingredients ready</span>${ic('r', 'sm')}</button>
-    <div class="hint">${hi} ${ht}</div></div>`;
-}
-function markText(s) {
-  let html = esc(s.text); const unmatched = [];
-  for (const [id, amt] of s.uses) {
-    const x = ingById(id); const re = new RegExp(`\\b(${x.key}\\w*)`, 'i');
-    if (re.test(html)) html = html.replace(re, `<span role="button" class="mk ${S.ticked.has(id) ? 'on' : ''}" data-bub="${id}" data-amt="${esc(amt ?? '')}" data-nozone>$1</span>`);
-    else unmatched.push(id);
-  }
-  return html;
-}
-function stepCard(s, k) {
-  const lbl = `<div class="lbl"><span class="nextword">Next ·</span><span class="stepword">Step ${k}</span></div>`;
-  if (S.look === 'G') return `<div class="card" data-k="${k}">${lbl}<p class="txt">${markText(s)}</p></div>`;
-  const pill = s.uses.length ? `<button class="pill ${S.open ? 'open' : ''}" data-act="pill" data-nozone>${ic('basket', 'sm')} ${s.uses.length} Ingredient${s.uses.length > 1 ? 's' : ''}
-      <span class="dots">${s.uses.map(([id]) => `<i data-dot="${id}" class="${S.ticked.has(id) ? 'on' : ''}"></i>`).join('')}</span><span class="chev">${ic('dn', 'sm')}</span></button>
-    <div class="ilist ${S.open ? 'open' : ''}"><div><div class="pad">${s.uses.map(([id, amt]) => ingRow(ingById(id), amt)).join('')}</div></div></div>` : '';
-  return `<div class="card" data-k="${k}">${lbl}<p class="txt">${esc(s.text)}</p>${pill}</div>`;
-}
-function withLine(s) {
-  if (!s.uses.length) return '';
-  return `<div class="withline">With ${s.uses.map(([id, amt]) => { const x = ingById(id), q = amt ?? x.qty;
-    return `${q ? `<b>${esc(q)}</b> ` : ''}${x.link ? `<button class="lk" data-link="${x.link}" data-nozone>${esc(x.name.toLowerCase())}</button>` : esc(x.name.toLowerCase())}`; }).join(', ')}</div>`;
+    <button class="ready" data-act="ings-all" data-nozone>${readyRing()}<span><b class="readyk">${k}</b> of ${n} Ingredients ready</span>${ic('r', 'sm')}</button></div>`;
 }
 function cook() {
-  const r = R(); let stage;
-  if (S.look === 'F') {
-    const [hi, ht] = hintText();
-    const intro = `<section class="page" data-k="0"><div class="intro"><div class="emo">${r.emoji}</div><h2>Let's cook</h2><div class="sub">${esc(r.title)} · ${r.steps.length} Steps · ${r.time}</div>
-      <button class="ready" data-act="ings" data-nozone>${readyRing()}<span><b id="readyk">${r.ingredients.filter(x => S.ticked.has(x.id)).length}</b> of ${r.ingredients.length} Ingredients ready</span>${ic('r', 'sm')}</button>
-      <div class="hint">${hi} ${ht.replace('Tap', 'Scroll or tap')}</div></div></section>`;
-    stage = `<div class="stage reel" id="reel">${intro}${r.steps.map((s, j) => `<section class="page ${j === r.steps.length - 1 ? 'last' : ''}" data-k="${j + 1}">
-      <div class="num">${String(j + 1).padStart(2, '0')}</div><div class="lbl">Step ${j + 1}</div><p class="txt">${esc(s.text)}</p>${withLine(s)}</section>`).join('')}</div>`;
-  } else {
-    stage = `<div class="stage" id="stage-el"><div class="inner" id="inner">${introCard()}${r.steps.map((s, j) => stepCard(s, j + 1)).join('')}</div></div>`;
-  }
-  return `<div class="cook">${cookTop()}<div class="stagewrap" id="stagewrap">${stage}
-    ${S.nav === 'button' ? `<button class="fabnext" data-act="next" data-nozone aria-label="Next Step">${ic('dn')}</button>` : ''}</div></div>`;
+  const r = R();
+  const embers = Array.from({ length: 14 }, () => `<span class="ember" style="left:${(Math.random() * 100).toFixed(1)}%;--dx:${(Math.random() * 60 - 30).toFixed(0)}px;animation-duration:${(9 + Math.random() * 8).toFixed(1)}s;animation-delay:${(-Math.random() * 14).toFixed(1)}s"></span>`).join('');
+  return `<div class="cook ${S.wide}">
+    <div class="ctop"><button class="x" data-act="exit" aria-label="Leave Cook Mode">${ic('x')}</button>
+      <div class="prog"><i id="progbar"></i></div><span class="ctr" id="ctr"></span>
+      <button class="bask" id="bask" data-act="ings" aria-label="Ingredients for this Step">${ic('basket')}<span class="n" id="baskn"></span></button></div>
+    <div class="stagewrap" id="stagewrap">
+      <div class="stage" id="stage-el">${embers}<div class="scene" id="scene"></div>
+        <div class="inner" id="inner">${introCard()}${r.steps.map((s, j) => `<div class="card" data-k="${j + 1}"><div class="lbl"><span class="nextword">Next · </span>Step ${j + 1}</div><p class="txt">${esc(s.text)}</p></div>`).join('')}</div>
+      </div>
+      <aside class="upnext" id="upnext"></aside>
+      ${S.nav === 'button' ? `<button class="fabnext" data-act="next" data-nozone aria-label="Next Step">${ic('dn')}</button>` : ''}
+    </div></div>`;
 }
 
-/* ---- E / G: move the cards between "next peek", "current" and "gone" ---- */
+function splitOn() { const u = document.getElementById('upnext'); return !!(u && getComputedStyle(u).display !== 'none'); }
 function layoutStage(instant) {
   const inner = document.getElementById('inner'); if (!inner) return;
   const wrap = document.getElementById('stage-el');
-  if (instant) { wrap.classList.add('noanim'); }
+  if (instant) wrap.classList.add('noanim');
   const H = inner.clientHeight, cards = [...inner.querySelectorAll('.card')];
-  const cur = cards[S.i], curH = cur.offsetHeight;
-  const wide = inner.clientWidth >= 640;
-  const peekS = wide ? .5 : .6, peekRoom = wide ? 170 : 150;
-  const curY = Math.max(18, Math.min(H * .4 - curH / 2, H - curH - peekRoom - 20));
+  const cur = cards[S.i], curH = cur.offsetHeight, split = splitOn();
+  const wide = inner.clientWidth >= 560, peekS = wide ? .5 : .6, peekRoom = split ? 0 : wide ? 170 : 150;
+  const curY = split ? Math.max(18, H * .5 - curH / 2) : Math.max(18, Math.min(H * .46 - curH / 2, H - curH - peekRoom - 20));
   const nextY = Math.max(curY + curH + 34, H - peekRoom);
   cards.forEach((c, j) => {
     const d = j - S.i; let y, s = 1, o = 1;
-    if (d === 0) { y = curY; }
-    else if (d === 1) { y = nextY; s = peekS; o = S.look === 'G' ? .5 : .45; }
+    if (d === 0) y = curY;
+    else if (d === 1) { y = split ? H + 60 : nextY; s = peekS; o = split ? 0 : .5; }
     else if (d > 1) { y = H + 60; s = peekS; o = 0; }
     else if (d === -1) { y = -c.offsetHeight - 40; s = .9; o = 0; }
     else { y = -H; o = 0; }
     c.style.transform = `translateY(${y}px) scale(${s})`; c.style.opacity = o;
-    c.classList.toggle('isnext', d === 1); c.classList.toggle('iscur', d === 0);
+    c.classList.toggle('isnext', d === 1);
     c.style.visibility = Math.abs(d) > 2 ? 'hidden' : 'visible';
   });
-  wrap.style.setProperty('--glow', `${curY + curH / 2 - 210}px`);
+  wrap.style.setProperty('--glow', `${curY + curH / 2 - 220}px`);
+  const sc = document.getElementById('scene');
+  if (sc) sc.style.opacity = curY > 170 ? .55 : curY > 110 ? .28 : .14;
   if (instant) requestAnimationFrame(() => requestAnimationFrame(() => wrap.classList.remove('noanim')));
 }
 function updateChrome(instant) {
-  const bar = document.getElementById('progbar'), ctr = document.getElementById('ctr');
-  if (bar) { if (instant) bar.parentElement.parentElement.classList.add('noanim'); bar.style.width = `${(S.i / N()) * 100}%`;
-    if (instant) requestAnimationFrame(() => requestAnimationFrame(() => bar.parentElement.parentElement.classList.remove('noanim'))); }
-  if (ctr) ctr.textContent = S.i === 0 ? '' : `${S.i} / ${N()}`;
+  const bar = document.getElementById('progbar');
+  if (bar) bar.style.width = `${(S.i / N()) * 100}%`;
+  const ctr = document.getElementById('ctr'); if (ctr) ctr.textContent = S.i === 0 ? '' : `${S.i} / ${N()}`;
+  const n = stepUses(S.i).length, bn = document.getElementById('baskn'), bk = document.getElementById('bask');
+  if (bn) { bn.textContent = n || ''; if (n && !instant) { bk.classList.remove('pulse'); void bk.offsetWidth; bk.classList.add('pulse'); } }
+  showScene(S.i === 0 ? 'pot' : sceneFor(R().steps[S.i - 1].text));
+  const up = document.getElementById('upnext');
+  if (up && splitOn()) {
+    const st = R().steps, nx = st[S.i], nx2 = st[S.i + 1], uses = stepUses(S.i);
+    up.innerHTML = `<div><h4>Up next${nx ? ` · Step ${S.i + 1}` : ''}</h4><div class="nx">${nx ? esc(nx.text) : 'That was the last Step.'}</div></div>
+      ${nx2 ? `<div><h4>Then · Step ${S.i + 2}</h4><div class="nx2">${esc(nx2.text)}</div></div>` : ''}
+      ${uses.length ? `<div class="ings"><h4>In this Step</h4>${uses.map(([id, a]) => ingRow(ingById(id), a)).join('')}</div>` : ''}`;
+  }
   renderSwitcher(); syncUrl();
-}
-
-/* ---- F: reel tracks the snapped page ---- */
-let io = null;
-function setupReel() {
-  const reel = document.getElementById('reel'); if (!reel) return;
-  const pages = [...reel.querySelectorAll('.page')];
-  reel.scrollTop = pages[S.i].offsetTop; pages[S.i].classList.add('cur');
-  io?.disconnect();
-  io = new IntersectionObserver(es => es.forEach(e => {
-    if (e.isIntersecting && e.intersectionRatio > .6) {
-      const k = +e.target.dataset.k; if (k !== S.i && S.screen === 'cook') buzz();
-      S.i = k; pages.forEach(p => p.classList.toggle('cur', p === e.target)); updateChrome();
-    }
-  }), { root: reel, threshold: [.6] });
-  pages.forEach(p => io.observe(p));
 }
 
 /* ================= render ================= */
 const app = document.getElementById('app');
 function render() {
   document.getElementById('frame').className = 'frame ' + S.device;
-  app.classList.toggle('dark', S.screen === 'cook' && S.look === 'G');
+  app.classList.toggle('dark', S.screen === 'cook');
+  sceneShown = null;
   app.innerHTML = `<div class="statusbar"><span>9:41</span><span>●●● 100%</span></div>${S.screen === 'overview' ? overview() : cook()}`;
   if (S.screen === 'cook') {
-    if (S.look === 'F') setupReel(); else layoutStage(true);
-    updateChrome(true);
+    layoutStage(true); updateChrome(true);
     if (S.done) showFinish(false);
+    if (S.tut) renderCoach();
   } else { renderSwitcher(); syncUrl(); }
-  if (S.linked) showLinked();
 }
 function renderSwitcher() {
-  const st = S.screen === 'overview' ? 'overview' : S.done ? 'cook: finished' : S.i === 0 ? 'cook: intro' : `cook: step ${S.i}/${N()}`;
-  document.getElementById('switcher').innerHTML = `<span class="tagp">PROTOTYPE</span>
-    <button data-sw="-1" title="[ key">‹</button><span class="lbl">${S.look} · ${LOOKS[S.look]}</span><button data-sw="1" title="] key">›</button>
-    <select data-sel="nav" title="n key">${Object.entries(NAVS).map(([k, v]) => `<option value="${k}" ${k === S.nav ? 'selected' : ''}>${v}</option>`).join('')}</select>
-    <select data-sel="device">${['phone', 'tablet', 'desktop'].map(d => `<option ${d === S.device ? 'selected' : ''}>${d}</option>`).join('')}</select>
-    <select data-sel="recipe">${Object.keys(RECIPES).map(d => `<option ${d === S.recipe ? 'selected' : ''}>${d}</option>`).join('')}</select>
-    <span class="state">${st} · ticked ${S.ticked.size}/${R().ingredients.length} · wake ${S.wake}</span>`;
+  const st = S.screen === 'overview' ? 'overview' : S.done ? 'finished' : S.i === 0 ? 'intro' : `step ${S.i}/${N()}`;
+  const sel = (k, o) => `<select data-sel="${k}">${Object.entries(o).map(([v, l]) => `<option value="${v}" ${v === S[k] ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  document.getElementById('switcher').innerHTML = `<span class="tagp">PROTOTYPE G</span>${sel('start', STARTS)}${sel('nav', NAVS)}${sel('wide', WIDES)}
+    ${sel('device', { phone: 'phone', tablet: 'tablet', desktop: 'desktop' })}${sel('recipe', { pizza: 'pizza', sandwich: 'sandwich' })}
+    <button data-act2="tut" title="t key">Replay tutorial</button><span class="state">${st}${S.tut ? ' · tutorial ' + S.tut + '/3' : ''} · ticked ${S.ticked.size}</span>`;
 }
 
 /* ================= actions ================= */
 let wakeSentinel = null;
 async function wake(on) {
-  try {
-    if (on && 'wakeLock' in navigator) { wakeSentinel = await navigator.wakeLock.request('screen'); S.wake = 'on'; }
-    else { await wakeSentinel?.release(); wakeSentinel = null; S.wake = 'off'; }
-  } catch { S.wake = 'off'; }
-  const sun = app.querySelector('.sun'); if (sun) sun.classList.toggle('off', S.wake !== 'on');
-  renderSwitcher();
+  try { if (on && 'wakeLock' in navigator) wakeSentinel = await navigator.wakeLock.request('screen'); else { await wakeSentinel?.release(); wakeSentinel = null; } } catch {}
 }
 function go(k) {
-  closeBubble();
   if (k > N()) { S.done = true; showFinish(true); updateChrome(); return; }
   if (k < 0 || k === S.i) return;
-  S.i = k; S.open = false; buzz();
-  if (S.look === 'F') { const p = document.querySelectorAll('#reel .page')[k]; p?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-  app.querySelectorAll('.ilist.open, .pill.open').forEach(e => e.classList.remove('open'));
-  layoutStage(false); updateChrome();
+  S.i = k; buzz(); layoutStage(false); updateChrome();
 }
-const next = () => go(S.i + 1), prev = () => go(S.i - 1);
+function next() {
+  if (S.tut === 2 || S.tut === 3) return shakeCoach();
+  go(S.i + 1); if (S.tut === 1) { S.tut = 2; renderCoach(); }
+}
+function prev() {
+  if (S.tut === 1 || S.tut === 3) return shakeCoach();
+  if (S.tut === 2) { go(S.i - 1); S.tut = 3; renderCoach(); return; }
+  go(S.i - 1);
+}
 
 function startCook(fromStep, btn) {
   const a = app.getBoundingClientRect(), b = btn.getBoundingClientRect();
   const rv = document.createElement('div'); rv.className = 'reveal';
   rv.style.setProperty('--cx', `${b.left + b.width / 2 - a.left}px`); rv.style.setProperty('--cy', `${b.top + b.height / 2 - a.top}px`);
-  app.appendChild(rv); buzz();
+  app.appendChild(rv); buzz(12);
   requestAnimationFrame(() => rv.classList.add('go'));
   setTimeout(() => {
-    S.screen = 'cook'; S.done = false; if (fromStep != null) S.i = fromStep; render();
+    S.screen = 'cook'; S.done = false; if (fromStep != null) S.i = fromStep;
+    if (!S.tutSeen) { S.tutSeen = true; S.i = 0; S.tut = 1; }
+    render();
     app.appendChild(rv); requestAnimationFrame(() => rv.classList.add('out')); setTimeout(() => rv.remove(), 400);
     wake(true);
-  }, 520);
+  }, 560);
 }
-function exitCook() { S.screen = 'overview'; S.open = false; S.linked = null; render(); wake(false); }
+function exitCook() { S.screen = 'overview'; S.tut = 0; render(); wake(false); }
 
+/* ---- tutorial ---- */
+function renderCoach() {
+  document.getElementById('coach')?.remove(); document.getElementById('spot')?.remove();
+  const wrap = document.getElementById('stagewrap'); if (!wrap || !S.tut) return;
+  if (S.tut === 3) return renderSpot();
+  const c = document.createElement('div'); c.id = 'coach'; c.className = 'coach ' + S.nav;
+  const fwd = S.tut === 1;
+  const hand = cls => `<span class="hand ${cls}">${handSvg}</span>`;
+  const label = n => `<span class="stepn">${n} of 3</span>`;
+  if (S.nav === 'button') {
+    c.innerHTML = fwd
+      ? `<div class="zone target" style="top:0;bottom:0">${label(1)}<span class="say">Tap the big button to move to the next Step</span>${ic('dn', 'lg')}</div>`
+      : `<div class="zone target" style="top:0;bottom:0">${label(2)}<span class="say">Went too far? Swipe down anywhere to go back</span>${hand('swipedn')}</div>`;
+  } else {
+    const v = S.nav === 'vertical';
+    const back = `<div class="zone ${fwd ? 'dim' : 'target'}" style="${v ? 'top:0;height:40%' : 'left:0;width:40%'}">${fwd ? '<span class="say">Back</span>' : `${label(2)}<span class="say">Went too far? Tap ${v ? 'up here' : 'this side'} to go back</span>${hand('')}`}</div>`;
+    const forward = `<div class="zone ${fwd ? 'target' : 'dim'}" style="${v ? 'top:40%;bottom:0' : 'left:40%;right:0'}">${fwd ? `${label(1)}<span class="say">Tap ${v ? 'anywhere down here' : 'anywhere on this side'} for the next Step</span>${hand('')}<span class="alt">or swipe ${v ? 'up' : 'left'}</span>` : '<span class="say">Next</span>'}</div>`;
+    c.innerHTML = back + forward;
+  }
+  c.insertAdjacentHTML('beforeend', `<button class="skip" data-act="skip">Skip</button>`);
+  wrap.appendChild(c);
+}
+function renderSpot() {
+  const bk = document.getElementById('bask'), a = app.getBoundingClientRect(), b = bk.getBoundingClientRect();
+  const s = document.createElement('div'); s.id = 'spot'; s.className = 'spot';
+  s.innerHTML = `<div class="hole" style="left:${b.left - a.left + b.width / 2 - 32}px;top:${b.top - a.top + b.height / 2 - 32}px"></div>
+    <div class="msg" style="top:${b.bottom - a.top + 34}px"><span class="stepn">3 of 3</span><div class="say">Ingredients live here</div>
+    <p>The number shows how many the Step needs. Tap it to see them and tick them off.</p>
+    <button class="gotit" data-act="tut-done">Let's cook</button></div>`;
+  app.appendChild(s);
+}
+function shakeCoach() { const c = document.getElementById('coach'); if (!c) return; c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); buzz([10, 30, 10]); }
+function endTutorial() { S.tut = 0; document.getElementById('coach')?.remove(); document.getElementById('spot')?.remove(); renderSwitcher(); }
+
+/* ---- sheets ---- */
+function closeSheet() { document.getElementById('sheet')?.remove(); }
+function showIngs(tab) {
+  closeSheet();
+  const uses = stepUses(S.i);
+  const el = document.createElement('div'); el.id = 'sheet';
+  const list = tab === 'step'
+    ? (uses.length ? uses.map(([id, a]) => ingRow(ingById(id), a)).join('') : `<div class="none">${S.i === 0 ? 'Start a Step to see what it needs.' : 'Nothing new to add in this Step.'}</div>`)
+    : R().ingredients.map(x => ingRow(x)).join('');
+  el.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet"><div class="grab"></div><div class="sb">
+    <h3>${tab === 'step' && S.i ? `For Step ${S.i}` : 'Ingredients'}</h3>
+    <div class="tabs"><button class="${tab === 'step' ? 'on' : ''}" data-tab="step">This Step${uses.length ? ` · ${uses.length}` : ''}</button><button class="${tab === 'all' ? 'on' : ''}" data-tab="all">All · ${R().ingredients.length}</button></div>
+    ${list}</div><button class="backbtn" data-act="close">${S.i ? `Back to Step ${S.i}` : 'Done'}</button></div>`;
+  app.appendChild(el);
+}
+function showLinked(key) {
+  closeSheet();
+  const L = LINKED[key], light = S.screen === 'overview';
+  const back = light ? 'Back to the Recipe' : S.i === 0 ? 'Back to Cook Mode' : `Back to Step ${S.i}`;
+  const el = document.createElement('div'); el.id = 'sheet';
+  el.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet ${light ? 'light' : ''}"><div class="grab"></div><div class="sb">
+    <h3>${esc(L.title)}</h3><div class="meta"><span>Linked Recipe · by you · opened from ${esc(R().title)}</span></div>
+    <h4>Ingredients</h4><ul>${L.ing.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+    <h4>Steps</h4><ol>${L.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>
+    <button class="backbtn" data-act="close">${ic('l')} ${back}</button></div>`;
+  app.appendChild(el);
+}
 function showFinish(fresh) {
   const r = R(); const f = document.createElement('div'); f.className = 'finish';
   f.innerHTML = `<div class="emo">${r.emoji}</div><h2>Bon appétit!</h2><p>You made ${esc(r.title)}.</p>
-    <button class="startbtn" data-act="exit-done">Back to the Recipe</button><button class="startsub" data-act="unfinish">Back to the last Step</button>`;
+    <button class="gotit" data-act="exit-done">Back to the Recipe</button><button class="startsub" data-act="unfinish">Back to the last Step</button>`;
   app.appendChild(f);
   if (fresh && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     for (let j = 0; j < 36; j++) {
@@ -572,62 +694,32 @@ function showFinish(fresh) {
       c.style.left = Math.random() * 100 + '%'; c.style.animationDuration = 1.8 + Math.random() * 1.8 + 's'; c.style.animationDelay = Math.random() * .6 + 's'; c.style.fontSize = 18 + Math.random() * 18 + 'px';
       f.appendChild(c);
     }
-    navigator.vibrate?.([20, 40, 20]);
+    buzz([20, 40, 20]);
   }
-}
-function showLinked() {
-  const L = LINKED[S.linked];
-  const back = S.screen === 'overview' ? 'Back to the Recipe' : S.i === 0 ? 'Back to Cook Mode' : `Back to Step ${S.i}`;
-  const el = document.createElement('div'); el.id = 'linked';
-  el.innerHTML = `<div class="scrim" data-act="unlink"></div><div class="sheet"><div class="grab"></div><div class="sb">
-    <h3>${esc(L.title)}</h3><div class="meta"><span>Linked Recipe · by you · opened from ${esc(R().title)}</span></div>
-    <h4>Ingredients</h4><ul>${L.ing.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-    <h4>Steps</h4><ol>${L.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>
-    <button class="backbtn" data-act="unlink">${ic('l')} ${back}</button></div>`;
-  app.appendChild(el);
 }
 function toggleTick(id) {
   S.ticked.has(id) ? S.ticked.delete(id) : S.ticked.add(id); buzz();
   const on = S.ticked.has(id);
   app.querySelectorAll(`[data-tick="${id}"]`).forEach(e => e.classList.toggle('on', on));
-  app.querySelectorAll(`[data-dot="${id}"], .mk[data-bub="${id}"]`).forEach(e => e.classList.toggle('on', on));
   const n = R().ingredients.length, k = R().ingredients.filter(x => S.ticked.has(x.id)).length;
-  const cnt = document.getElementById('ingcount'); if (cnt) cnt.textContent = `${k} of ${n} ready`;
-  app.querySelectorAll('.ovsheet #ingcount, .ovright #ingcount').forEach(e => e.textContent = `${k} of ${n} ready`);
-  app.querySelectorAll('#readyk').forEach(e => e.textContent = k);
+  app.querySelectorAll('.ingcount').forEach(e => e.textContent = `${k} of ${n} ready`);
+  app.querySelectorAll('.readyk').forEach(e => e.textContent = k);
   app.querySelectorAll('.ready .ring').forEach(e => e.outerHTML = readyRing());
   renderSwitcher();
 }
-let bubbleEl = null;
-function closeBubble() { bubbleEl?.remove(); bubbleEl = null; }
-function openBubble(mk) {
-  closeBubble();
-  const id = mk.dataset.bub, x = ingById(id), q = mk.dataset.amt || x.qty;
-  const a = app.getBoundingClientRect(), b = mk.getBoundingClientRect();
-  bubbleEl = document.createElement('div'); bubbleEl.className = `bubble ${S.ticked.has(id) ? 'on' : ''}`;
-  bubbleEl.innerHTML = `<span class="box" data-bubtick="${id}">${ic('check')}</span><span>${q ? `<b>${esc(q)}</b> ` : ''}${esc(x.name)}</span>
-    ${x.link ? `<button class="howto" data-link="${x.link}">How to make ${ic('r', 'sm')}</button>` : ''}`;
-  app.appendChild(bubbleEl);
-  const w = bubbleEl.offsetWidth, left = Math.min(Math.max(16, b.left - a.left + b.width / 2 - w / 2), a.width - w - 16);
-  bubbleEl.style.left = left + 'px'; bubbleEl.style.top = (b.top - a.top - bubbleEl.offsetHeight - 12) + 'px';
-  bubbleEl.style.setProperty('--ax', `${b.left - a.left + b.width / 2 - left - 7}px`); buzz();
+function ripple(stage, x, y) {
+  const r = stage.getBoundingClientRect(), rp = document.createElement('span'); rp.className = 'ripple';
+  rp.style.left = x - r.left + 'px'; rp.style.top = y - r.top + 'px'; stage.appendChild(rp); setTimeout(() => rp.remove(), 600);
 }
 
-function tapFeedback(stage, x, y, dir) {
-  const r = stage.getBoundingClientRect();
-  const rp = document.createElement('span'); rp.className = 'ripple'; rp.style.left = x - r.left + 'px'; rp.style.top = y - r.top + 'px'; stage.appendChild(rp);
-  const cue = document.createElement('span'); cue.className = 'cue ' + dir; cue.innerHTML = ic({ dn: 'dn', up: 'up', lf: 'l', rt: 'r' }[dir], 'lg'); stage.appendChild(cue);
-  setTimeout(() => { rp.remove(); cue.remove(); }, 600);
-}
-
+/* ================= events ================= */
 app.addEventListener('click', e => {
   if (swallow) return;
   const t = e.target;
-  const bt = t.closest('[data-bubtick]'); if (bt) { toggleTick(bt.dataset.bubtick); bubbleEl?.classList.toggle('on', S.ticked.has(bt.dataset.bubtick)); return; }
-  const lk = t.closest('[data-link]'); if (lk) { closeBubble(); S.linked = lk.dataset.link; showLinked(); return; }
-  const tk = t.closest('[data-tick]'); if (tk) { toggleTick(tk.dataset.tick); return; }
-  const mk = t.closest('.mk'); if (mk) { bubbleEl && bubbleEl.dataset.for === mk.dataset.bub ? closeBubble() : (openBubble(mk), bubbleEl.dataset.for = mk.dataset.bub); return; }
-  if (bubbleEl && !t.closest('.bubble')) { closeBubble(); return; }
+  const tab = t.closest('[data-tab]'); if (tab) return showIngs(tab.dataset.tab);
+  const lk = t.closest('[data-link]'); if (lk) return showLinked(lk.dataset.link);
+  const tk = t.closest('[data-tick]'); if (tk) return toggleTick(tk.dataset.tick);
+  const sl = t.closest('[data-slide]'); if (sl) { sl.classList.remove('hint'); void sl.offsetWidth; sl.classList.add('hint'); return; }
   const ac = t.closest('[data-act]');
   if (ac) {
     const a = ac.dataset.act;
@@ -635,57 +727,66 @@ app.addEventListener('click', e => {
     else if (a === 'restart') startCook(0, ac);
     else if (a === 'exit') exitCook();
     else if (a === 'exit-done') { S.done = false; S.i = 0; exitCook(); }
-    else if (a === 'unfinish') { S.done = false; app.querySelector('.finish')?.remove(); updateChrome(); }
+    else if (a === 'unfinish') { S.done = false; app.querySelector('.finish')?.remove(); updateChrome(true); }
     else if (a === 'next') next();
-    else if (a === 'unlink') { S.linked = null; document.getElementById('linked')?.remove(); }
-    else if (a === 'pill') { S.open = !S.open; const c = ac.closest('.card'); c.querySelector('.pill').classList.toggle('open', S.open); c.querySelector('.ilist').classList.toggle('open', S.open); buzz(); setTimeout(() => layoutStage(false), 30); setTimeout(() => layoutStage(false), 470); }
-    else if (a === 'ings') { S.linked = null; showIngSheet(); }
+    else if (a === 'close') closeSheet();
+    else if (a === 'ings') { if (S.tut !== 3) showIngs(S.i ? 'step' : 'all'); }
+    else if (a === 'ings-all') showIngs('all');
+    else if (a === 'skip' || a === 'tut-done') endTutorial();
     return;
   }
   const stage = t.closest('.stage');
   if (stage && !t.closest('[data-nozone]') && S.nav !== 'button' && !S.done) {
     const r = stage.getBoundingClientRect();
     const forward = S.nav === 'vertical' ? (e.clientY - r.top) > r.height * .4 : (e.clientX - r.left) > r.width * .4;
-    tapFeedback(stage, e.clientX, e.clientY, S.nav === 'vertical' ? (forward ? 'dn' : 'up') : (forward ? 'rt' : 'lf'));
-    forward ? next() : prev();
+    ripple(stage, e.clientX, e.clientY); forward ? next() : prev();
   }
 });
-function showIngSheet() {
-  const el = document.createElement('div'); el.id = 'linked';
-  el.innerHTML = `<div class="scrim" data-act="unlink"></div><div class="sheet"><div class="grab"></div><div class="sb"><h3>Get everything ready</h3>
-    ${R().ingredients.map(x => ingRow(x)).join('')}</div><button class="backbtn" data-act="unlink">I'm ready</button></div>`;
-  app.appendChild(el);
-}
 
-/* swipe on the stage (E, G); F uses native scrolling */
-let sw = null, swallow = false;
-app.addEventListener('pointerdown', e => { const st = e.target.closest('.stage:not(.reel)'); sw = st && !e.target.closest('[data-nozone]') ? { x: e.clientX, y: e.clientY } : null; });
+/* swipe on the stage; drag on the slide-to-cook button */
+let sw = null, swallow = false, drag = null;
+app.addEventListener('pointerdown', e => {
+  const kn = e.target.closest('[data-slide] .knob');
+  if (kn) { const tr = kn.parentElement; drag = { tr, x: e.clientX, dx: 0, max: tr.clientWidth - 62, knob: kn, fill: tr.querySelector('.fill') }; tr.classList.remove('back', 'hint'); kn.setPointerCapture(e.pointerId); return; }
+  const st = e.target.closest('.stage'); sw = st && !e.target.closest('[data-nozone]') ? { x: e.clientX, y: e.clientY } : null;
+});
+app.addEventListener('pointermove', e => {
+  if (!drag) return;
+  drag.dx = Math.max(0, Math.min(drag.max, e.clientX - drag.x));
+  drag.knob.style.transform = `translateX(${drag.dx}px)`; drag.fill.style.width = `${68 + drag.dx}px`;
+});
 app.addEventListener('pointerup', e => {
+  if (drag) {
+    const d = drag; drag = null; swallow = true; setTimeout(() => swallow = false, 60);
+    if (d.dx > d.max * .82) { d.knob.style.transform = `translateX(${d.max}px)`; d.fill.style.width = '100%'; startCook(null, d.knob); }
+    else if (d.dx > 4) { d.tr.classList.add('back'); d.knob.style.transform = ''; d.fill.style.width = ''; }
+    else { swallow = false; }
+    return;
+  }
   if (!sw || S.done) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null;
   const horiz = S.nav === 'sides', d = horiz ? dx : dy, o = horiz ? dy : dx;
   if (Math.abs(d) > 45 && Math.abs(d) > Math.abs(o)) { swallow = true; setTimeout(() => swallow = false, 60); d < 0 ? next() : prev(); }
 });
 
-document.getElementById('switcher').addEventListener('click', e => { const b = e.target.closest('[data-sw]'); if (b) cycle(+b.dataset.sw); });
+document.getElementById('switcher').addEventListener('click', e => { if (e.target.closest('[data-act2="tut"]')) replayTutorial(); });
 document.getElementById('switcher').addEventListener('change', e => {
   const k = e.target.dataset.sel; S[k] = e.target.value;
-  if (k === 'recipe') { S.ticked.clear(); S.i = 0; S.done = false; S.linked = null; }
+  if (k === 'recipe') { S.ticked.clear(); S.i = 0; S.done = false; }
   render();
 });
-function cycle(d) { const ks = Object.keys(LOOKS); S.look = ks[(ks.indexOf(S.look) + d + ks.length) % ks.length]; S.open = false; render(); }
+function replayTutorial() { S.done = false; S.i = 0; if (S.screen === 'cook') { S.tutSeen = true; S.tut = 1; } else S.tutSeen = false; render(); }
 document.addEventListener('keydown', e => {
   if (e.target.matches('input,textarea,select')) return;
-  if (e.key === '[') return cycle(-1);
-  if (e.key === ']') return cycle(1);
   if (e.key === 'n') { const ks = Object.keys(NAVS); S.nav = ks[(ks.indexOf(S.nav) + 1) % ks.length]; return render(); }
-  if (document.getElementById('linked')) { if (e.key === 'Escape') { S.linked = null; document.getElementById('linked').remove(); } return; }
+  if (e.key === 't') return replayTutorial();
+  if (document.getElementById('sheet')) { if (e.key === 'Escape') closeSheet(); return; }
   if (S.screen !== 'cook' || S.done) return;
   if (['ArrowDown', 'ArrowRight', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
   else if (['ArrowUp', 'ArrowLeft'].includes(e.key)) { e.preventDefault(); prev(); }
-  else if (e.key === 'Escape') exitCook();
+  else if (e.key === 'Escape') { if (S.tut) endTutorial(); else exitCook(); }
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.screen === 'cook') wake(true); });
-new ResizeObserver(() => { if (S.screen === 'cook' && S.look !== 'F') layoutStage(true); }).observe(app);
+new ResizeObserver(() => { if (S.screen === 'cook') { layoutStage(true); updateChrome(true); if (S.tut) renderCoach(); } }).observe(app);
 
 render(); if (S.screen === 'cook') wake(true);
 </script>

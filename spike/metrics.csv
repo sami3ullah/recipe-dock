@@ -1,0 +1,10 @@
+recipe,kind,config,ok,attempts,latencyMs,inTok,outTok,neurons
+1-kungpao-pasta-screenshot,photo,gemma-off,true,1,54334,575,2463,72
+1-kungpao-pasta-screenshot,photo,gemma-on,false,2,171186,573,8000,223
+2-kebab-chutney-screenshot,photo,gemma-off,true,2,56719,575,2006,60
+3-school-sheet-three-recipes,photo,gemma-off,true,1,46636,575,2385,70
+4-urdu-biryani-masala,photo,gemma-off,true,2,18837,575,841,28
+5-chicken-supreme-pizza,text,gemma-off,true,2,113864,3643,5262,177
+6-chicken-mayo-sandwich,text,gemma-off,true,1,27568,886,1614,52
+3-school-sheet-three-recipes,photo,qwen-low,true,1,79021,2633,3109,1012
+4-urdu-biryani-masala,photo,qwen-low,true,1,50114,2633,2345,790

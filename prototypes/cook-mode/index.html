@@ -82,7 +82,7 @@
   /* ---------- Recipe Overview ---------- */
   .ov { height: 100%; overflow: auto; position: relative; }
   .ovhero { position: relative; height: 330px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: radial-gradient(120% 90% at 50% 40%, var(--h1) 0%, var(--h2) 100%); }
-  .ovhero .emo { font-size: 128px; filter: drop-shadow(0 18px 24px #0003); animation: bob 4s ease-in-out infinite; }
+  .ovhero .emo { font-size: 128px; filter: drop-shadow(0 18px 24px #0003); transform: rotate(-4deg); }
   @keyframes bob { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-10px) rotate(4deg); } }
   .ovhero .crumbs { position: absolute; top: calc(var(--safe-top) + 6px); left: 12px; right: 12px; display: flex; gap: 8px; }
   .glass { width: 42px; height: 42px; border-radius: 21px; background: #ffffffb0; backdrop-filter: blur(8px); display: inline-flex; align-items: center; justify-content: center; }
@@ -108,7 +108,7 @@
     .ovhero .crumbs { top: 14px; left: 14px; right: 14px; }
     .ovleftfoot { padding: 24px 32px 28px; background: var(--bg); }
     .ovleftfoot h1 { font-size: 36px; }
-    .ovright { overflow: auto; padding: 36px 48px 48px; border-left: 1px solid var(--line-strong); }
+    .ovright { overflow: auto; padding: 36px 48px 48px; }
     .ovright .sec:first-child { margin-top: 0; }
     .ovsheet, .ovphone-start { display: none; }
     .startwrap { position: static; background: none; padding: 22px 0 0; }

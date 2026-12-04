@@ -4,14 +4,13 @@
   Question: How should search and filters look and behave on a phone (and on desktop)?
   Ticket: https://github.com/sami3ullah/recipe-dock/issues/21
 
-  Round 2 (round 1 with variants A-D is in this branch's history).
-  Owner feedback on round 1: blend B and C. Keep a dedicated search (C), but filters stay OUTSIDE
-  the search, as B's chip row on the list, on phone and desktop. Make the phone header much smaller.
-  Drop D. Fix cut-off placeholders. One consistent UI.
-
-  Four takes on that blend, switchable via ?variant=E|F|G|H, viewable at ?device=phone|desktop.
-  Desktop is the same in all four (sidebar, search box with the Total Time chips beside it); only how
-  search behaves differs. Plain HTML/CSS/JS, in-memory data, no build: double-click to open.
+  Round 3, the chosen design (rounds 1 and 2 are in this branch's history):
+  - Phone (round 2 variant E): title + search icon, one row of Total Time chips. The icon opens a
+    full search screen (recent searches, two rows of Tags, suggestions while typing); submitting
+    shows results on the list, where the chips still filter them. Filters never live in search.
+  - Desktop (shared round 2 layout): sidebar, search box with the chips beside it, a suggestion
+    dropdown exactly as wide as the search box.
+  ?device=phone|desktop. Plain HTML/CSS/JS, in-memory data, no build: double-click to open.
 
   Givens (issue #13): one search over Published Recipes the Member can see; every typed word must
   match the start of a word in title, Ingredient names, Tags or author name; ranked own > Group >
@@ -21,7 +20,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>PROTOTYPE - search and filters (round 2)</title>
+<title>PROTOTYPE - search and filters (round 3)</title>
 <style>
   :root {
     --bg: #fbf8f4; --surface: #fff; --sunken: #f4efe8; --line: #ebe3d9; --line-strong: #dcd1c4;
@@ -49,11 +48,15 @@
   }
 
   /* ---------- app shell: layout follows the frame width (container queries) ---------- */
-  .app { container-type: inline-size; height: 100%; position: relative; }
+  .app { container-type: inline-size; height: 100%; position: relative; --safe-top: env(safe-area-inset-top, 0px); }
+  .frame.phone .app { --safe-top: 44px; } /* simulated status bar in the desktop preview */
+  .statusbar { display: none; }
+  .frame.phone .statusbar { display: flex; position: absolute; top: 0; left: 0; right: 0; height: 44px; padding: 0 28px; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 600; z-index: 60; pointer-events: none; }
+  @media (max-width: 600px) { .frame.phone .app { --safe-top: env(safe-area-inset-top, 0px); } .frame.phone .statusbar { display: none; } }
   .layout { display: flex; flex-direction: column; height: 100%; position: relative; }
   .side, .dhead { display: none; }
   .main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .top { background: var(--bg); border-bottom: 1px solid var(--line); padding: 8px var(--pad) 0; }
+  .top { background: var(--bg); border-bottom: 1px solid var(--line); padding: calc(var(--safe-top) + 12px) var(--pad) 4px; }
   .scroll { flex: 1; overflow: auto; padding-bottom: 96px; }
   .tabbar { display: flex; border-top: 1px solid var(--line); background: var(--surface); padding-bottom: env(safe-area-inset-bottom); }
   .tabbar button { flex: 1; height: 56px; border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; color: var(--muted); }
@@ -107,8 +110,7 @@
 
   /* ---------- search screen (phone) and suggestions (shared with desktop dropdown) ---------- */
   .sscreen { position: absolute; inset: 0; background: var(--bg); z-index: 30; display: flex; flex-direction: column; }
-  .sscreen .shead { padding: 8px var(--pad) 8px; border-bottom: 1px solid var(--line); }
-  .scope { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+  .sscreen .shead { padding: calc(var(--safe-top) + 12px) var(--pad) 12px; border-bottom: 1px solid var(--line); }
   .sbody { flex: 1; overflow: auto; padding-bottom: 24px; }
   .seclabel { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); padding: 14px var(--pad) 4px; }
   .srow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 4px var(--pad); border: 0; background: none; text-align: left; cursor: pointer; }
@@ -121,18 +123,6 @@
   .wrapchips { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px var(--pad); }
   .toast { position: absolute; left: 50%; bottom: 140px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 14px; z-index: 50; white-space: nowrap; }
 
-  /* ---------- G: collapsing header ---------- */
-  .gbig { overflow: hidden; max-height: 120px; transition: max-height .2s ease, opacity .2s ease; }
-  .top.collapsed .gbig { max-height: 0; opacity: 0; }
-  .gicon { display: none; margin-left: -10px; }
-  .top.collapsed .gicon { display: inline-flex; }
-  .gslim .chips { margin: 0; padding: 4px 0 8px; flex: 1; }
-
-  /* ---------- H: time button ---------- */
-  .timebtn { height: var(--control); border-radius: 22px; border: 1px solid var(--line-strong); background: var(--surface); padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 15px; white-space: nowrap; }
-  .timebtn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
-  .timebtn.open { border-color: var(--accent); color: var(--accent); }
-
   /* ---------- desktop (same for every variant) ---------- */
   @container (min-width: 800px) {
     .layout { flex-direction: row; }
@@ -144,13 +134,12 @@
     .side .nav.on { background: var(--surface); font-weight: 600; color: var(--accent); }
     .mhead, .tabbar, .fab, .sscreen { display: none !important; }
     .dhead { display: block; }
-    .top { padding: 20px 32px 4px; }
+    .top { padding: 24px 32px 4px; }
     .dhead .mrow { margin-bottom: 8px; }
     .dbar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding-bottom: 12px; }
-    .dsearch { position: relative; flex: 0 1 440px; min-width: 280px; display: flex; }
+    .dsearch { position: relative; flex: 0 1 520px; min-width: 320px; display: flex; }
     .dbar .chips { margin: 0; padding: 0; overflow: visible; flex-wrap: wrap; }
-    .dbar .chips .lead { display: inline-flex; align-items: center; }
-    .dsugg { position: absolute; top: 52px; left: 0; width: 520px; max-height: 520px; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 16px 40px #0002; z-index: 40; padding: 6px 0 10px; }
+    .dsugg { position: absolute; top: 52px; left: 0; right: 0; max-height: 520px; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 16px 40px #0002; z-index: 40; padding: 6px 0 10px; }
     .scroll { padding: 8px 16px 40px; }
     .results-inner { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 1000px; }
     .results-inner > .listhead, .results-inner > .empty { grid-column: 1 / -1; }
@@ -170,7 +159,7 @@
 </style>
 </head>
 <body>
-<div id="stage"><div class="frame" id="frame"><div class="app" id="app"></div></div></div>
+<div id="stage"><div class="frame" id="frame"><div class="app" id="app"></div><div class="statusbar"><span>9:41</span><span>●●● ▮</span></div></div></div>
 <div id="notes"></div>
 <div id="state"></div>
 <div id="switcher"></div>
@@ -233,11 +222,11 @@ const RECIPES = RAW.map(([id, title, author, vis, groups, tags, ings, mins, pub,
   ({ id, title, author, vis, groups, tags, ings, mins, pub, edited, emoji, draft: pub === null, color: PALETTE[id % PALETTE.length] }));
 const FAVS = [8, 14, 18, 10, 16, 24];
 
-// Total Time ranges. Chip labels are short so all five fit one phone row without scrolling.
+// Total Time ranges (decided in issue #13). Chip labels are short so all five fit one phone row; "15 min" reads as "up to 15 min".
 const TIMES = [
-  { k: 'u15', label: 'Under 15 min', short: '≤15 min', test: m => m <= 15 },
-  { k: 'u30', label: 'Under 30 min', short: '≤30 min', test: m => m <= 30 },
-  { k: 'u60', label: 'Under 1 h', short: '≤1 h', test: m => m <= 60 },
+  { k: 'u15', label: 'Under 15 min', short: '15 min', test: m => m <= 15 },
+  { k: 'u30', label: 'Under 30 min', short: '30 min', test: m => m <= 30 },
+  { k: 'u60', label: 'Under 1 h', short: '1 h', test: m => m <= 60 },
   { k: 'h12', label: '1-2 h', short: '1-2 h', test: m => m > 60 && m <= 120 },
   { k: 'o2', label: 'Over 2 h', short: '2 h+', test: m => m > 120 },
 ];
@@ -288,7 +277,6 @@ const applyTime = (items, k) => k === 'any' ? items : items.filter(({ r }) => r.
 const listName = v => v.group ? GROUPS[v.group].name : TABS.find(t => t.k === v.tab).label;
 // Short placeholders that never get cut off; the search screen spells out what is searched.
 const placeholder = v => v.group ? 'Search this Group' : 'Search Recipes';
-const scopeText = v => v.group ? `In ${GROUPS[v.group].name}: titles, Ingredients, Tags, people` : 'All Recipes you can see: titles, Ingredients, Tags, people';
 const filterable = v => !!(words(v.query).length || v.group || v.tab !== 'groups');
 const inResults = v => words(v.query).length > 0;
 
@@ -336,8 +324,7 @@ function listHtml(v) {
 }
 function chipsHtml(v, { lead = true } = {}) {
   if (!filterable(v)) return '';
-  return (lead ? `<span class="lead" title="Total Time">${I('clock', 'sm')}</span>` : '') +
-    TIMES.map(t => v.time === t.k
+  return TIMES.map(t => v.time === t.k
       ? `<button class="chip on" data-act="time:any" aria-pressed="true">${t.short}${I('x', 'xs')}</button>`
       : `<button class="chip" data-act="time:${t.k}">${t.short}</button>`).join('');
 }
@@ -358,7 +345,7 @@ function suggHtml(v) {
     return `${v.recent.length ? `<div class="seclabel">Recent</div>${v.recent.map((s, i) => `
         <div class="srow" data-act="pick:${esc(s)}" role="button"><span class="ic">${I('clock')}</span><span class="txt">${esc(s)}</span>
         <button class="xbtn" data-act="rmrecent:${i}" aria-label="Remove">${I('x', 'xs')}</button></div>`).join('')}` : ''}
-      <div class="seclabel">Tags</div><div class="wrapchips">${SUGGESTED_TAGS.map(t => `<button class="chip" data-act="pick:${t}">${t}</button>`).join('')}</div>`;
+      <div class="seclabel">Tags</div><div class="wrapchips" data-maxrows="2">${SUGGESTED_TAGS.map(t => `<button class="chip" data-act="pick:${t}">${t}</button>`).join('')}</div>`;
   }
   const last = tokens[tokens.length - 1];
   const res = search(v.draft, v.group);
@@ -381,8 +368,7 @@ function suggHtml(v) {
 }
 function searchScreen(v) {
   return `<div class="sscreen">
-    <div class="shead"><div class="mrow">${backBtn('ssclose')}${searchBox(v, 'draft', 'autofocus')}</div>
-      <div class="scope">${scopeText(v)}</div></div>
+    <div class="shead"><div class="mrow">${backBtn('ssclose')}${searchBox(v, 'draft', 'autofocus')}</div></div>
     <div class="sbody" data-slot="sugg"></div></div>`;
 }
 function sideNav(v) {
@@ -405,42 +391,13 @@ function desktopHead(v, live) {
 // mhead(v): phone header. dyn(v): extra {slot: html} re-rendered on typing / filter change.
 const VARIANTS = {
   E: {
-    name: 'Compact title + search screen',
+    name: 'Final: icon opens search screen',
     notes: 'Smallest header with a title: title and a search icon, then one row of Total Time chips. The icon opens a full search screen with suggestions (Recipes, Tags, Ingredients, people). Submitting shows results back on the list, where the chips still filter them.',
     mhead: v => inResults(v)
       ? `<div class="mrow">${backBtn('clearsearch')}${queryPill(v)}</div><div class="chips" data-slot="chips"></div>`
       : `<div class="mrow">${v.group ? backBtn('back') : ''}<h1 class="title">${listName(v)}</h1>
            <button class="iconbtn" data-act="ssopen" aria-label="Search" style="margin-right:-10px">${I('search')}</button></div>
          <div class="chips" data-slot="chips"></div>`,
-  },
-  F: {
-    name: 'Search field + live results',
-    notes: 'No big title (the tab bar already says where you are). The header is a search field and the chip row. Typing turns the list into live results right there, chips still apply. An empty focused field shows recent searches and Tags. Cancel goes back.',
-    live: true,
-    mhead: v => `${v.group ? `<div class="mrow">${backBtn('back')}<h1 class="title small">${listName(v)}</h1></div>` : ''}
-      <div class="mrow">${searchBox(v, 'live')}<span data-slot="cancel"></span></div>
-      <div class="chips" data-slot="chips"></div>`,
-  },
-  G: {
-    name: 'Collapsing header',
-    notes: 'Title and a search field at the top, chips below. Scroll down and the title and field fold away, leaving one slim row: a search icon and the chips. Scroll up and they come back. Search opens the same search screen as E.',
-    collapse: true,
-    mhead: v => `<div class="gbig">
-        ${inResults(v) ? `<div class="mrow" style="padding-bottom:4px">${backBtn('clearsearch')}${queryPill(v)}</div>`
-          : `<div class="mrow">${v.group ? backBtn('back') : ''}<h1 class="title">${listName(v)}</h1></div><div class="mrow" style="padding:2px 0 4px">${fakeSearch(v)}</div>`}</div>
-      <div class="mrow gslim"><button class="iconbtn gicon" data-act="ssopen" aria-label="Search">${I('search')}</button><div class="chips" data-slot="chips"></div></div>`,
-  },
-  H: {
-    name: 'One row: search + Time button',
-    notes: 'Most compact: one row with the search field and a Time button. The button folds the chips out underneath on demand and folds them away after you pick; it then shows the chosen range (tap its x to clear). Search opens the same search screen as E.',
-    mhead: v => `${v.group && !inResults(v) ? `<div class="mrow">${backBtn('back')}<h1 class="title small">${listName(v)}</h1></div>` : ''}
-      <div class="mrow" style="padding-bottom:8px">${inResults(v) ? backBtn('clearsearch') + queryPill(v) : fakeSearch(v)}<span data-slot="hbtn"></span></div>
-      <div data-slot="hchips"></div>`,
-    dyn: v => ({
-      hbtn: filterable(v) ? `<button class="timebtn ${v.time !== 'any' ? 'active' : ''} ${v.hopen ? 'open' : ''}" data-act="${v.time !== 'any' && !v.hopen ? 'time:any' : 'hopen'}">
-          ${I('clock', 'sm')}${v.time === 'any' ? 'Time' : timeOf(v.time).short}${v.time !== 'any' && !v.hopen ? I('x', 'xs') : I('down', 'xs')}</button>` : '',
-      hchips: v.hopen && filterable(v) ? `<div class="chips">${chipsHtml(v, { lead: false })}</div>` : '',
-    }),
   },
 };
 const KEYS = Object.keys(VARIANTS);
@@ -469,10 +426,6 @@ function full() {
     ${S.ss && isPhone() ? searchScreen(S) : ''}<div data-slot="toast"></div></div>`;
   dyn();
   const af = app.querySelector('.sscreen input[autofocus]'); if (af) { af.focus(); af.setSelectionRange(af.value.length, af.value.length); }
-  if (v.collapse) {
-    let last = 0; const sc = document.getElementById('scroll'), top = document.getElementById('top');
-    sc.addEventListener('scroll', () => { const y = sc.scrollTop; if (y > last + 4 && y > 56) top.classList.add('collapsed'); else if (y < last - 4 || y < 20) top.classList.remove('collapsed'); last = y; });
-  }
   renderChrome();
 }
 function dyn() {
@@ -496,6 +449,8 @@ function dyn() {
     const slot = i.parentElement.querySelector('.xslot');
     slot.innerHTML = i.value ? `<button class="xbtn" data-act="clearinput" aria-label="Clear">${I('x', 'sm')}</button>` : '';
   });
+  // Tag chips: keep only what fits in N rows
+  app.querySelectorAll('[data-maxrows]').forEach(w => { const kids = [...w.children]; if (!kids.length || !w.offsetParent) return; const tops = [...new Set(kids.map(k => k.offsetTop))].sort((a, b) => a - b); const limit = tops[+w.dataset.maxrows - 1]; kids.forEach(k => { if (k.offsetTop > limit) k.remove(); }); });
   renderState();
 }
 function renderState() {
@@ -511,8 +466,8 @@ function renderChrome() {
     <button data-sw="phone" class="${S.device === 'phone' ? 'on' : ''}">📱</button>
     <button data-sw="desktop" class="${S.device === 'desktop' ? 'on' : ''}">🖥</button>
     <button data-sw="notes" title="Show/hide notes">ⓘ</button>`;
-  document.getElementById('notes').innerHTML = `<b>PROTOTYPE round 2 · ${S.variant}: ${v.name}</b><br>${v.notes}<br><br>
-    <small>Same in all four: Total Time chips live on the list, never in search; tap a chip to filter, tap it again to clear; desktop layout. Try “chick”, “ch ma”, “priya”; Groups › Malik Family; filter My Recipes (Drafts without a time drop out).</small>`;
+  document.getElementById('notes').innerHTML = `<b>PROTOTYPE round 3 · ${S.variant}: ${v.name}</b><br>${v.notes}<br><br>
+    <small>Total Time chips live on the list, never in search; tap a chip to filter, tap it again to clear. Try “chick”, “ch ma”, “priya”; Groups › Malik Family; filter My Recipes (Drafts without a time drop out).</small>`;
   renderState();
 }
 function reset() { S.query = ''; S.draft = ''; S.time = 'any'; S.ss = false; S.focus = false; S.hopen = false; }

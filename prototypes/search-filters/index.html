@@ -262,7 +262,9 @@ function search(query, group) {
   const tokens = words(query);
   const hits = [];
   for (const r of searchPool(group)) { const m = matchRecipe(r, tokens); if (m) hits.push({ r, hints: m.hints }); }
-  hits.sort((a, b) => rankOf(a.r) - rankOf(b.r) || a.r.pub - b.r.pub);
+  // own > Group > Public; within each, title matches first; then newest
+  const titleHit = h => tokens.every(t => startsAny(h.r.title, t)) ? 0 : 1;
+  hits.sort((a, b) => rankOf(a.r) - rankOf(b.r) || titleHit(a) - titleHit(b) || a.r.pub - b.r.pub);
   return { kind: 'search', items: hits, tokens };
 }
 function baseList(v) {

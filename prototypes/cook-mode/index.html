@@ -46,6 +46,9 @@
   other Timer on Steps without one, "+N" for more; tapping a running one opens the Timers sheet (which can
   also start a Step's second Timer). It replaces the pill under the top bar. ?tpos=under is round 13.
   Round 15: the Timer button sits just below the top bar at the right edge, not inside the bar.
+  Round 16: the Timers sheet is a card per Timer (what it's for, a big countdown in an emptying ring, three
+  equal buttons: Pause / +1 min / Stop timer), no heading or description, a plain "Back" button; the top
+  button reads "Start 1 min" with a play icon, and gets a down chevron when it opens the sheet.
 
   Givens: Wake Lock on entry (#6); hands-free / read-aloud is #18; "How to make" opens the Linked Recipe
   with a way back to the Step (#24). Assumption to confirm (feeds #9): a Step can name the Ingredients it
@@ -484,6 +487,9 @@
           color: var(--accent-2); box-shadow: inset 0 0 0 1.5px #e8833a66; animation: pillin .4s var(--spring); transition: transform .12s; }
   .tbtn:active { transform: scale(.94); }
   .tbtn svg { width: 16px; height: 16px; }
+  .ttop.idle .tbtn svg { fill: currentColor; }
+  .tbtn .chev { display: flex; margin: 0 -4px 0 -2px; opacity: .85; } .tbtn .chev svg { width: 15px; height: 15px; stroke-width: 2.4; }
+  .ttop.idle .tbtn { background: #e8833a1a; }
   .tbtn .sx { display: none; color: var(--night-muted); font-weight: 500; }
   .tbtn .more { height: 20px; min-width: 24px; padding: 0 6px; border-radius: 10px; background: #ffffff1f; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-right: -4px; }
   .ttop.run .tbtn { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; box-shadow: 0 4px 14px #c2491d55; }
@@ -509,7 +515,42 @@
   .toast { position: absolute; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 78; background: var(--night-ink); color: var(--night); padding: 12px 18px; border-radius: 22px; font-weight: 600; font-size: 14px; white-space: nowrap; box-shadow: 0 12px 30px #000a; animation: hintin .35s var(--spring); }
   @keyframes hintin { from { opacity: 0; transform: translate(-50%, -8px); } }
 
-  /* Timers sheet */
+  /* Timers sheet (round 16: cards with a ring and three equal buttons) */
+  .tsheet .sb { padding-top: 10px; }
+  .thead { text-align: center; margin: 4px 0 10px !important; font-size: 20px !important; }
+  .tcards { display: flex; flex-direction: column; gap: 12px; }
+  .tcard { background: #ffffff08; border-radius: 22px; padding: 18px 16px 16px; text-align: center; box-shadow: inset 0 0 0 1px #ffffff10; }
+  .tcard .tlabel { font: 700 12px system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-2); }
+  .tcard .tdesc { color: var(--night-muted); font-size: 14px; margin: 4px auto 0; max-width: 340px; }
+  .tring { position: relative; width: 168px; height: 168px; margin: 14px auto 16px; }
+  .tring svg { width: 100%; height: 100%; display: block; }
+  .tring circle { fill: none; stroke-width: 6; stroke-linecap: round; }
+  .tring .trk { stroke: #ffffff12; }
+  .tring .arc { stroke: var(--accent-2); transition: stroke-dashoffset .3s linear; }
+  .tring .tin { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .tring .tt { font: 600 40px/1 var(--serif); font-variant-numeric: tabular-nums; }
+  .tring .tsub { font-size: 13px; color: var(--night-muted); margin-top: 6px; }
+  .tcard.paused .arc { stroke: var(--night-muted); } .tcard.paused .tt { opacity: .6; }
+  .tcard.check .arc { stroke: #ffd8a8; } .tcard.check .tt { font-size: 28px; color: #ffd8a8; }
+  .tcards.many .tcard { display: grid; grid-template-columns: 96px 1fr; grid-template-areas: "ring label" "ring desc" "acts acts"; column-gap: 14px; text-align: left; padding: 14px; align-items: center; }
+  .tcards.many .tring { grid-area: ring; width: 96px; height: 96px; margin: 0; }
+  .tcards.many .tring .tt { font-size: 24px; } .tcards.many .tring .tsub { font-size: 11px; margin-top: 3px; } .tcards.many .tcard.check .tt { font-size: 17px; }
+  .tcards.many .tlabel { grid-area: label; align-self: end; } .tcards.many .tdesc { grid-area: desc; align-self: start; margin: 2px 0 0; }
+  .tcards.many .tacts { grid-area: acts; margin-top: 12px; }
+  .tacts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tacts button { height: 56px; border-radius: 16px; background: #ffffff12; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-weight: 600; font-size: 13px; color: var(--night-ink); transition: background .15s, transform .1s; }
+  .tacts button:active { transform: scale(.96); background: #ffffff20; }
+  .tacts button svg { width: 18px; height: 18px; }
+  .tacts button.main { background: var(--night-ink); color: var(--night); }
+  .tacts button.stop { color: #ff9b85; background: #ff6b4a14; }
+  .tacts .sq { width: 13px; height: 13px; border-radius: 3px; background: currentColor; margin: 2px 0 1px; }
+  .sheet.light .tcard { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+  .sheet.light .tcard .tlabel { color: var(--accent); } .sheet.light .tcard .tdesc, .sheet.light .tring .tsub { color: var(--muted); }
+  .sheet.light .tring .trk { stroke: var(--line); } .sheet.light .tring .arc { stroke: var(--accent); }
+  .sheet.light .tacts button { background: var(--sunken); color: var(--ink); } .sheet.light .tacts button.main { background: var(--ink); color: #fff; }
+  .sheet.light .tacts button.stop { color: #b8361a; background: #c2491d14; }
+  .sheet.light .tcard.check .tt { color: var(--accent); } .sheet.light .tcard.check .arc { stroke: var(--accent-2); }
+  /* old row styles (unused since round 16) */
   .trow { padding: 14px 0 16px; } .trow + .trow { border-top: 1px solid var(--night-line); }
   .trow .top { display: flex; align-items: center; gap: 14px; }
   .trow .tl { flex: 1; min-width: 0; } .trow .tl b { display: block; }
@@ -1015,7 +1056,7 @@ function render() {
 function renderSwitcher() {
   const st = S.screen === 'overview' ? 'overview' : S.done ? 'finished' : S.i === 0 ? 'intro' : `step ${S.i}/${N()}`;
   const sel = (k, o) => `<select data-sel="${k}">${Object.entries(o).map(([v, l]) => `<option value="${v}" ${v === S[k] ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
-  document.getElementById('switcher').innerHTML = `<span class="tagp">PROTOTYPE · round 15</span>${sel('tpos', TPOS)}${sel('wide', WIDES)}${sel('qty', QTYS)}${sel('stepper', STEPPERS)}${sel('chip', CHIPS)}${sel('pill', PILLS)}
+  document.getElementById('switcher').innerHTML = `<span class="tagp">PROTOTYPE · round 16</span>${sel('tpos', TPOS)}${sel('wide', WIDES)}${sel('qty', QTYS)}${sel('stepper', STEPPERS)}${sel('chip', CHIPS)}${sel('pill', PILLS)}
     ${sel('sound', SOUNDS)}<button data-act2="play">Play sound</button>${sel('clock', CLOCKS)}<button data-act2="skip" title="Move the clock 1 minute ahead">+1 min</button><button data-act2="lock">${T.locked ? 'Unlock phone' : 'Lock phone'}</button>
     ${sel('device', { phone: 'phone', tablet: 'tablet', desktop: 'desktop' })}${sel('recipe', { sandwich: 'sandwich', pizza: 'pizza' })}
     <button data-act2="hints" title="Show the first-Timer hint and the tutorial again">Reset hints</button>
@@ -1197,8 +1238,8 @@ function updateTop() {
   if (mine.length) { shown = mine[0]; act = 'sheet'; }
   else if (idle.length) {
     const allDone = idle.every(x => T.done.has(`${S.i}:${x.i}`));
-    cls = allDone ? 'fin' : 'idle'; icon = ic(allDone ? 'check' : 'timer', 'sm');
-    text = idle.length > 1 ? `${idle.length} timers` : idle[0].d.label; act = idle.length > 1 ? 'sheet' : String(idle[0].i);
+    cls = allDone ? 'fin' : 'idle'; icon = ic(allDone ? 'restart' : 'play', 'sm');
+    text = idle.length > 1 ? `${idle.length} timers` : `${allDone ? 'Again' : 'Start'} ${idle[0].d.label}`; act = idle.length > 1 ? 'sheet' : String(idle[0].i);
   } else if (others.length) { shown = others[0]; act = 'sheet'; step = `Step ${shown.step} · `; }
   if (shown) {
     cls = shown.phase + (shown.step !== S.i ? ' other' : '');
@@ -1211,7 +1252,7 @@ function updateTop() {
   const sig = [cls, act, more, step, icon.length].join('|');
   if (sig !== topSig || !el.firstElementChild) {
     topSig = sig; el.className = 'ttop ' + cls;
-    el.innerHTML = `<button class="tbtn" data-ttop="${act}" aria-label="Timer">${icon}<span class="sx">${step}</span><span class="tx"></span>${more > 0 ? `<span class="more">+${more}</span>` : ''}</button>`;
+    el.innerHTML = `<button class="tbtn" data-ttop="${act}" aria-label="${act === 'sheet' ? 'Open timers' : 'Start timer'}">${icon}<span class="sx">${step}</span><span class="tx"></span>${more > 0 ? `<span class="more">+${more}</span>` : ''}${act === 'sheet' ? `<span class="chev">${ic('dn', 'sm')}</span>` : ''}</button>`;
   }
   el.querySelector('.tx').textContent = text;
   if (fresh) layoutStage(false);
@@ -1238,29 +1279,44 @@ let rowSig = '';
 function showTimers() {
   closeSheet();
   const light = S.screen === 'overview', el = document.createElement('div'); el.id = 'sheet';
-  el.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet ${light ? 'light' : ''}"><div class="grab"></div><div class="sb">
-    <h3>Timers</h3><div class="meta"><span>They ring while Recipe Dock is open on screen</span></div><div id="trows"></div></div>
-    <button class="backbtn" data-act="close">${!light && S.i ? `Back to Step ${S.i}` : 'Done'}</button></div>`;
+  el.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet tsheet ${light ? 'light' : ''}"><div class="grab"></div><div class="sb"><div id="trows"></div></div>
+    <button class="backbtn" data-act="close">Back</button></div>`;
   app.appendChild(el); rowSig = ''; fillTimerRows();
 }
+/* one card per Timer: what it's for, a big countdown in a ring that empties, and three equal buttons */
+const RING_C = 2 * Math.PI * 54;
+const ringOff = t => (t.phase === 'check' ? 0 : RING_C * (1 - Math.max(0, Math.min(1, remOf(t) / t.total))));
 function fillTimerRows() {
   const box = document.getElementById('trows'), a = activeSorted();
   const startable = S.screen === 'cook' ? timersFor(S.i).map((d, i) => ({ d, key: `${S.i}:${i}` })).filter(x => !T.list.some(t => t.key === x.key)) : [];
   const sig = a.map(t => t.key + t.phase).join('|') + '#' + startable.map(x => x.key).join('|');
-  const startHTML = startable.length ? `<div class="tstart"><h4>Step ${S.i}</h4>${startable.map(x => `<button data-tstart="${x.key}">${ic('play', 'sm')} Start ${x.d.label}</button>`).join('')}</div>` : '';
   const ttText = t => (t.phase === 'check' ? 'Check it' : mmss(remOf(t)));
-  if (sig === rowSig) { a.forEach(t => { const e = box.querySelector(`[data-tt="${t.key}"]`); if (e) e.textContent = ttText(t); }); return; }
+  if (sig === rowSig) {
+    a.forEach(t => {
+      const e = box.querySelector(`[data-tt="${t.key}"]`); if (e) e.textContent = ttText(t);
+      const r = box.querySelector(`[data-ring="${t.key}"]`); if (r) r.setAttribute('stroke-dashoffset', ringOff(t));
+    });
+    return;
+  }
   rowSig = sig;
-  if (!a.length) { box.innerHTML = startHTML || '<div class="none">No Timers running. Steps with a time show a Timer button.</div>'; return; }
-  box.innerHTML = startHTML + a.map(t => {
+  const startHTML = startable.length ? `<div class="tstart"><h4>Step ${S.i} has ${a.some(t => t.step === S.i) ? 'another' : startable.length > 1 ? 'two' : 'a'} timer${startable.length > 1 ? 's' : ''}</h4>${startable.map(x => `<button data-tstart="${x.key}">${ic('play', 'sm')} Start ${x.d.label}</button>`).join('')}</div>` : '';
+  const head = a.length > 1 ? `<h3 class="thead">${a.length} timers</h3>` : '';
+  if (!a.length) { box.innerHTML = startHTML || '<div class="none">No timers running.</div>'; return; }
+  box.innerHTML = startHTML + head + `<div class="tcards ${a.length > 1 ? 'many' : 'one'}">` + a.map(t => {
     const k = `data-key="${t.key}"`;
+    const btn = (ta, icon, label, cls = '') => `<button data-ta="${ta}" ${k} class="${cls}">${icon}<span>${label}</span></button>`;
     const acts = t.phase === 'check'
-      ? `<button data-ta="plus1" ${k}>+1 min</button><button data-ta="plus5" ${k}>+5 min</button><button data-ta="done" class="cx" ${k}>${ic('check', 'sm')} It's done</button>`
-      : `${t.phase === 'run' ? `<button data-ta="pause" ${k}>${ic('pause', 'sm')} Pause</button>` : `<button data-ta="resume" ${k}>${ic('play', 'sm')} Resume</button>`}
-         <button data-ta="plus1" ${k}>+1 min</button><button data-ta="cancel" class="cx" ${k}>${ic('x', 'sm')} Cancel</button>`;
-    return `<div class="trow"><div class="top"><div class="tl"><b>Step ${t.step} · ${t.extended ? 'extra time' : t.label}</b><small>${esc(stepText(t.step))}</small></div>
-      <div class="tt ${t.phase}" data-tt="${t.key}">${ttText(t)}</div></div><div class="acts">${acts}</div></div>`;
-  }).join('');
+      ? btn('plus1', ic('plus', 'sm'), '1 min') + btn('plus5', ic('plus', 'sm'), '5 min') + btn('done', ic('check', 'sm'), "It's done", 'main')
+      : (t.phase === 'run' ? btn('pause', ic('pause', 'sm'), 'Pause') : btn('resume', ic('play', 'sm'), 'Resume', 'main'))
+        + btn('plus1', ic('plus', 'sm'), '1 min') + btn('cancel', '<i class="sq"></i>', 'Stop timer', 'stop');
+    return `<div class="tcard ${t.phase}">
+      <div class="tlabel">Step ${t.step} · ${t.extended ? 'extra time' : t.label}</div>
+      <div class="tdesc">${esc(stepText(t.step))}</div>
+      <div class="tring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" class="trk"/>
+        <circle cx="60" cy="60" r="54" class="arc" data-ring="${t.key}" stroke-dasharray="${RING_C}" stroke-dashoffset="${ringOff(t)}" transform="rotate(-90 60 60)"/></svg>
+        <div class="tin"><div class="tt" data-tt="${t.key}">${ttText(t)}</div><div class="tsub">${t.phase === 'paused' ? 'paused' : t.phase === 'check' ? `up to ${durOne(t.hi)}` : 'left'}</div></div></div>
+      <div class="tacts">${acts}</div></div>`;
+  }).join('') + '</div>';
 }
 function timerAction(a, key) {
   const t = T.list.find(x => x.key === key); if (!t) return;

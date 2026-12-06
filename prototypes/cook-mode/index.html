@@ -30,6 +30,8 @@
   still); the intro card drops the boxed message for one short grey line under the stepper; the range card
   asks "Is it done yet?" and explains the range instead of "Up to 6 more minutes"; three softer alarm
   sounds to pick from (?sound=marimba|bell|kalimba) with a "Play sound" button.
+  Round 10: basket tabs read "This Step (6)" / "All (9)"; ticked boxes and the ready ring use the warm
+  accent instead of green.
 
   Givens: Wake Lock on entry (#6); hands-free / read-aloud is #18; "How to make" opens the Linked Recipe
   with a way back to the Step (#24). Assumption to confirm (feeds #9): a Step can name the Ingredients it
@@ -45,7 +47,7 @@
   :root {
     --bg: #fbf7f1; --surface: #fff; --sunken: #f3ece3; --line: #ece3d8; --line-strong: #dccfc0;
     --ink: #2a221c; --muted: #85766a; --faint: #b3a496;
-    --accent: #c2491d; --accent-2: #e8833a; --ok: #3a9a5c;
+    --accent: #c2491d; --accent-2: #e8833a; --ok: #d4612a;   /* ticks and the ready ring use the warm accent, not green */
     --night: #17120f; --night-2: #231b16; --night-line: #ffffff17; --night-ink: #fbf3ea; --night-muted: #b3a393;
     --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
     --spring: cubic-bezier(.3, 1.25, .5, 1); --ease: cubic-bezier(.2, .8, .2, 1);
@@ -80,7 +82,7 @@
   .ing + .ing { border-top: 1px solid var(--line); }
   .box { width: 28px; height: 28px; border-radius: 9px; border: 2px solid var(--line-strong); flex: none; display: flex; align-items: center; justify-content: center; color: #fff; transition: background .2s, border-color .2s; }
   .box svg { width: 18px; height: 18px; stroke-width: 3; stroke-dasharray: 24; stroke-dashoffset: 24; transition: stroke-dashoffset .3s .05s var(--ease); }
-  .ing.on .box { background: var(--ok); border-color: var(--ok); animation: pop .35s var(--spring); }
+  .ing.on .box { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; animation: pop .35s var(--spring); }
   .ing.on .box svg { stroke-dashoffset: 0; }
   @keyframes pop { 0% { transform: scale(.7); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
   .ing .nm { flex: 1; min-width: 0; position: relative; transition: opacity .3s; }
@@ -922,7 +924,7 @@ function render() {
 function renderSwitcher() {
   const st = S.screen === 'overview' ? 'overview' : S.done ? 'finished' : S.i === 0 ? 'intro' : `step ${S.i}/${N()}`;
   const sel = (k, o) => `<select data-sel="${k}">${Object.entries(o).map(([v, l]) => `<option value="${v}" ${v === S[k] ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
-  document.getElementById('switcher').innerHTML = `<span class="tagp">PROTOTYPE · round 9</span>${sel('qty', QTYS)}${sel('stepper', STEPPERS)}${sel('chip', CHIPS)}${sel('pill', PILLS)}
+  document.getElementById('switcher').innerHTML = `<span class="tagp">PROTOTYPE · round 10</span>${sel('qty', QTYS)}${sel('stepper', STEPPERS)}${sel('chip', CHIPS)}${sel('pill', PILLS)}
     ${sel('sound', SOUNDS)}<button data-act2="play">Play sound</button>${sel('clock', CLOCKS)}<button data-act2="skip" title="Move the clock 1 minute ahead">+1 min</button><button data-act2="lock">${T.locked ? 'Unlock phone' : 'Lock phone'}</button>
     ${sel('device', { phone: 'phone', tablet: 'tablet', desktop: 'desktop' })}${sel('recipe', { sandwich: 'sandwich', pizza: 'pizza' })}
     <button data-act2="hints" title="Show the first-Timer hint and the tutorial again">Reset hints</button>
@@ -1009,7 +1011,7 @@ function showIngs(tab) {
   const list = `<div data-list="${spec}">${listHTML(spec)}</div>`;
   el.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet"><div class="grab"></div><div class="sb">
     <h3>${tab === 'step' && S.i ? `For Step ${S.i}` : 'Ingredients'}</h3><div data-scaled="for">${scaledHTML('for')}</div>
-    <div class="tabs"><button class="${tab === 'step' ? 'on' : ''}" data-tab="step">This Step${uses.length ? ` · ${uses.length}` : ''}</button><button class="${tab === 'all' ? 'on' : ''}" data-tab="all">All · ${R().ingredients.length}</button></div>
+    <div class="tabs"><button class="${tab === 'step' ? 'on' : ''}" data-tab="step">This Step${uses.length ? ` (${uses.length})` : ''}</button><button class="${tab === 'all' ? 'on' : ''}" data-tab="all">All (${R().ingredients.length})</button></div>
     ${list}</div><button class="backbtn" data-act="close">${S.i ? `Back to Step ${S.i}` : 'Done'}</button></div>`;
   app.appendChild(el);
 }

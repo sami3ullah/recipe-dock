@@ -528,13 +528,13 @@
   .tring .trk { stroke: #ffffff12; }
   .tring .arc { stroke: var(--accent-2); transition: stroke-dashoffset .3s linear; }
   .tring .tin { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-  .tring .tt { font: 600 40px/1 var(--serif); font-variant-numeric: tabular-nums; }
+  .tring .tt { font: 300 44px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
   .tring .tsub { font-size: 13px; color: var(--night-muted); margin-top: 6px; }
   .tcard.paused .arc { stroke: var(--night-muted); } .tcard.paused .tt { opacity: .6; }
   .tcard.check .arc { stroke: #ffd8a8; } .tcard.check .tt { font-size: 28px; color: #ffd8a8; }
   .tcards.many .tcard { display: grid; grid-template-columns: 96px 1fr; grid-template-areas: "ring label" "ring desc" "acts acts"; column-gap: 14px; text-align: left; padding: 14px; align-items: center; }
   .tcards.many .tring { grid-area: ring; width: 96px; height: 96px; margin: 0; }
-  .tcards.many .tring .tt { font-size: 24px; } .tcards.many .tring .tsub { font-size: 11px; margin-top: 3px; } .tcards.many .tcard.check .tt { font-size: 17px; }
+  .tcards.many .tring .tt { font-size: 22px; font-weight: 400; } .tcards.many .tring .tsub { font-size: 11px; margin-top: 3px; } .tcards.many .tcard.check .tt { font-size: 17px; }
   .tcards.many .tlabel { grid-area: label; align-self: end; } .tcards.many .tdesc { grid-area: desc; align-self: start; margin: 2px 0 0; }
   .tcards.many .tacts { grid-area: acts; margin-top: 12px; }
   .tacts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -1056,7 +1056,7 @@ function render() {
 function renderSwitcher() {
   const st = S.screen === 'overview' ? 'overview' : S.done ? 'finished' : S.i === 0 ? 'intro' : `step ${S.i}/${N()}`;
   const sel = (k, o) => `<select data-sel="${k}">${Object.entries(o).map(([v, l]) => `<option value="${v}" ${v === S[k] ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
-  document.getElementById('switcher').innerHTML = `<span class="tagp">PROTOTYPE · round 16</span>${sel('tpos', TPOS)}${sel('wide', WIDES)}${sel('qty', QTYS)}${sel('stepper', STEPPERS)}${sel('chip', CHIPS)}${sel('pill', PILLS)}
+  document.getElementById('switcher').innerHTML = `<span class="tagp">PROTOTYPE · round 17</span>${sel('tpos', TPOS)}${sel('wide', WIDES)}${sel('qty', QTYS)}${sel('stepper', STEPPERS)}${sel('chip', CHIPS)}${sel('pill', PILLS)}
     ${sel('sound', SOUNDS)}<button data-act2="play">Play sound</button>${sel('clock', CLOCKS)}<button data-act2="skip" title="Move the clock 1 minute ahead">+1 min</button><button data-act2="lock">${T.locked ? 'Unlock phone' : 'Lock phone'}</button>
     ${sel('device', { phone: 'phone', tablet: 'tablet', desktop: 'desktop' })}${sel('recipe', { sandwich: 'sandwich', pizza: 'pizza' })}
     <button data-act2="hints" title="Show the first-Timer hint and the tutorial again">Reset hints</button>

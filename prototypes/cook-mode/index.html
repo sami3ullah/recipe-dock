@@ -39,6 +39,8 @@
   Round 12: owner picked marimba, and the rail for desktop but not tablet (too cramped). ?wide=auto (default)
   shows the rail from 1100px wide and the centred pills below that; rail rows put the name first and the
   amount on a small line under it.
+  Round 13: smaller Ingredient pills on tablet; sandwich Steps 1 and 4 now carry a Timer as well as
+  Ingredients, to see both together.
 
   Givens: Wake Lock on entry (#6); hands-free / read-aloud is #18; "How to make" opens the Linked Recipe
   with a way back to the Step (#24). Assumption to confirm (feeds #9): a Step can name the Ingredients it
@@ -290,6 +292,11 @@
   .cing.on { opacity: .55; } .cing.on .nm { text-decoration: line-through; text-decoration-color: #ffffff66; }
   .cing.on .box { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; animation: pop .35s var(--spring); }
   .cing.on .box svg { stroke-dashoffset: 0; }
+  @container (max-width: 1099px) {   /* tablet: smaller pills */
+    .cings { gap: 8px; margin-top: 22px; max-width: 640px; }
+    .cing { min-height: 38px; padding: 4px 14px 4px 6px; gap: 8px; font-size: 14px; border-radius: 19px; }
+    .cing .box { width: 24px; height: 24px; border-radius: 12px; } .cing .box svg { width: 14px; height: 14px; }
+  }
   .cings .forline { flex-basis: 100%; justify-content: center; margin: 0; font-size: 13px; }
   @container (min-width: 1100px) {   /* ?wide=auto: the rail on desktop-sized screens */
     .cook.auto .cings { display: none; }
@@ -543,10 +550,10 @@ const RECIPES = {
       { id: 'celery', q: [1.5, 2], u: 'tbsp', name: 'Celery, finely diced', optional: true },
     ],
     steps: [
-      { text: 'Put the chicken in a saucepan with water and a little salt.', uses: [['chicken'], ['salt']] },
+      { text: 'Put the chicken in a saucepan with water and a little salt, and bring it to the boil, about 5 minutes.', uses: [['chicken'], ['salt']] },
       { text: 'Simmer until fully cooked, 12-18 minutes depending on thickness.', uses: [] },
       { text: 'Take it out, let it cool completely, then shred it very finely.', uses: [] },
-      { text: 'In a bowl, mix the mayonnaise, yogurt, lemon juice, pepper, garlic powder and salt until smooth.', uses: [['mayo'], ['yogurt'], ['lemon'], ['pepper'], ['garlic'], ['salt']] },
+      { text: 'In a bowl, whisk the mayonnaise, yogurt, lemon juice, pepper, garlic powder and salt for 1 minute until smooth.', uses: [['mayo'], ['yogurt'], ['lemon'], ['pepper'], ['garlic'], ['salt']] },
       { text: 'Add the shredded chicken (and celery, if using) and mix until every piece is coated.', uses: [['celery']] },
       { text: 'Chill the filling in the fridge for 20 minutes.', uses: [] },
       { text: 'Spread the filling generously over 4 slices of bread and cover with the other 4. Press gently.', uses: [['bread']] },
@@ -975,7 +982,7 @@ function render() {
 function renderSwitcher() {
   const st = S.screen === 'overview' ? 'overview' : S.done ? 'finished' : S.i === 0 ? 'intro' : `step ${S.i}/${N()}`;
   const sel = (k, o) => `<select data-sel="${k}">${Object.entries(o).map(([v, l]) => `<option value="${v}" ${v === S[k] ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
-  document.getElementById('switcher').innerHTML = `<span class="tagp">PROTOTYPE · round 12</span>${sel('wide', WIDES)}${sel('qty', QTYS)}${sel('stepper', STEPPERS)}${sel('chip', CHIPS)}${sel('pill', PILLS)}
+  document.getElementById('switcher').innerHTML = `<span class="tagp">PROTOTYPE · round 13</span>${sel('wide', WIDES)}${sel('qty', QTYS)}${sel('stepper', STEPPERS)}${sel('chip', CHIPS)}${sel('pill', PILLS)}
     ${sel('sound', SOUNDS)}<button data-act2="play">Play sound</button>${sel('clock', CLOCKS)}<button data-act2="skip" title="Move the clock 1 minute ahead">+1 min</button><button data-act2="lock">${T.locked ? 'Unlock phone' : 'Lock phone'}</button>
     ${sel('device', { phone: 'phone', tablet: 'tablet', desktop: 'desktop' })}${sel('recipe', { sandwich: 'sandwich', pizza: 'pizza' })}
     <button data-act2="hints" title="Show the first-Timer hint and the tutorial again">Reset hints</button>

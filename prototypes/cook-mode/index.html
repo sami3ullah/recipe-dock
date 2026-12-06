@@ -45,6 +45,7 @@
   basket, on every screen: "5 min" to start this Step's Timer, the countdown while it runs, the soonest
   other Timer on Steps without one, "+N" for more; tapping a running one opens the Timers sheet (which can
   also start a Step's second Timer). It replaces the pill under the top bar. ?tpos=under is round 13.
+  Round 15: the Timer button sits just below the top bar at the right edge, not inside the bar.
 
   Givens: Wake Lock on entry (#6); hands-free / read-aloud is #18; "How to make" opens the Linked Recipe
   with a way back to the Step (#24). Assumption to confirm (feeds #9): a Step can name the Ingredients it
@@ -477,7 +478,7 @@
   @container (min-width: 700px) { .tpillhost.ov { top: 22px; justify-content: flex-end; padding-right: 40px; } }
 
   /* ?tpos=top: Timer button in the top bar */
-  .ttop { display: flex; flex: none; }
+  .ttop { position: absolute; top: 6px; right: 16px; z-index: 22; display: flex; }
   .ttop:empty { display: none; }
   .tbtn { height: 38px; padding: 0 12px 0 10px; border-radius: 19px; display: inline-flex; align-items: center; gap: 6px; font: 600 14px system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
           color: var(--accent-2); box-shadow: inset 0 0 0 1.5px #e8833a66; animation: pillin .4s var(--spring); transition: transform .12s; }
@@ -493,8 +494,8 @@
   .ttop.other.check .tbtn { background: #ffd8a8; color: var(--night); }
   .tbtn.no { animation: shake .4s; }
   @container (min-width: 700px) { .tbtn .sx { display: inline; } .tbtn { height: 40px; font-size: 15px; } }
-  .thint.at-top { left: auto; right: 12px; transform: none; top: 4px; animation: hintin2 .45s var(--spring); }
-  .thint.at-top::before { left: auto; right: 74px; }
+  .thint.at-top { left: auto; right: 12px; transform: none; top: 56px; animation: hintin2 .45s var(--spring); }
+  .thint.at-top::before { left: auto; right: 40px; }
   @keyframes hintin2 { from { opacity: 0; transform: translateY(-8px); } }
   .tstart { padding: 4px 0 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-bottom: 1px solid var(--night-line); }
   .tstart h4 { flex-basis: 100%; margin: 6px 0 2px !important; }
@@ -930,14 +931,13 @@ function cook() {
   return `<div class="cook ${S.wide}">
     <div class="ctop"><button class="x" data-act="exit" aria-label="Leave Cook Mode">${ic('x')}</button>
       <div class="prog"><i id="progbar"></i></div><span class="ctr" id="ctr"></span>
-      ${S.tpos === 'top' ? '<span class="ttop" id="ttop" data-nozone></span>' : ''}
       <button class="bask" id="bask" data-act="ings" aria-label="Ingredients for this Step">${ic('basket')}<span class="n" id="baskn"></span></button></div>
     <div class="stagewrap" id="stagewrap">
       <div class="stage" id="stage-el">${embers}<div class="scene" id="scene"></div>
         <div class="inner" id="inner">${introCard()}${r.steps.map((s, j) => `<div class="card" data-k="${j + 1}"><div class="lbl"><span class="nextword">Next · </span>Step ${j + 1}</div><p class="txt">${esc(s.text)}</p>${chipsHTML(j + 1)}${s.uses.length ? `<div class="cings" data-list="pills:${j + 1}">${listHTML('pills:' + (j + 1))}</div>` : ''}</div>`).join('')}</div>
       </div>
       <aside class="upnext" id="upnext"></aside>
-      ${S.tpos === 'top' ? '' : '<div class="tpillhost" id="tpillhost" data-nozone></div>'}
+      ${S.tpos === 'top' ? '<span class="ttop" id="ttop" data-nozone></span>' : '<div class="tpillhost" id="tpillhost" data-nozone></div>'}
       ${S.nav === 'button' ? `<button class="fabnext" data-act="next" data-nozone aria-label="Next Step">${ic('dn')}</button>` : ''}
     </div></div>`;
 }
@@ -955,7 +955,7 @@ function layoutStage(instant) {
   const H = inner.clientHeight, cards = [...inner.querySelectorAll('.card')];
   const cur = cards[S.i], curH = cur.offsetHeight, split = S.wide === 'split' && splitOn();
   const wide = inner.clientWidth >= 560, peekS = wide ? .5 : .6, peekRoom = split ? 0 : wide ? 170 : 150;
-  let top0 = document.querySelector('#tpillhost .tpill') ? 56 : 18;   // room for the Timer pill
+  let top0 = document.querySelector('#tpillhost .tpill, #ttop .tbtn') ? 60 : 18;   // room for the Timer pill / button
   const scEl = document.getElementById('scene');
   if (wide && S.wide !== 'split' && scEl) top0 = Math.max(top0, scEl.offsetTop + scEl.offsetHeight + 28);   // centred layouts: never under the drawing
   const curY = split ? Math.max(top0, H * .5 - curH / 2) : Math.max(top0, Math.min(H * .46 - curH / 2, H - curH - peekRoom - 20));
@@ -1015,7 +1015,7 @@ function render() {
 function renderSwitcher() {
   const st = S.screen === 'overview' ? 'overview' : S.done ? 'finished' : S.i === 0 ? 'intro' : `step ${S.i}/${N()}`;
   const sel = (k, o) => `<select data-sel="${k}">${Object.entries(o).map(([v, l]) => `<option value="${v}" ${v === S[k] ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
-  document.getElementById('switcher').innerHTML = `<span class="tagp">PROTOTYPE · round 14</span>${sel('tpos', TPOS)}${sel('wide', WIDES)}${sel('qty', QTYS)}${sel('stepper', STEPPERS)}${sel('chip', CHIPS)}${sel('pill', PILLS)}
+  document.getElementById('switcher').innerHTML = `<span class="tagp">PROTOTYPE · round 15</span>${sel('tpos', TPOS)}${sel('wide', WIDES)}${sel('qty', QTYS)}${sel('stepper', STEPPERS)}${sel('chip', CHIPS)}${sel('pill', PILLS)}
     ${sel('sound', SOUNDS)}<button data-act2="play">Play sound</button>${sel('clock', CLOCKS)}<button data-act2="skip" title="Move the clock 1 minute ahead">+1 min</button><button data-act2="lock">${T.locked ? 'Unlock phone' : 'Lock phone'}</button>
     ${sel('device', { phone: 'phone', tablet: 'tablet', desktop: 'desktop' })}${sel('recipe', { sandwich: 'sandwich', pizza: 'pizza' })}
     <button data-act2="hints" title="Show the first-Timer hint and the tutorial again">Reset hints</button>
@@ -1205,7 +1205,8 @@ function updateTop() {
     icon = shown.phase === 'run' ? (shown.step === S.i ? '<i class="dot"></i>' : ic('timer', 'sm')) : shown.phase === 'paused' ? ic('pause', 'sm') : ic('eye', 'sm');
     text = shown.phase === 'check' ? 'check it' : mmss(remOf(shown));
   }
-  if (!act) { el.innerHTML = ''; topSig = ''; return; }
+  if (!act) { const had = !!el.firstElementChild; el.innerHTML = ''; topSig = ''; if (had) layoutStage(false); return; }
+  const fresh = !el.firstElementChild;
   const more = T.list.length - (shown ? 1 : 0);
   const sig = [cls, act, more, step, icon.length].join('|');
   if (sig !== topSig || !el.firstElementChild) {
@@ -1213,6 +1214,7 @@ function updateTop() {
     el.innerHTML = `<button class="tbtn" data-ttop="${act}" aria-label="Timer">${icon}<span class="sx">${step}</span><span class="tx"></span>${more > 0 ? `<span class="more">+${more}</span>` : ''}</button>`;
   }
   el.querySelector('.tx').textContent = text;
+  if (fresh) layoutStage(false);
 }
 function pillText(t) {
   if (t.phase === 'run') return `Step ${t.step} · ${mmss(t.end - now())}`;

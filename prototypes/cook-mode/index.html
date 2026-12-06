@@ -1,22 +1,29 @@
 <!doctype html>
 <!--
   PROTOTYPE - THROWAWAY. Never merge into main.
-  Question: How should Cook Mode look and behave on a phone, so a cook with messy hands can follow a
-  Recipe without being overwhelmed?
-  Ticket: https://github.com/sami3ullah/recipe-dock/issues/8
+  Question (round 8): How should scaling and Timers look and feel in Cook Mode on a phone, keeping the
+  screen calm? Ticket: https://github.com/sami3ullah/recipe-dock/issues/26
+  The rules are settled in https://github.com/sami3ullah/recipe-dock/issues/25; only the look is open.
+  Cook Mode itself was settled in https://github.com/sami3ullah/recipe-dock/issues/8 (rounds 1-7 are in
+  this branch's history).
 
-  Round 3 (rounds 1-2 are in this branch's history). The owner picked round 2's G "Spotlight" (dark, one
-  calm Step, the next one peeking below). Changes from their feedback:
-  - No highlighted words in the Step text; a basket button in the top bar (with a count) opens this Step's
-    Ingredients, with an "All" tab. The brightness / wake icon is gone (Wake Lock still runs silently).
-  - A faint animated line drawing behind each Step, chosen from the Step's words (pot, pan, knife, bowl,
-    oven, sprinkle, hourglass), plus drifting embers.
-  - A hands-on tutorial the first time Cook Mode starts: tap forward, tap back, find the Ingredients.
-  - Three Start cooking button styles: ?start=pill|slide|card
-  - Two tablet / desktop layouts: ?wide=column|split
-  Still switchable: ?nav=vertical|sides|button  ?device=phone|tablet|desktop  ?recipe=pizza|sandwich
-  ?screen=overview|cook  &step=N (0 = intro). Double-click to open; on a real phone open it directly.
-  Switcher keys: n cycles navigation, t replays the tutorial (arrows and space belong to the design).
+  New in round 8:
+  - Yield stepper ("- 4 sandwiches +", hold to repeat) with "Reset to 4" on the Recipe Overview and the
+    Cook Mode intro card. Looks: ?stepper=pill|line|big
+  - Quantities read "1¾ (1.75) tbsp" everywhere. How loud the brackets are: ?qty=plain|soft|tiny
+  - Basket and "In this Step" show a "For 8 sandwiches" line while scaled; the intro card says once that
+    numbers written in the Steps are not scaled. Linked Recipes keep their own Yield and stepper.
+  - Timers detected from Step text: a "20 min" chip under the Step ("running 12:31" while running).
+    Chip looks: ?chip=outline|soft
+  - One pill under the top bar for the soonest Timer with "+N"; it opens a sheet (pause / +1 min /
+    cancel). Pill looks: ?pill=slim|bar. Max 5 Timers. The pill moves to the Recipe Overview.
+  - Full-screen "Step 4 timer is done" card with a chime (+1 / +5 min, Dismiss); a range runs to its low
+    end and then says "Check it". The first Timer shows a one-line "keep Recipe Dock open" hint.
+  Prototype-only controls in the bottom bar: clock speed (1x / 10x / 60x), "+1 min" to jump the clock,
+  "Lock phone" to see the "finished 2 min ago" card on return, "Reset hints".
+  Still switchable: ?device=phone|tablet|desktop  ?recipe=sandwich|pizza  ?screen=overview|cook  &step=N
+  &yield=N. Settled defaults from #8 stay on (?nav, ?start, ?wide still work from the URL).
+  Double-click to open; on a real phone open it directly (the chime needs sound on).
 
   Givens: Wake Lock on entry (#6); hands-free / read-aloud is #18; "How to make" opens the Linked Recipe
   with a way back to the Step (#24). Assumption to confirm (feeds #9): a Step can name the Ingredients it
@@ -27,7 +34,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>PROTOTYPE - Cook Mode (round 3)</title>
+<title>PROTOTYPE - Cook Mode (round 8: scaling and Timers)</title>
 <style>
   :root {
     --bg: #fbf7f1; --surface: #fff; --sunken: #f3ece3; --line: #ece3d8; --line-strong: #dccfc0;
@@ -332,6 +339,138 @@
     .ember { display: none; }
   }
 
+  /* ---------- quantities: "1¾ (1.75) tbsp", ?qty=plain|soft|tiny ---------- */
+  .qty .qd { font-weight: inherit; }
+  .q-soft .qty .qd { font-weight: 400; color: var(--muted); }
+  .q-tiny .qty .qd { font-weight: 500; font-size: .74em; color: var(--muted); letter-spacing: .01em; }
+  .dark .q-soft .qty .qd, .dark .q-tiny .qty .qd, .q-soft .sheet:not(.light) .qty .qd, .q-tiny .sheet:not(.light) .qty .qd { color: var(--night-muted); }
+  .q-soft .sheet.light .qty .qd, .q-tiny .sheet.light .qty .qd { color: var(--muted); }
+  .sheet li .qty { font-weight: 700; }
+
+  /* ---------- Yield stepper, ?stepper=pill|line|big ---------- */
+  .yrow { display: flex; align-items: center; gap: 4px 12px; margin-top: 16px; flex-wrap: wrap; }
+  .yst { display: inline-flex; align-items: center; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  .yst button { display: flex; align-items: center; justify-content: center; flex: none; transition: background .15s, opacity .2s, transform .1s; }
+  .yst button:active:not(:disabled) { transform: scale(.9); }
+  .yst button:disabled { opacity: .3; cursor: default; }
+  .yv { font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+  .yv b { display: inline-block; }
+  .yv.bump b { animation: pop .3s var(--spring); }
+  .yst.pill { height: 50px; border-radius: 25px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); padding: 0 4px; }
+  .yst.pill button { width: 42px; height: 42px; border-radius: 21px; color: var(--accent); }
+  .yst.pill button:active { background: var(--sunken); }
+  .yst.pill .yv { padding: 0 8px; min-width: 118px; font-weight: 600; }
+  .yst.line { gap: 10px; font-size: 15px; }
+  .yst.line button { width: 32px; height: 32px; border-radius: 16px; box-shadow: inset 0 0 0 1.5px var(--line-strong); color: var(--ink); }
+  .yst.line button svg { width: 16px; height: 16px; }
+  .yst.line .yv { font-weight: 600; min-width: 96px; }
+  .yst.big { width: 100%; max-width: 360px; justify-content: space-between; background: var(--sunken); border-radius: 24px; padding: 10px; }
+  .yst.big button { width: 58px; height: 58px; border-radius: 29px; background: var(--surface); box-shadow: 0 2px 8px #2a221c1a; color: var(--accent); }
+  .yst.big button svg { width: 26px; height: 26px; stroke-width: 2.4; }
+  .yst.big .yv { display: flex; flex-direction: column; line-height: 1.05; }
+  .yst.big .yv b { font: 600 34px var(--serif); }
+  .yst.big .yv .yn { color: var(--muted); font-size: 14px; }
+  .yreset { color: var(--accent); font-weight: 600; font-size: 14px; padding: 10px 2px; animation: fadein .3s; }
+  .yreset[hidden] { display: none; }
+  .dark .yst.pill, .sheet:not(.light) .yst.pill { background: #ffffff0f; box-shadow: inset 0 0 0 1.5px #ffffff24; }
+  .dark .yst.pill button, .sheet:not(.light) .yst.pill button { color: var(--accent-2); }
+  .dark .yst.pill button:active { background: #ffffff14; }
+  .dark .yst.line button, .sheet:not(.light) .yst.line button { box-shadow: inset 0 0 0 1.5px #ffffff33; color: var(--night-ink); }
+  .dark .yst.big, .sheet:not(.light) .yst.big { background: #ffffff0d; }
+  .dark .yst.big button, .sheet:not(.light) .yst.big button { background: #ffffff14; box-shadow: none; color: var(--accent-2); }
+  .dark .yst.big .yv .yn, .sheet:not(.light) .yst.big .yv .yn { color: var(--night-muted); }
+  .dark .yreset, .sheet:not(.light) .yreset { color: var(--accent-2); }
+  .intro .yrow { margin: 0 0 16px; }
+  .snote { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 16px; padding: 12px 14px; border-radius: 14px; background: #ffffff0d; color: var(--night-muted); font: 14px/1.4 system-ui, sans-serif; max-width: 440px; animation: fadein .35s; }
+  .snote svg { margin-top: 1px; color: var(--accent-2); }
+  .snote b { color: var(--night-ink); font-weight: 600; }
+  .forline { display: flex; align-items: center; gap: 8px; margin: 4px 0 4px; color: var(--accent-2); font-weight: 600; font-size: 14px; animation: fadein .3s; }
+  .forline span { color: var(--night-muted); font-weight: 400; }
+  .forline.note { color: var(--night-muted); font-weight: 400; align-items: flex-start; line-height: 1.4; }
+  .sheet.light .forline { color: var(--accent); } .sheet.light .forline span, .sheet.light .forline.note { color: var(--muted); }
+
+  /* ---------- Timer chips under the Step, ?chip=outline|soft ---------- */
+  .tchips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+  .tchip { height: 46px; padding: 0 18px 0 14px; border-radius: 23px; display: inline-flex; align-items: center; gap: 8px; font: 600 16px system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
+           color: var(--accent-2); box-shadow: inset 0 0 0 1.5px #e8833a70; transition: background .3s, color .3s, box-shadow .3s, transform .12s; }
+  .tchip:active { transform: scale(.95); }
+  .tchip .ci { display: flex; } .tchip .ci svg { width: 18px; height: 18px; }
+  .chip-soft .tchip { box-shadow: none; background: #ffffff12; color: var(--night-ink); }
+  .chip-soft .tchip.idle .ci { color: var(--accent-2); }
+  .tchip.run { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; box-shadow: 0 6px 18px #c2491d55; }
+  .tchip .dot { width: 8px; height: 8px; border-radius: 4px; background: #fff; animation: blink 1.2s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .tchip.paused { background: #ffffff14; color: var(--night-ink); box-shadow: inset 0 0 0 1.5px #ffffff30; }
+  .tchip.check { background: #ffd8a8; color: var(--night); box-shadow: 0 6px 18px #ffd8a833; }
+  .tchip.fin { background: none; color: var(--night-muted); box-shadow: inset 0 0 0 1.5px #ffffff1c; }
+  .tchip.no { animation: shake .4s; }
+  .card.isnext .tchips { opacity: .7; }
+
+  /* ---------- running Timer pill, ?pill=slim|bar ---------- */
+  .tpillhost { position: absolute; left: 0; right: 0; top: 2px; z-index: 22; display: flex; justify-content: center; pointer-events: none; padding: 0 12px; }
+  .tpill { pointer-events: auto; position: relative; overflow: hidden; height: 38px; padding: 0 14px 0 12px; border-radius: 19px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+           background: #2e231c; color: var(--night-ink); box-shadow: 0 8px 20px #0007, inset 0 0 0 1px #ffffff17; font: 600 14px system-ui, sans-serif; font-variant-numeric: tabular-nums; animation: pillin .45s var(--spring); }
+  .tpill > svg { color: var(--accent-2); position: relative; }
+  .tpill .tt, .tpill .more { position: relative; }
+  .tpill .more { height: 22px; min-width: 26px; padding: 0 7px; border-radius: 11px; background: #ffffff1c; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-right: -6px; }
+  .tpill .more:empty { display: none; }
+  .tpill.check { background: #ffd8a8; color: var(--night); } .tpill.check > svg { color: var(--accent); } .tpill.check .more { background: #17120f1c; }
+  .tpill .fillp { display: none; }
+  @keyframes pillin { from { opacity: 0; transform: translateY(-10px) scale(.9); } }
+  .pill-bar .tpill { width: 100%; max-width: 600px; height: 40px; border-radius: 12px; justify-content: flex-start; }
+  .pill-bar .tpill .tt { flex: 1; text-align: left; }
+  .pill-bar .tpill .fillp { display: block; position: absolute; left: 0; top: 0; bottom: 0; width: var(--p, 0%); background: linear-gradient(90deg, #c2491d55, #e8833a55); transition: width .3s linear; }
+  .tpillhost.ov { top: calc(var(--safe-top) + 8px); }
+  .pill-bar .tpillhost.ov .tpill { width: auto; height: 38px; border-radius: 19px; } .pill-bar .tpillhost.ov .tpill .tt { flex: none; } .pill-bar .tpillhost.ov .fillp { display: none; }
+  @container (min-width: 700px) { .tpillhost.ov { top: 22px; justify-content: flex-end; padding-right: 40px; } }
+
+  /* first-Timer hint and toasts */
+  .thint { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 23; width: min(340px, calc(100% - 32px)); display: flex; gap: 10px; align-items: center;
+           background: var(--night-ink); color: var(--night); border-radius: 16px; padding: 10px 8px 10px 14px; font-size: 14px; line-height: 1.35; box-shadow: 0 12px 30px #000a; animation: hintin .45s var(--spring); }
+  .thint::before { content: ""; position: absolute; top: -6px; left: 50%; margin-left: -7px; border: 7px solid transparent; border-top: 0; border-bottom-color: var(--night-ink); }
+  .thint button { font-weight: 700; color: var(--accent); padding: 8px 10px; flex: none; }
+  .toast { position: absolute; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 78; background: var(--night-ink); color: var(--night); padding: 12px 18px; border-radius: 22px; font-weight: 600; font-size: 14px; white-space: nowrap; box-shadow: 0 12px 30px #000a; animation: hintin .35s var(--spring); }
+  @keyframes hintin { from { opacity: 0; transform: translate(-50%, -8px); } }
+
+  /* Timers sheet */
+  .trow { padding: 14px 0 16px; } .trow + .trow { border-top: 1px solid var(--night-line); }
+  .trow .top { display: flex; align-items: center; gap: 14px; }
+  .trow .tl { flex: 1; min-width: 0; } .trow .tl b { display: block; }
+  .trow .tl small { display: block; color: var(--night-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+  .trow .tt { font: 600 30px var(--serif); font-variant-numeric: tabular-nums; }
+  .trow .tt.paused { opacity: .55; } .trow .tt.check { font-size: 19px; color: var(--accent-2); }
+  .trow .acts { display: flex; gap: 8px; margin-top: 12px; }
+  .trow .acts button { height: 42px; padding: 0 15px; border-radius: 21px; background: #ffffff12; font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+  .trow .acts .cx { margin-left: auto; background: none; color: var(--night-muted); }
+  .sheet.light .trow + .trow { border-color: var(--line); } .sheet.light .trow .tl small, .sheet.light .trow .acts .cx { color: var(--muted); }
+  .sheet.light .trow .acts button:not(.cx) { background: var(--sunken); } .sheet.light .trow .tt.check { color: var(--accent); }
+
+  /* Timer finished: full-screen card */
+  .alarm { position: absolute; inset: 0; z-index: 75; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; padding: 30px 26px; color: var(--night-ink);
+           background: radial-gradient(90% 60% at 50% 36%, #5a2a12, var(--night) 75%); animation: fadein .3s; }
+  .alarm .bell { width: 124px; height: 124px; border-radius: 62px; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); animation: alarmpulse 1.6s ease-out infinite; }
+  .alarm .bell svg { width: 58px; height: 58px; color: #fff; stroke-width: 1.8; transform-origin: 50% 15%; animation: ringbell 1.6s ease-in-out infinite; }
+  @keyframes alarmpulse { 0% { box-shadow: 0 0 0 0 #e8833a99; } 100% { box-shadow: 0 0 0 44px #e8833a00; } }
+  @keyframes ringbell { 0%, 50%, 100% { transform: rotate(0); } 10% { transform: rotate(16deg); } 20% { transform: rotate(-14deg); } 30% { transform: rotate(10deg); } 40% { transform: rotate(-6deg); } }
+  .alarm.check .bell { background: #ffd8a8; } .alarm.check .bell svg { color: var(--night); animation: none; }
+  .alarm.late .bell { animation: none; } .alarm.late .bell svg { animation: none; }
+  .alarm .when { font: 700 13px system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-2); }
+  .alarm h2 { font: 600 34px/1.15 var(--serif); margin: 0; max-width: 340px; }
+  .alarm .big { font: 500 22px/1.3 var(--serif); margin: 0; }
+  .alarm p { color: var(--night-muted); margin: 0 0 18px; max-width: 330px; font-size: 16px; line-height: 1.4; }
+  .alarm .more { display: flex; gap: 12px; width: 100%; max-width: 340px; }
+  .alarm .more button { flex: 1; height: 60px; border-radius: 30px; background: #ffffff14; font-weight: 700; font-size: 17px; box-shadow: inset 0 0 0 1.5px #ffffff26; }
+  .alarm .more button:active { background: #ffffff24; }
+  .alarm .gotit { width: 100%; max-width: 340px; height: 64px; border-radius: 32px; margin-top: 12px; }
+
+  /* simulated locked phone (prototype only) */
+  .lock { position: absolute; inset: 0; z-index: 95; background: radial-gradient(120% 80% at 50% 0%, #1d2230, #000); color: #fff; display: flex; flex-direction: column; align-items: center; padding: 22% 20px 0; gap: 4px; animation: fadein .3s; }
+  .lock .clock { font: 200 80px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  .lock small { opacity: .6; text-align: center; }
+  .lock .lk { margin-top: auto; margin-bottom: calc(40px + env(safe-area-inset-bottom)); display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .lock button { height: 46px; padding: 0 18px; border-radius: 23px; background: #ffffff26; font-weight: 600; }
+  .lock button.u { background: #fff; color: #000; }
+
   /* ---------- prototype switcher (not part of the design) ---------- */
   #switcher { position: fixed; left: 0; right: 0; bottom: 0; height: 60px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #111; color: #eee; font: 13px system-ui, sans-serif; padding: 0 8px; z-index: 100; overflow-x: auto; white-space: nowrap; }
   #switcher button, #switcher select { background: #2a2a2a; color: #eee; border: 1px solid #444; border-radius: 8px; height: 34px; padding: 0 8px; font: inherit; }
@@ -346,24 +485,50 @@
 
 <script>
 /* ================= data ================= */
+/* Quantities are numbers (or [low, high] ranges) in one unit from the fixed list; a string amount ("a pinch",
+   "to taste") is never scaled. Step uses: [id] = the whole amount, [id, number] = part of it in the same unit. */
 const RECIPES = {
-  pizza: {
-    title: 'Chicken Supreme Pizza', emoji: '🍕', h1: '#ffe2c4', h2: '#f4b98c', time: '2 h+', yields: 'Makes 2 large pizzas', author: 'you', confetti: ['🍕', '🧀', '🍄', '🫒', '🌶️'],
+  sandwich: {
+    title: 'Creamy Chicken Mayo Sandwiches', emoji: '🥪', h1: '#fbf0c8', h2: '#e9cf86', time: '1 h', yield: { n: 4, one: 'sandwich', many: 'sandwiches' }, author: 'Ammi', confetti: ['🥪', '🍗', '🍋', '🥒'],
     ingredients: [
-      { id: 'dough', qty: '2 balls', name: 'Medium-crust pizza dough', link: 'dough' },
-      { id: 'sauce', qty: '320 g', name: 'Secret tomato pizza sauce', link: 'sauce' },
-      { id: 'chicken', qty: '300 g', name: 'Smoky BBQ chicken', link: 'chicken' },
-      { id: 'sausage', qty: '150 g', name: 'Halal chicken sausages' },
-      { id: 'pepperoni', qty: '90 g', name: 'Halal chicken pepperoni' },
-      { id: 'mushroom', qty: '150 g', name: 'Fresh mushrooms' },
-      { id: 'capsicum', qty: '1', name: 'Green capsicum' },
-      { id: 'onion', qty: '1', name: 'Red onion' },
-      { id: 'olives', qty: '40 g', name: 'Black olives' },
-      { id: 'mozz', qty: '350 g', name: 'Mozzarella, grated' },
-      { id: 'cheddar', qty: '100 g', name: 'Cheddar, grated' },
-      { id: 'parm', qty: '20 g', name: 'Parmesan, grated' },
-      { id: 'oregano', qty: '½ tsp', name: 'Dried oregano' },
-      { id: 'chilli', qty: '', name: 'Chilli flakes', optional: true },
+      { id: 'chicken', q: 300, u: 'g', name: 'Chicken breast' },
+      { id: 'mayo', q: 3, u: 'tbsp', name: 'Mayonnaise' },
+      { id: 'yogurt', q: 1.75, u: 'tbsp', name: 'Thick plain yogurt' },
+      { id: 'lemon', q: 1.5, u: 'tsp', name: 'Lemon juice' },
+      { id: 'pepper', q: 0.25, u: 'tsp', name: 'Black pepper' },
+      { id: 'garlic', q: 0.125, u: 'tsp', name: 'Garlic powder', optional: true },
+      { id: 'salt', q: null, name: 'Salt, to taste' },
+      { id: 'bread', q: 8, u: 'slice', name: 'Soft white bread' },
+      { id: 'celery', q: [1.5, 2], u: 'tbsp', name: 'Celery, finely diced', optional: true },
+    ],
+    steps: [
+      { text: 'Put the chicken in a saucepan with water and a little salt.', uses: [['chicken'], ['salt']] },
+      { text: 'Simmer until fully cooked, 12-18 minutes depending on thickness.', uses: [] },
+      { text: 'Take it out, let it cool completely, then shred it very finely.', uses: [] },
+      { text: 'In a bowl, mix the mayonnaise, yogurt, lemon juice, pepper, garlic powder and salt until smooth.', uses: [['mayo'], ['yogurt'], ['lemon'], ['pepper'], ['garlic'], ['salt']] },
+      { text: 'Add the shredded chicken (and celery, if using) and mix until every piece is coated.', uses: [['celery']] },
+      { text: 'Chill the filling in the fridge for 20 minutes.', uses: [] },
+      { text: 'Spread the filling generously over 4 slices of bread and cover with the other 4. Press gently.', uses: [['bread']] },
+      { text: 'Remove the crusts if you like and cut into triangles.', uses: [] },
+    ],
+  },
+  pizza: {
+    title: 'Chicken Supreme Pizza', emoji: '🍕', h1: '#ffe2c4', h2: '#f4b98c', time: '2 h+', yield: { n: 2, one: 'large pizza', many: 'large pizzas' }, author: 'you', confetti: ['🍕', '🧀', '🍄', '🫒', '🌶️'],
+    ingredients: [
+      { id: 'dough', q: 2, u: '', name: 'Medium-crust pizza dough balls', link: 'dough' },
+      { id: 'sauce', q: 320, u: 'g', name: 'Secret tomato pizza sauce', link: 'sauce' },
+      { id: 'chicken', q: 300, u: 'g', name: 'Smoky BBQ chicken', link: 'chicken' },
+      { id: 'sausage', q: 150, u: 'g', name: 'Halal chicken sausages' },
+      { id: 'pepperoni', q: 90, u: 'g', name: 'Halal chicken pepperoni' },
+      { id: 'mushroom', q: 150, u: 'g', name: 'Fresh mushrooms' },
+      { id: 'capsicum', q: 1, u: '', name: 'Green capsicum' },
+      { id: 'onion', q: 1, u: '', name: 'Red onion' },
+      { id: 'olives', q: 40, u: 'g', name: 'Black olives' },
+      { id: 'mozz', q: 350, u: 'g', name: 'Mozzarella, grated' },
+      { id: 'cheddar', q: 100, u: 'g', name: 'Cheddar, grated' },
+      { id: 'parm', q: 20, u: 'g', name: 'Parmesan, grated' },
+      { id: 'oregano', q: 0.5, u: 'tsp', name: 'Dried oregano' },
+      { id: 'chilli', q: null, name: 'Chilli flakes', optional: true },
     ],
     steps: [
       { text: 'Take the dough out of the fridge 1½-2 hours before baking.', uses: [['dough']] },
@@ -372,48 +537,36 @@ const RECIPES = {
       { text: 'Slice the pepperoni thinly and blot off any oil.', uses: [['pepperoni']] },
       { text: 'Slice the mushrooms thinly. Pan-fry for 3-4 minutes and drain off the liquid.', uses: [['mushroom']] },
       { text: 'Cut the capsicum into thin strips, slice the onion thinly and slice the olives into rings.', uses: [['capsicum'], ['onion'], ['olives']] },
-      { text: 'On baking paper, stretch one dough ball into a 12-13 inch round. Leave a slightly raised border.', uses: [['dough', '1 ball']] },
-      { text: 'Spread the cooled sauce evenly over the base.', uses: [['sauce', '160 g']] },
-      { text: 'Sprinkle a third of the mozzarella. Add half the chicken, sausages and pepperoni.', uses: [['mozz', '60 g'], ['chicken', '150 g'], ['sausage', '75 g'], ['pepperoni', '45 g']] },
-      { text: 'Add half the mushrooms, capsicum, onion and olives.', uses: [['mushroom', '75 g'], ['capsicum', '½'], ['onion', '½'], ['olives', '20 g']] },
-      { text: 'Cover with the rest of this pizza\'s mozzarella and the cheddar. Finish with parmesan and a little oregano.', uses: [['mozz', '115 g'], ['cheddar', '50 g'], ['parm', '10 g'], ['oregano', 'a pinch']] },
+      { text: 'On baking paper, stretch one dough ball into a 12-13 inch round. Leave a slightly raised border.', uses: [['dough', 1]] },
+      { text: 'Spread the cooled sauce evenly over the base.', uses: [['sauce', 160]] },
+      { text: 'Sprinkle a third of the mozzarella. Add half the chicken, sausages and pepperoni.', uses: [['mozz', 60], ['chicken', 150], ['sausage', 75], ['pepperoni', 45]] },
+      { text: 'Add half the mushrooms, capsicum, onion and olives.', uses: [['mushroom', 75], ['capsicum', 0.5], ['onion', 0.5], ['olives', 20]] },
+      { text: 'Cover with the rest of this pizza\'s mozzarella and the cheddar. Finish with parmesan and a little oregano.', uses: [['mozz', 115], ['cheddar', 50], ['parm', 10], ['oregano', 'a pinch']] },
       { text: 'Slide the pizza on its paper onto the hot tray. Bake 13-17 minutes; check the bottom from 11 minutes.', uses: [] },
       { text: 'Rest 2-3 minutes, add chilli flakes if you like, then cut. Repeat from Step 7 for the second pizza.', uses: [['chilli']] },
     ],
   },
-  sandwich: {
-    title: 'Creamy Chicken Mayo Sandwiches', emoji: '🥪', h1: '#fbf0c8', h2: '#e9cf86', time: '1 h', yields: 'Makes 4 sandwiches', author: 'Ammi', confetti: ['🥪', '🍗', '🍋', '🥒'],
-    ingredients: [
-      { id: 'chicken', qty: '300 g', name: 'Chicken breast' },
-      { id: 'mayo', qty: '3 tbsp', name: 'Mayonnaise' },
-      { id: 'yogurt', qty: '2 tbsp', name: 'Thick plain yogurt' },
-      { id: 'lemon', qty: '1 tsp', name: 'Lemon juice' },
-      { id: 'pepper', qty: '⅛ tsp', name: 'Black pepper' },
-      { id: 'garlic', qty: '⅛ tsp', name: 'Garlic powder', optional: true },
-      { id: 'salt', qty: '', name: 'Salt, to taste' },
-      { id: 'bread', qty: '8 slices', name: 'Soft white bread' },
-      { id: 'celery', qty: '2 tbsp', name: 'Celery, finely diced', optional: true },
-    ],
-    steps: [
-      { text: 'Put the chicken in a saucepan with water and a little salt.', uses: [['chicken'], ['salt', 'a little']] },
-      { text: 'Simmer until fully cooked, 12-18 minutes depending on thickness.', uses: [] },
-      { text: 'Take it out, let it cool completely, then shred it very finely.', uses: [] },
-      { text: 'In a bowl, mix the mayonnaise, yogurt, lemon juice, pepper, garlic powder and salt until smooth.', uses: [['mayo'], ['yogurt'], ['lemon'], ['pepper'], ['garlic'], ['salt', 'to taste']] },
-      { text: 'Add the shredded chicken (and celery, if using) and mix until every piece is coated.', uses: [['celery']] },
-      { text: 'Chill the filling in the fridge for 20-30 minutes.', uses: [] },
-      { text: 'Spread the filling generously over 4 slices of bread and cover with the other 4. Press gently.', uses: [['bread']] },
-      { text: 'Remove the crusts if you like and cut into triangles.', uses: [] },
-    ],
-  },
 };
+/* Linked Recipes keep their own Yield; the outer Recipe never scales them. */
 const LINKED = {
-  dough: { title: 'Medium-crust pizza dough', ing: ['550 g pizza flour (Type 00)', '355 ml lukewarm water', '3.5 g instant yeast', '10 g sugar', '11 g salt', '22 g olive oil'], steps: ['Mix water, yeast and sugar; add the flour and rest 15 minutes.', 'Add salt and oil; knead 8-10 minutes until smooth.', 'Rest 30-45 minutes, divide into two balls, refrigerate 18-24 hours.'] },
-  sauce: { title: 'Secret tomato pizza sauce', ing: ['300 g passata', '40 g tomato paste', '1 small onion', '3 cloves garlic', '15 g butter', 'Oregano, basil, thyme'], steps: ['Soften onion and garlic in butter.', 'Add passata, paste and herbs; simmer 20 minutes.', 'Cool completely before using.'] },
-  chicken: { title: 'Smoky BBQ chicken', ing: ['300 g chicken breast or thigh', '1 tsp smoked paprika', '1 tsp soy sauce', '1½ tbsp BBQ sauce', '1 tsp lemon juice'], steps: ['Cut into 1-1.5 cm chunks and marinate 30 minutes.', 'Brown in a hot pan in one layer.', 'Toss with BBQ sauce, finish with butter, cool.'] },
+  dough: { title: 'Medium-crust pizza dough', yield: { n: 2, one: 'dough ball', many: 'dough balls' },
+    ing: [[550, 'g', 'pizza flour (Type 00)'], [355, 'ml', 'lukewarm water'], [3.5, 'g', 'instant yeast'], [10, 'g', 'sugar'], [11, 'g', 'salt'], [22, 'g', 'olive oil']],
+    steps: ['Mix water, yeast and sugar; add the flour and rest 15 minutes.', 'Add salt and oil; knead 8-10 minutes until smooth.', 'Rest 30-45 minutes, divide into two balls, refrigerate 18-24 hours.'] },
+  sauce: { title: 'Secret tomato pizza sauce', yield: { n: 2, one: 'pizza\'s worth', many: 'pizzas\' worth' },
+    ing: [[300, 'g', 'passata'], [40, 'g', 'tomato paste'], [1, '', 'small onion'], [3, 'clove', 'garlic'], [15, 'g', 'butter'], [null, '', 'Oregano, basil, thyme']],
+    steps: ['Soften onion and garlic in butter.', 'Add passata, paste and herbs; simmer 20 minutes.', 'Cool completely before using.'] },
+  chicken: { title: 'Smoky BBQ chicken', yield: { n: 2, one: 'pizza\'s worth', many: 'pizzas\' worth' },
+    ing: [[300, 'g', 'chicken breast or thigh'], [1, 'tsp', 'smoked paprika'], [1, 'tsp', 'soy sauce'], [1.5, 'tbsp', 'BBQ sauce'], [1, 'tsp', 'lemon juice']],
+    steps: ['Cut into 1-1.5 cm chunks and marinate 30 minutes.', 'Brown in a hot pan in one layer.', 'Toss with BBQ sauce, finish with butter, cool.'] },
 };
 const NAVS = { vertical: 'Nav: lower 60% next', sides: 'Nav: right 60% next', button: 'Nav: big Next button' };
 const STARTS = { pill: 'Start: flame pill', slide: 'Start: slide to cook', card: 'Start: card' };
 const WIDES = { column: 'Wide: one column', split: 'Wide: two columns' };
+const QTYS = { plain: 'Qty: 1¾ (1.75) same weight', soft: 'Qty: brackets muted', tiny: 'Qty: brackets small' };
+const STEPPERS = { pill: 'Stepper: pill', line: 'Stepper: quiet line', big: 'Stepper: big buttons' };
+const CHIPS = { outline: 'Chip: outline', soft: 'Chip: soft fill' };
+const PILLS = { slim: 'Pill: slim', bar: 'Pill: bar with progress' };
+const CLOCKS = { 1: 'Clock: real time', 10: 'Clock: 10x', 60: 'Clock: 60x' };
 
 /* ================= state ================= */
 const qs = new URLSearchParams(location.search);
@@ -423,7 +576,13 @@ const S = {
   start: pick(qs.get('start'), Object.keys(STARTS), 'card'),
   wide: pick(qs.get('wide'), Object.keys(WIDES), 'split'),
   device: pick(qs.get('device'), ['phone', 'tablet', 'desktop'], 'phone'),
-  recipe: pick(qs.get('recipe'), Object.keys(RECIPES), 'pizza'),
+  recipe: pick(qs.get('recipe'), Object.keys(RECIPES), 'sandwich'),
+  qty: pick(qs.get('qty'), Object.keys(QTYS), 'soft'),
+  stepper: pick(qs.get('stepper'), Object.keys(STEPPERS), 'pill'),
+  chip: pick(qs.get('chip'), Object.keys(CHIPS), 'outline'),
+  pill: pick(qs.get('pill'), Object.keys(PILLS), 'slim'),
+  clock: '1',
+  y: {},   // scaled Yield per Recipe key ('main' or 'linked:<key>'), device-only; absent = the owner's Yield
   screen: qs.get('screen') === 'cook' ? 'cook' : 'overview',
   i: Math.max(0, +qs.get('step') || 0),
   done: false, ticked: new Set(),
@@ -437,13 +596,106 @@ const ingById = id => R().ingredients.find(x => x.id === id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const buzz = (p = 8) => { try { navigator.vibrate?.(p); } catch {} };
 function syncUrl() {
-  const p = new URLSearchParams({ nav: S.nav, start: S.start, wide: S.wide, device: S.device, recipe: S.recipe, screen: S.screen });
+  const p = new URLSearchParams({ qty: S.qty, stepper: S.stepper, chip: S.chip, pill: S.pill, device: S.device, recipe: S.recipe, screen: S.screen });
+  if (S.y.main) p.set('yield', S.y.main);
   if (S.screen === 'cook') p.set('step', S.i);
+  if (S.nav !== 'vertical') p.set('nav', S.nav);
+  if (S.start !== 'card') p.set('start', S.start);
+  if (S.wide !== 'split') p.set('wide', S.wide);
   history.replaceState(null, '', '?' + p);
 }
 
+/* ================= Yield and quantities ================= */
+const yInfo = key => (key === 'main' ? R().yield : LINKED[key.slice(7)].yield);
+const yBase = key => yInfo(key).n;
+const yNow = key => S.y[key] ?? yBase(key);
+const yNoun = (key, n) => (n === 1 ? yInfo(key).one : yInfo(key).many);
+const fac = (key = 'main') => yNow(key) / yBase(key);
+const scaled = (key = 'main') => yNow(key) !== yBase(key);
+{ const y = Math.round(+qs.get('yield')); if (y >= 1 && y <= 99 && y !== yBase('main')) S.y.main = y; }
+
+const SPOON = ['tsp', 'tbsp', 'cup', 'fl oz', 'clove', 'slice', 'piece', 'can', 'bunch', 'sprig', ''];
+const PLURAL = { cup: 'cups', clove: 'cloves', slice: 'slices', piece: 'pieces', can: 'cans', bunch: 'bunches', sprig: 'sprigs' };
+const FR = [[0, ''], [1 / 8, '⅛'], [1 / 4, '¼'], [1 / 3, '⅓'], [1 / 2, '½'], [2 / 3, '⅔'], [3 / 4, '¾'], [1, '']];
+const dec = v => String(+v.toFixed(2));
+function snap(x) {   // spoons, cups, counts: nearest ⅛ ¼ ⅓ ½ ⅔ ¾ on top of the whole number, never below ⅛
+  const w = Math.floor(x), f = x - w, best = FR.reduce((a, b) => (Math.abs(b[0] - f) < Math.abs(a[0] - f) ? b : a));
+  return Math.max(1 / 8, w + best[0]);
+}
+function fracStr(v) {
+  const w = Math.floor(v + 1e-9), g = FR.find(([n]) => Math.abs(n - (v - w)) < 1e-6);
+  if (!g) return dec(v);
+  if (g[0] === 0) return String(w);
+  if (g[0] === 1) return String(w + 1);
+  return (w || '') + g[1];
+}
+function scaleVal(v, u, f) {
+  if (f === 1) return v;
+  const x = v * f;
+  if (SPOON.includes(u)) return snap(x);
+  if (u === 'g' || u === 'ml') return Math.max(1, x < 10 ? Math.round(x) : x < 100 ? Math.round(x / 5) * 5 : Math.round(x / 10) * 10);
+  return Math.round(x * 10) / 10;   // kg, l, lb, oz
+}
+const isWhole = v => Math.abs(v - Math.round(v)) < 1e-9;
+function qtyHTML(q, u, f = 1) {
+  if (q == null || q === '') return '';
+  if (typeof q === 'string') return `<span class="qty">${esc(q)}</span>`;
+  const [a, b] = Array.isArray(q) ? q : [q, null];
+  const lo = scaleVal(a, u, f), hi = b == null ? null : scaleVal(b, u, f), big = hi ?? lo;
+  const unit = u ? ' ' + (big > 1 && PLURAL[u] ? PLURAL[u] : u) : '';
+  if (!SPOON.includes(u)) return `<span class="qty">${dec(lo)}${hi != null ? '-' + dec(hi) : ''}${unit}</span>`;
+  const main = fracStr(lo) + (hi != null ? '-' + fracStr(hi) : '');
+  const whole = isWhole(lo) && (hi == null || isWhole(hi));
+  return `<span class="qty">${main}${whole ? '' : `<span class="qd"> (${dec(lo)}${hi != null ? '-' + dec(hi) : ''})</span>`}${unit}</span>`;
+}
+
+/* ================= Timers detected from Step text ================= */
+const VUL = { '½': .5, '¼': .25, '¾': .75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': .125 };
+const pnum = s => { const m = s.match(/^(\d+(?:\.\d+)?)?([½¼¾⅓⅔⅛])?$/); return (m[1] ? +m[1] : 0) + (m[2] ? VUL[m[2]] : 0); };
+const usec = u => (/^h/i.test(u) ? 3600 : /^m/i.test(u) ? 60 : 1);
+const NUM = '(\\d+(?:\\.\\d+)?[½¼¾⅓⅔⅛]?|[½¼¾⅓⅔⅛])', UNIT = '(hours?|hrs?|minutes?|mins?|seconds?|secs?)\\b';
+const TRX = new RegExp(`${NUM}\\s*(hours?|hrs?)\\s*(?:and\\s*)?${NUM}\\s*(minutes?|mins?)\\b|${NUM}\\s*(?:-|–|to)\\s*${NUM}\\s*${UNIT}|${NUM}\\s*${UNIT}`, 'gi');
+function durOne(s) {
+  if (s < 60) return `${s} sec`;
+  if (s < 3600) return `${+(s / 60).toFixed(1)} min`;
+  if (s % 1800 === 0) return `${fracStr(s / 3600)} h`;
+  return `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`;
+}
+function durLabel(lo, hi) {
+  if (hi == null) return durOne(lo);
+  if (hi < 3600 && lo % 60 === 0 && hi % 60 === 0) return `${lo / 60}-${hi / 60} min`;
+  if (lo % 1800 === 0 && hi % 1800 === 0) return `${fracStr(lo / 3600)}-${fracStr(hi / 3600)} h`;
+  return `${durOne(lo)}-${durOne(hi)}`;
+}
+const timerMemo = {};
+function timersFor(k) {   // [{ lo, hi, label }] in seconds, in reading order; vague times and anything over 4 h are ignored
+  if (k < 1) return [];
+  const key = S.recipe + k; if (timerMemo[key]) return timerMemo[key];
+  const out = [];
+  for (const m of R().steps[k - 1].text.matchAll(TRX)) {
+    let lo, hi = null;
+    if (m[1]) lo = Math.round(pnum(m[1]) * 3600 + pnum(m[3]) * 60);
+    else if (m[5]) { lo = Math.round(pnum(m[5]) * usec(m[7])); hi = Math.round(pnum(m[6]) * usec(m[7])); }
+    else lo = Math.round(pnum(m[8]) * usec(m[9]));
+    if ((hi ?? lo) > 4 * 3600 || lo <= 0) continue;
+    out.push({ lo, hi, label: durLabel(lo, hi) });
+  }
+  return (timerMemo[key] = out);
+}
+
+/* a virtual clock, so the prototype can run Timers at 10x / 60x or jump ahead */
+let vBase = Date.now(), rBase = performance.now(), speed = 1;
+const now = () => vBase + (performance.now() - rBase) * speed;
+function setSpeed(s) { vBase = now(); rBase = performance.now(); speed = s; }
+const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+const T = { list: [], done: new Set(), queue: [], locked: false, held: [], hintSeen: false };
+// timer: { key: 'step:idx', step, idx, label, lo, hi, phase: 'run'|'paused'|'check', end, left, total, extended }
+
 /* ================= icons ================= */
-const P = { x: 'M6 6l12 12M18 6L6 18', l: 'M15 18l-6-6 6-6', r: 'M9 6l6 6-6 6', dn: 'M6 9l6 6 6-6', check: 'M5 12.5l4.5 4.5L19 7.5', clock: 'M12 7v5l3 2M12 3a9 9 0 100 18 9 9 0 000-18z', heart: 'M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10z', share: 'M12 3v12M7 8l5-5 5 5M5 14v5h14v-5', users: 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 010 6M18 15c2 .5 3 2 3 5', restart: 'M4 12a8 8 0 108-8 8.5 8.5 0 00-6 2.5L4 8M4 3v5h5', basket: 'M3 10h18l-1.8 9.2a2 2 0 01-2 1.8H6.8a2 2 0 01-2-1.8zM7.5 10L11 4M16.5 10L13 4M9 14v3M15 14v3M12 14v3' };
+const P = { x: 'M6 6l12 12M18 6L6 18', l: 'M15 18l-6-6 6-6', r: 'M9 6l6 6-6 6', dn: 'M6 9l6 6 6-6', check: 'M5 12.5l4.5 4.5L19 7.5', clock: 'M12 7v5l3 2M12 3a9 9 0 100 18 9 9 0 000-18z', heart: 'M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10z', share: 'M12 3v12M7 8l5-5 5 5M5 14v5h14v-5', users: 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 010 6M18 15c2 .5 3 2 3 5', restart: 'M4 12a8 8 0 108-8 8.5 8.5 0 00-6 2.5L4 8M4 3v5h5', basket: 'M3 10h18l-1.8 9.2a2 2 0 01-2 1.8H6.8a2 2 0 01-2-1.8zM7.5 10L11 4M16.5 10L13 4M9 14v3M15 14v3M12 14v3',
+  minus: 'M5 12h14', plus: 'M12 5v14M5 12h14', timer: 'M10 2h4M12 9v4l2.5 2M12 5a8 8 0 100 16 8 8 0 000-16z', pause: 'M9 6v12M15 6v12', play: 'M8 5l11 7-11 7z',
+  bell: 'M6 16v-5a6 6 0 0112 0v5l2 2H4zM10 21a2 2 0 004 0', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z',
+  info: 'M12 11v5M12 8h.01M12 3a9 9 0 100 18 9 9 0 000-18z' };
 const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24"><path d="${P[n]}"/></svg>`;
 const flame = `<svg class="flame" viewBox="0 0 24 24"><path d="M12 2c1 4 6 6 6 12a6 6 0 01-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z"/><path d="M12 12c.5 2 3 3 3 5.5a3 3 0 01-6 0c0-1.5 1-2.5 1.5-3 0 1 .5 1.5 1 1.5 0-1.5-.3-2.5.5-4z"/></svg>`;
 const handSvg = `<svg viewBox="0 0 24 24" fill="currentColor" stroke="#17120f" stroke-width="1"><path d="M9 11.5V4.5a1.8 1.8 0 013.6 0V10l.1-1a1.7 1.7 0 013.3.2l.1.8a1.7 1.7 0 013.2.6v4.9c0 3.6-2.6 6.5-6.2 6.5h-1.3c-1.9 0-3.6-.9-4.7-2.4L4 15.2a1.7 1.7 0 012.6-2.2L9 15z"/></svg>`;
@@ -484,11 +736,11 @@ function showScene(name) {
 }
 
 /* ================= shared pieces ================= */
-function ingRow(x, q2) {
-  const q = q2 ?? x.qty;
+function ingRow(x, part) {
+  const q = qtyHTML(part ?? x.q, x.u, fac());
   return `<div class="ing ${S.ticked.has(x.id) ? 'on' : ''}" data-tick="${x.id}" data-nozone>
     <span class="box">${ic('check')}</span>
-    <span class="nm">${q ? `<span class="qty">${esc(q)}</span> ` : ''}${esc(x.name)}${x.optional ? ' <span class="opt">optional</span>' : ''}</span>
+    <span class="nm">${q ? q + ' ' : ''}${esc(x.name)}${x.optional ? ' <span class="opt">optional</span>' : ''}</span>
     ${x.link ? `<button class="howto" data-link="${x.link}" data-nozone>How to make ${ic('r', 'sm')}</button>` : ''}</div>`;
 }
 function readyRing() {
@@ -497,6 +749,49 @@ function readyRing() {
     <circle cx="15" cy="15" r="12" stroke="var(--ok)" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - k / n)}" transform="rotate(-90 15 15)" style="transition:stroke-dashoffset .5s"/></svg>`;
 }
 const stepUses = k => (k >= 1 ? R().steps[k - 1].uses : []);
+
+/* lists and notes that follow the Yield: re-filled in place when it changes */
+function listHTML(spec) {
+  if (spec === 'all') return R().ingredients.map(x => ingRow(x)).join('');
+  if (spec.startsWith('step:')) {
+    const k = +spec.slice(5), uses = stepUses(k);
+    return uses.length ? uses.map(([id, a]) => ingRow(ingById(id), a)).join('') : `<div class="none">${k === 0 ? 'Start a Step to see what it needs.' : 'Nothing new to add in this Step.'}</div>`;
+  }
+  const key = spec, L = LINKED[key.slice(7)];
+  return L.ing.map(([q, u, name]) => `<li>${q == null ? '' : qtyHTML(q, u, fac(key)) + ' '}${esc(name)}</li>`).join('');
+}
+function scaledHTML(kind) {
+  const n = yNow('main'), b = yBase('main'), noun = esc(yNoun('main', n));
+  if (kind === 'note') return scaled() ? `<div class="snote">${ic('info', 'sm')}<span><b>Scaled to ${n} ${noun}.</b> Amounts in the basket are scaled; numbers written in the Steps are not.</span></div>` : '';
+  if (kind === 'for') return scaled() ? `<div class="forline">${ic('users', 'sm')} For ${n} ${noun} <span>· Recipe makes ${b}</span></div>` : '';
+  if (kind.startsWith('linked:')) return scaled() ? `<div class="forline note">${ic('info', 'sm')} <span>${esc(R().title)} is scaled to ${n} ${noun}; this Recipe keeps its own amounts. Scale it here if you need more.</span></div>` : '';
+  return '';
+}
+function stepper(key) {
+  const n = yNow(key), b = yBase(key);
+  return `<div class="yrow" data-nozone><div class="yst ${S.stepper}" data-yst="${key}">
+      <button data-y="-1" data-yk="${key}" aria-label="Fewer" ${n <= 1 ? 'disabled' : ''}>${ic('minus')}</button>
+      <span class="yv" aria-live="polite"><b>${n}</b> <span class="yn">${esc(yNoun(key, n))}</span></span>
+      <button data-y="1" data-yk="${key}" aria-label="More" ${n >= 99 ? 'disabled' : ''}>${ic('plus')}</button></div>
+    <button class="yreset" data-yreset="${key}" ${n === b ? 'hidden' : ''}>Reset to ${b}</button></div>`;
+}
+function setYield(key, n) {
+  n = Math.max(1, Math.min(99, n));
+  if (n === yNow(key)) return;
+  if (n === yBase(key)) delete S.y[key]; else S.y[key] = n;
+  buzz(6);
+  app.querySelectorAll(`[data-yst="${key}"]`).forEach(el => {
+    const yv = el.querySelector('.yv');
+    yv.querySelector('b').textContent = n; yv.querySelector('.yn').textContent = yNoun(key, n);
+    yv.classList.remove('bump'); void yv.offsetWidth; yv.classList.add('bump');
+    el.querySelector('[data-y="-1"]').disabled = n <= 1; el.querySelector('[data-y="1"]').disabled = n >= 99;
+    el.parentElement.querySelector('.yreset').hidden = n === yBase(key);
+  });
+  app.querySelectorAll('[data-list]').forEach(el => { el.innerHTML = listHTML(el.dataset.list); });
+  app.querySelectorAll('[data-scaled]').forEach(el => { el.innerHTML = scaledHTML(el.dataset.scaled); });
+  if (S.screen === 'cook' && key === 'main') layoutStage(false);
+  renderSwitcher(); syncUrl();
+}
 
 /* ================= Recipe Overview ================= */
 function startButton(wide) {
@@ -516,15 +811,16 @@ function startButton(wide) {
 }
 function overview() {
   const r = R(), done = r.ingredients.filter(x => S.ticked.has(x.id)).length;
-  const head = `<h1>${esc(r.title)}</h1><div class="meta"><span>${ic('clock', 'sm')} ${r.time}</span><span>${ic('users', 'sm')} ${r.yields}</span><span>by ${r.author}</span></div>`;
+  const head = `<h1>${esc(r.title)}</h1><div class="meta"><span>${ic('clock', 'sm')} ${r.time}</span><span>by ${r.author}</span></div>${stepper('main')}`;
   const body = `<div class="sec"><div class="sechead"><h2>Ingredients</h2><span class="count ingcount">${done} of ${r.ingredients.length} ready</span></div>
-      ${r.ingredients.map(x => ingRow(x)).join('')}</div>
+      <div data-list="all">${listHTML('all')}</div></div>
     <div class="sec"><div class="sechead"><h2>Steps</h2><span class="count">${r.steps.length}</span></div>
       <ol class="steplist">${r.steps.map((s, k) => `<li><b>${k + 1}</b><span>${esc(s.text)}</span></li>`).join('')}</ol></div>`;
   const hero = `<div class="ovhero" style="--h1:${r.h1};--h2:${r.h2}"><div class="crumbs"><button class="glass">${ic('l')}</button><span style="flex:1"></span>
       <button class="glass">${ic('heart')}</button><button class="glass">${ic('share')}</button></div><div class="emo">${r.emoji}</div></div>`;
   return `<div class="ov"><div class="ovleft">${hero}<div class="ovleftfoot">${head}${startButton(true)}</div></div>
-    <div class="ovright">${body}</div><div class="ovsheet">${head}${body}</div></div><div class="ovphone-start">${startButton()}</div>`;
+    <div class="ovright">${body}</div><div class="ovsheet">${head}${body}</div></div><div class="ovphone-start">${startButton()}</div>
+    <div class="tpillhost ov" id="tpillhost"></div>`;
 }
 
 /* ================= Cook Mode ================= */
@@ -532,6 +828,7 @@ function introCard() {
   const r = R(), n = r.ingredients.length, k = r.ingredients.filter(x => S.ticked.has(x.id)).length;
   return `<div class="card intro" data-k="0"><div class="emo">${r.emoji}</div><h2>Let's cook</h2>
     <div class="sub">${esc(r.title)} · ${r.steps.length} Steps · ${r.time}</div>
+    ${stepper('main')}<div data-scaled="note">${scaledHTML('note')}</div>
     <button class="ready" data-act="ings-all" data-nozone>${readyRing()}<span><b class="readyk">${k}</b> of ${n} Ingredients ready</span>${ic('r', 'sm')}</button></div>`;
 }
 function cook() {
@@ -543,13 +840,18 @@ function cook() {
       <button class="bask" id="bask" data-act="ings" aria-label="Ingredients for this Step">${ic('basket')}<span class="n" id="baskn"></span></button></div>
     <div class="stagewrap" id="stagewrap">
       <div class="stage" id="stage-el">${embers}<div class="scene" id="scene"></div>
-        <div class="inner" id="inner">${introCard()}${r.steps.map((s, j) => `<div class="card" data-k="${j + 1}"><div class="lbl"><span class="nextword">Next · </span>Step ${j + 1}</div><p class="txt">${esc(s.text)}</p></div>`).join('')}</div>
+        <div class="inner" id="inner">${introCard()}${r.steps.map((s, j) => `<div class="card" data-k="${j + 1}"><div class="lbl"><span class="nextword">Next · </span>Step ${j + 1}</div><p class="txt">${esc(s.text)}</p>${chipsHTML(j + 1)}</div>`).join('')}</div>
       </div>
       <aside class="upnext" id="upnext"></aside>
+      <div class="tpillhost" id="tpillhost" data-nozone></div>
       ${S.nav === 'button' ? `<button class="fabnext" data-act="next" data-nozone aria-label="Next Step">${ic('dn')}</button>` : ''}
     </div></div>`;
 }
 
+function chipsHTML(k) {
+  const ds = timersFor(k);
+  return ds.length ? `<div class="tchips">${ds.map((d, i) => `<button class="tchip" data-tk="${k}:${i}" data-nozone aria-label="Timer ${d.label}"><span class="ci"></span><span class="ct"></span></button>`).join('')}</div>` : '';
+}
 function splitOn() { const u = document.getElementById('upnext'); return !!(u && getComputedStyle(u).display !== 'none'); }
 function layoutStage(instant) {
   const inner = document.getElementById('inner'); if (!inner) return;
@@ -558,7 +860,8 @@ function layoutStage(instant) {
   const H = inner.clientHeight, cards = [...inner.querySelectorAll('.card')];
   const cur = cards[S.i], curH = cur.offsetHeight, split = splitOn();
   const wide = inner.clientWidth >= 560, peekS = wide ? .5 : .6, peekRoom = split ? 0 : wide ? 170 : 150;
-  const curY = split ? Math.max(18, H * .5 - curH / 2) : Math.max(18, Math.min(H * .46 - curH / 2, H - curH - peekRoom - 20));
+  const top0 = document.querySelector('#tpillhost .tpill') ? 56 : 18;   // room for the Timer pill
+  const curY = split ? Math.max(top0, H * .5 - curH / 2) : Math.max(top0, Math.min(H * .46 - curH / 2, H - curH - peekRoom - 20));
   const nextY = Math.max(curY + curH + 34, H - peekRoom);
   cards.forEach((c, j) => {
     const d = j - S.i; let y, s = 1, o = 1;
@@ -588,7 +891,7 @@ function updateChrome(instant) {
     const st = R().steps, nx = st[S.i], nx2 = st[S.i + 1], uses = stepUses(S.i);
     up.innerHTML = `<div><h4>Up next${nx ? ` · Step ${S.i + 1}` : ''}</h4><div class="nx">${nx ? esc(nx.text) : 'That was the last Step.'}</div></div>
       ${nx2 ? `<div><h4>Then · Step ${S.i + 2}</h4><div class="nx2">${esc(nx2.text)}</div></div>` : ''}
-      ${uses.length ? `<div class="ings"><h4>In this Step</h4>${uses.map(([id, a]) => ingRow(ingById(id), a)).join('')}</div>` : ''}`;
+      ${uses.length ? `<div class="ings"><h4>In this Step</h4><div data-scaled="for">${scaledHTML('for')}</div><div data-list="step:${S.i}">${listHTML('step:' + S.i)}</div></div>` : ''}`;
   }
   renderSwitcher(); syncUrl();
 }
@@ -597,21 +900,25 @@ function updateChrome(instant) {
 const app = document.getElementById('app');
 function render() {
   document.getElementById('frame').className = 'frame ' + S.device;
-  app.classList.toggle('dark', S.screen === 'cook');
+  app.className = `app q-${S.qty} chip-${S.chip} pill-${S.pill}${S.screen === 'cook' ? ' dark' : ''}`;
   sceneShown = null;
   app.innerHTML = `<div class="statusbar"><span>9:41</span><span>●●● 100%</span></div>${S.screen === 'overview' ? overview() : cook()}`;
+  refreshTimers();
   if (S.screen === 'cook') {
     layoutStage(true); updateChrome(true);
     if (S.done) showFinish(false);
     if (S.tut) renderCoach();
   } else { renderSwitcher(); syncUrl(); }
+  showAlarm(); renderLock();
 }
 function renderSwitcher() {
   const st = S.screen === 'overview' ? 'overview' : S.done ? 'finished' : S.i === 0 ? 'intro' : `step ${S.i}/${N()}`;
   const sel = (k, o) => `<select data-sel="${k}">${Object.entries(o).map(([v, l]) => `<option value="${v}" ${v === S[k] ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
-  document.getElementById('switcher').innerHTML = `<span class="tagp">PROTOTYPE G</span>${sel('start', STARTS)}${sel('nav', NAVS)}${sel('wide', WIDES)}
-    ${sel('device', { phone: 'phone', tablet: 'tablet', desktop: 'desktop' })}${sel('recipe', { pizza: 'pizza', sandwich: 'sandwich' })}
-    <button data-act2="tut" title="t key">Replay tutorial</button><span class="state">${st}${S.tut ? ' · tutorial ' + S.tut + '/3' : ''} · ticked ${S.ticked.size}</span>`;
+  document.getElementById('switcher').innerHTML = `<span class="tagp">PROTOTYPE · round 8</span>${sel('qty', QTYS)}${sel('stepper', STEPPERS)}${sel('chip', CHIPS)}${sel('pill', PILLS)}
+    ${sel('clock', CLOCKS)}<button data-act2="skip" title="Move the clock 1 minute ahead">+1 min</button><button data-act2="lock">${T.locked ? 'Unlock phone' : 'Lock phone'}</button>
+    ${sel('device', { phone: 'phone', tablet: 'tablet', desktop: 'desktop' })}${sel('recipe', { sandwich: 'sandwich', pizza: 'pizza' })}
+    <button data-act2="hints" title="Show the first-Timer hint and the tutorial again">Reset hints</button>
+    <span class="state">${st}${S.tut ? ' · tutorial ' + S.tut + '/3' : ''} · yield ${yNow('main')}/${yBase('main')} · timers ${T.list.length}</span>`;
 }
 
 /* ================= actions ================= */
@@ -690,11 +997,10 @@ function showIngs(tab) {
   closeSheet();
   const uses = stepUses(S.i);
   const el = document.createElement('div'); el.id = 'sheet';
-  const list = tab === 'step'
-    ? (uses.length ? uses.map(([id, a]) => ingRow(ingById(id), a)).join('') : `<div class="none">${S.i === 0 ? 'Start a Step to see what it needs.' : 'Nothing new to add in this Step.'}</div>`)
-    : R().ingredients.map(x => ingRow(x)).join('');
+  const spec = tab === 'step' ? 'step:' + S.i : 'all';
+  const list = `<div data-list="${spec}">${listHTML(spec)}</div>`;
   el.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet"><div class="grab"></div><div class="sb">
-    <h3>${tab === 'step' && S.i ? `For Step ${S.i}` : 'Ingredients'}</h3>
+    <h3>${tab === 'step' && S.i ? `For Step ${S.i}` : 'Ingredients'}</h3><div data-scaled="for">${scaledHTML('for')}</div>
     <div class="tabs"><button class="${tab === 'step' ? 'on' : ''}" data-tab="step">This Step${uses.length ? ` · ${uses.length}` : ''}</button><button class="${tab === 'all' ? 'on' : ''}" data-tab="all">All · ${R().ingredients.length}</button></div>
     ${list}</div><button class="backbtn" data-act="close">${S.i ? `Back to Step ${S.i}` : 'Done'}</button></div>`;
   app.appendChild(el);
@@ -706,7 +1012,8 @@ function showLinked(key) {
   const el = document.createElement('div'); el.id = 'sheet';
   el.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet ${light ? 'light' : ''}"><div class="grab"></div><div class="sb">
     <h3>${esc(L.title)}</h3><div class="meta"><span>Linked Recipe · by you · opened from ${esc(R().title)}</span></div>
-    <h4>Ingredients</h4><ul>${L.ing.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+    ${stepper('linked:' + key)}<div data-scaled="linked:${key}">${scaledHTML('linked:' + key)}</div>
+    <h4>Ingredients</h4><ul data-list="linked:${key}">${listHTML('linked:' + key)}</ul>
     <h4>Steps</h4><ol>${L.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>
     <button class="backbtn" data-act="close">${ic('l')} ${back}</button></div>`;
   app.appendChild(el);
@@ -740,10 +1047,200 @@ function ripple(stage, x, y) {
   rp.style.left = x - r.left + 'px'; rp.style.top = y - r.top + 'px'; stage.appendChild(rp); setTimeout(() => rp.remove(), 600);
 }
 
+/* ================= Timers ================= */
+const remOf = t => (t.phase === 'run' ? t.end - now() : t.phase === 'paused' ? t.left : -1);
+const activeSorted = () => [...T.list].sort((a, b) => remOf(a) - remOf(b));
+const stepText = k => R().steps[k - 1]?.text ?? '';
+
+function startTimer(k, idx, chip) {
+  const key = `${k}:${idx}`;
+  if (T.list.some(t => t.key === key)) return showTimers();   // a running chip can't start twice
+  if (T.list.length >= 5) { chip?.classList.remove('no'); void chip?.offsetWidth; chip?.classList.add('no'); buzz([10, 30, 10]); return toast('5 timers running - finish one first'); }
+  const d = timersFor(k)[idx];
+  unlockAudio(); buzz(12);
+  T.list.push({ key, step: k, idx, label: d.label, lo: d.lo, hi: d.hi, phase: 'run', end: now() + d.lo * 1000, total: d.lo * 1000 });
+  T.done.delete(key);
+  refreshTimers();
+  if (!T.hintSeen) { T.hintSeen = true; showHint(); }
+}
+function chipState(key, d) {
+  const t = T.list.find(x => x.key === key);
+  if (!t) return T.done.has(key) ? { cls: 'fin', icon: ic('check', 'sm'), text: d.label } : { cls: 'idle', icon: ic('timer', 'sm'), text: d.label };
+  if (t.phase === 'run') return { cls: 'run', icon: '<i class="dot"></i>', text: `running ${mmss(t.end - now())}` };
+  if (t.phase === 'paused') return { cls: 'paused', icon: ic('pause', 'sm'), text: `paused ${mmss(t.left)}` };
+  return { cls: 'check', icon: ic('eye', 'sm'), text: 'check it' };
+}
+function refreshTimers() {
+  app.querySelectorAll('[data-tk]').forEach(c => {
+    const [k, i] = c.dataset.tk.split(':').map(Number), st = chipState(c.dataset.tk, timersFor(k)[i]);
+    if (c.dataset.st !== st.cls) { c.className = 'tchip ' + st.cls; c.dataset.st = st.cls; c.querySelector('.ci').innerHTML = st.icon; }
+    c.querySelector('.ct').textContent = st.text;
+  });
+  const host = document.getElementById('tpillhost');
+  if (host) {
+    const had = !!host.firstElementChild; updatePill(host);
+    if (had !== !!host.firstElementChild && S.screen === 'cook') layoutStage(false);
+  }
+  if (document.getElementById('trows')) fillTimerRows();
+  const lk = document.querySelector('#lock .clock'); if (lk) lk.textContent = clockText();
+}
+function pillText(t) {
+  if (t.phase === 'run') return `Step ${t.step} · ${mmss(t.end - now())}`;
+  if (t.phase === 'paused') return `Step ${t.step} · paused ${mmss(t.left)}`;
+  return `Step ${t.step} · check it`;
+}
+function updatePill(host) {
+  const a = activeSorted();
+  if (!a.length) { host.innerHTML = ''; return; }
+  let p = host.querySelector('.tpill');
+  if (!p) { host.innerHTML = `<button class="tpill" data-act="timers" aria-label="Running timers"><span class="fillp"></span>${ic('timer', 'sm')}<span class="tt"></span><span class="more"></span></button>`; p = host.firstElementChild; }
+  const t = a[0];
+  p.querySelector('.tt').textContent = pillText(t);
+  p.querySelector('.more').textContent = a.length > 1 ? `+${a.length - 1}` : '';
+  p.classList.toggle('check', t.phase === 'check');
+  p.style.setProperty('--p', `${t.phase === 'check' ? 100 : Math.min(100, (1 - remOf(t) / t.total) * 100)}%`);
+}
+
+/* sheet with every running Timer */
+let rowSig = '';
+function showTimers() {
+  closeSheet();
+  const light = S.screen === 'overview', el = document.createElement('div'); el.id = 'sheet';
+  el.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet ${light ? 'light' : ''}"><div class="grab"></div><div class="sb">
+    <h3>Timers</h3><div class="meta"><span>They ring while Recipe Dock is open on screen</span></div><div id="trows"></div></div>
+    <button class="backbtn" data-act="close">${!light && S.i ? `Back to Step ${S.i}` : 'Done'}</button></div>`;
+  app.appendChild(el); rowSig = ''; fillTimerRows();
+}
+function fillTimerRows() {
+  const box = document.getElementById('trows'), a = activeSorted();
+  const sig = a.map(t => t.key + t.phase).join('|');
+  const ttText = t => (t.phase === 'check' ? 'Check it' : mmss(remOf(t)));
+  if (sig === rowSig) { a.forEach(t => { const e = box.querySelector(`[data-tt="${t.key}"]`); if (e) e.textContent = ttText(t); }); return; }
+  rowSig = sig;
+  if (!a.length) { box.innerHTML = '<div class="none">No Timers running. Tap a time under a Step to start one.</div>'; return; }
+  box.innerHTML = a.map(t => {
+    const k = `data-key="${t.key}"`;
+    const acts = t.phase === 'check'
+      ? `<button data-ta="plus1" ${k}>+1 min</button><button data-ta="plus5" ${k}>+5 min</button><button data-ta="done" class="cx" ${k}>${ic('check', 'sm')} It's done</button>`
+      : `${t.phase === 'run' ? `<button data-ta="pause" ${k}>${ic('pause', 'sm')} Pause</button>` : `<button data-ta="resume" ${k}>${ic('play', 'sm')} Resume</button>`}
+         <button data-ta="plus1" ${k}>+1 min</button><button data-ta="cancel" class="cx" ${k}>${ic('x', 'sm')} Cancel</button>`;
+    return `<div class="trow"><div class="top"><div class="tl"><b>Step ${t.step} · ${t.extended ? 'extra time' : t.label}</b><small>${esc(stepText(t.step))}</small></div>
+      <div class="tt ${t.phase}" data-tt="${t.key}">${ttText(t)}</div></div><div class="acts">${acts}</div></div>`;
+  }).join('');
+}
+function timerAction(a, key) {
+  const t = T.list.find(x => x.key === key); if (!t) return;
+  const add = m => { if (t.phase === 'run') { t.end += m; t.total += m; } else if (t.phase === 'paused') { t.left += m; t.total += m; } else { t.phase = 'run'; t.end = now() + m; t.total = m; t.extended = true; } };
+  if (a === 'pause') { t.left = t.end - now(); t.phase = 'paused'; }
+  else if (a === 'resume') { t.end = now() + t.left; t.phase = 'run'; }
+  else if (a === 'plus1') add(60000);
+  else if (a === 'plus5') add(300000);
+  else if (a === 'cancel') T.list = T.list.filter(x => x !== t);
+  else if (a === 'done') { T.list = T.list.filter(x => x !== t); T.done.add(t.key); }
+  buzz(); refreshTimers(); renderSwitcher();
+}
+
+/* finishing: a range stops at its low end and asks to check; anything else is done */
+function tick() {
+  for (const t of [...T.list]) if (t.phase === 'run' && now() >= t.end) finish(t);
+  refreshTimers();
+}
+function finish(t) {
+  const at = t.end;
+  if (t.hi != null && !t.extended) t.phase = 'check';
+  else { T.list = T.list.filter(x => x !== t); T.done.add(t.key); }
+  const item = { t, kind: t.phase === 'check' ? 'check' : 'done', at };
+  if (T.locked) T.held.push(item);
+  else { item.late = now() - at > 15000; T.queue.push(item); showAlarm(); }
+  renderSwitcher();
+}
+const agoText = at => { const m = Math.round((now() - at) / 60000); return m < 1 ? 'just now' : `${m} min ago`; };
+let alarmLoop = null;
+function showAlarm() {
+  if (document.getElementById('alarm') || !T.queue.length || T.locked) return;
+  const it = T.queue[0], t = it.t, check = it.kind === 'check', st = esc(stepText(t.step));
+  const more = Math.ceil(((t.hi ?? 0) - t.lo) / 60);
+  const el = document.createElement('div'); el.id = 'alarm'; el.className = `alarm ${check ? 'check' : ''} ${it.late ? 'late' : ''}`;
+  el.innerHTML = check
+    ? `<div class="bell">${ic('eye')}</div><div class="when">Step ${t.step} · ${durOne(t.lo)}${it.late ? ` · ${agoText(it.at)}` : ''}</div><h2>Check it</h2>
+       <div class="big">Up to ${more} more minute${more === 1 ? '' : 's'}</div><p>${st}</p>
+       <div class="more"><button data-al="1">+1 min</button><button data-al="5">+5 min</button></div><button class="gotit" data-al="0">It's done</button>`
+    : `<div class="bell">${ic('bell')}</div><div class="when">Step ${t.step} · ${t.extended ? 'extra time' : t.label}</div>
+       <h2>${it.late ? `Step ${t.step} timer finished ${agoText(it.at)}` : `Step ${t.step} timer is done`}</h2><p>${st}</p>
+       <div class="more"><button data-al="1">+1 min</button><button data-al="5">+5 min</button></div><button class="gotit" data-al="0">Dismiss</button>`;
+  app.appendChild(el);
+  if (!it.late) {
+    let n = 0; chime(); buzz([300, 150, 300]);
+    clearInterval(alarmLoop); alarmLoop = setInterval(() => { if (++n >= 10) return clearInterval(alarmLoop); chime(); buzz([300, 150, 300]); }, 3000);
+  }
+}
+function alarmAction(m) {
+  clearInterval(alarmLoop);
+  const it = T.queue.shift(); document.getElementById('alarm')?.remove();
+  if (it) {
+    const t = it.t;
+    if (m) { t.phase = 'run'; t.end = now() + m * 60000; t.total = m * 60000; t.extended = true; if (!T.list.includes(t)) T.list.push(t); T.done.delete(t.key); }
+    else { T.list = T.list.filter(x => x !== t); T.done.add(t.key); }
+  }
+  refreshTimers(); renderSwitcher(); showAlarm();
+}
+
+/* sound: plays through the iOS silent switch with audioSession "playback"; unlocked by the tap on a chip */
+let actx = null;
+function unlockAudio() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+  try { actx ??= new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch {}
+}
+function chime() {
+  if (!actx) return;
+  const t = actx.currentTime;
+  [[880, 0], [1320, .16], [1760, .32]].forEach(([f, d]) => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.22, t + d + .02); g.gain.exponentialRampToValueAtTime(.001, t + d + 1.3);
+    o.connect(g).connect(actx.destination); o.start(t + d); o.stop(t + d + 1.4);
+  });
+}
+
+function showHint() {
+  const wrap = document.getElementById('stagewrap'); if (!wrap) return;
+  document.getElementById('thint')?.remove();
+  wrap.insertAdjacentHTML('beforeend', `<div class="thint" id="thint" data-nozone><span>Keep Recipe Dock open - the screen stays on and the timer will ring.</span><button data-act="hint-ok">OK</button></div>`);
+  setTimeout(() => document.getElementById('thint')?.remove(), 9000);
+}
+function toast(msg) {
+  document.getElementById('toast')?.remove();
+  app.insertAdjacentHTML('beforeend', `<div class="toast" id="toast">${esc(msg)}</div>`);
+  setTimeout(() => document.getElementById('toast')?.remove(), 2600);
+}
+
+/* prototype only: a pretend locked screen, where Timers cannot ring */
+const clockText = () => { const d = new Date(now()); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+function renderLock() {
+  document.getElementById('lock')?.remove();
+  if (!T.locked) return;
+  app.insertAdjacentHTML('beforeend', `<div class="lock" id="lock"><div class="clock">${clockText()}</div><small>Pretend locked phone (prototype)<br>Recipe Dock can't ring while locked</small>
+    <div class="lk"><button data-act="skip1">+1 min</button><button data-act="skip5">+5 min</button><button class="u" data-act="unlock">Unlock</button></div></div>`);
+}
+function setLocked(on) {
+  T.locked = on; renderLock(); renderSwitcher();
+  if (on) { clearInterval(alarmLoop); document.getElementById('alarm')?.remove(); wake(false); return; }
+  T.held.forEach(it => { it.late = true; T.queue.push(it); }); T.held = [];
+  if (S.screen === 'cook') wake(true);
+  showAlarm();
+}
+function skipTime(ms) { vBase += ms; tick(); }
+setInterval(tick, 250);
+
 /* ================= events ================= */
 app.addEventListener('click', e => {
   if (swallow) return;
   const t = e.target;
+  const al = t.closest('[data-al]'); if (al) return alarmAction(+al.dataset.al);
+  const yb = t.closest('[data-y]'); if (yb) { if (e.detail === 0 && !yb.disabled) setYield(yb.dataset.yk, yNow(yb.dataset.yk) + +yb.dataset.y); return; }   // pointer presses are handled on pointerdown
+  const yr = t.closest('[data-yreset]'); if (yr) { setYield(yr.dataset.yreset, yBase(yr.dataset.yreset)); return; }
+  const chip = t.closest('[data-tk]'); if (chip) { const [k, i] = chip.dataset.tk.split(':').map(Number); return startTimer(k, i, chip); }
+  const ta = t.closest('[data-ta]'); if (ta) return timerAction(ta.dataset.ta, ta.dataset.key);
   const tab = t.closest('[data-tab]'); if (tab) return showIngs(tab.dataset.tab);
   const lk = t.closest('[data-link]'); if (lk) return showLinked(lk.dataset.link);
   const tk = t.closest('[data-tick]'); if (tk) return toggleTick(tk.dataset.tick);
@@ -761,6 +1258,11 @@ app.addEventListener('click', e => {
     else if (a === 'ings') { if (S.tut !== 3) showIngs(S.i ? 'step' : 'all'); }
     else if (a === 'ings-all') showIngs('all');
     else if (a === 'skip' || a === 'tut-done') endTutorial();
+    else if (a === 'timers') showTimers();
+    else if (a === 'hint-ok') document.getElementById('thint')?.remove();
+    else if (a === 'skip1') skipTime(60000);
+    else if (a === 'skip5') skipTime(300000);
+    else if (a === 'unlock') setLocked(false);
     return;
   }
   const stage = t.closest('.stage');
@@ -773,7 +1275,17 @@ app.addEventListener('click', e => {
 
 /* swipe on the stage; drag on the slide-to-cook button */
 let sw = null, swallow = false, drag = null;
+let yHold = null;
+const stopHold = () => { clearTimeout(yHold); yHold = null; };
+document.addEventListener('pointerup', stopHold); document.addEventListener('pointercancel', stopHold);
 app.addEventListener('pointerdown', e => {
+  const yb = e.target.closest('[data-y]');
+  if (yb) {   // tap steps once; hold repeats
+    sw = null; if (yb.disabled) return;
+    const k = yb.dataset.yk, d = +yb.dataset.y, step = () => setYield(k, yNow(k) + d);
+    step(); stopHold(); yHold = setTimeout(function rep() { step(); yHold = setTimeout(rep, 90); }, 420);
+    return;
+  }
   const kn = e.target.closest('[data-slide] .knob');
   if (kn) { const tr = kn.parentElement; drag = { tr, x: e.clientX, dx: 0, max: tr.clientWidth - 62, knob: kn, fill: tr.querySelector('.fill') }; tr.classList.remove('back', 'hint'); kn.setPointerCapture(e.pointerId); return; }
   const st = e.target.closest('.stage'); sw = st && !e.target.closest('[data-nozone]') ? { x: e.clientX, y: e.clientY } : null;
@@ -796,15 +1308,28 @@ app.addEventListener('pointerup', e => {
   if (Math.abs(d) > 45 && Math.abs(d) > Math.abs(o)) { swallow = true; setTimeout(() => swallow = false, 60); d < 0 ? next() : prev(); }
 });
 
-document.getElementById('switcher').addEventListener('click', e => { if (e.target.closest('[data-act2="tut"]')) replayTutorial(); });
+document.getElementById('switcher').addEventListener('click', e => {
+  const a = e.target.closest('[data-act2]')?.dataset.act2;
+  if (a === 'tut') replayTutorial();
+  else if (a === 'skip') skipTime(60000);
+  else if (a === 'lock') setLocked(!T.locked);
+  else if (a === 'hints') { T.hintSeen = false; S.tutSeen = false; toast('Hints reset: the next Timer shows its hint'); }
+});
 document.getElementById('switcher').addEventListener('change', e => {
   const k = e.target.dataset.sel; S[k] = e.target.value;
-  if (k === 'recipe') { S.ticked.clear(); S.i = 0; S.done = false; }
+  if (k === 'clock') { setSpeed(+S.clock); return; }
+  if (k === 'recipe') {
+    S.ticked.clear(); S.i = 0; S.done = false; S.y = {};
+    T.list = []; T.done.clear(); T.queue = []; T.held = []; clearInterval(alarmLoop);
+  }
   render();
 });
 function replayTutorial() { S.done = false; S.i = 0; if (S.screen === 'cook') { S.tutSeen = true; S.tut = 1; } else S.tutSeen = false; render(); }
 document.addEventListener('keydown', e => {
   if (e.target.matches('input,textarea,select')) return;
+  if (T.locked) return;
+  if (document.getElementById('alarm')) { if (e.key === 'Escape') alarmAction(0); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('button')) return;   // let a focused button (chip, stepper) take the key
   if (e.key === 'n') { const ks = Object.keys(NAVS); S.nav = ks[(ks.indexOf(S.nav) + 1) % ks.length]; return render(); }
   if (e.key === 't') return replayTutorial();
   if (document.getElementById('sheet')) { if (e.key === 'Escape') closeSheet(); return; }

@@ -41,6 +41,10 @@
   amount on a small line under it.
   Round 13: smaller Ingredient pills on tablet; sandwich Steps 1 and 4 now carry a Timer as well as
   Ingredients, to see both together.
+  Round 14: ?tpos=top (default) moves Timers out of the Step into one button in the top bar, left of the
+  basket, on every screen: "5 min" to start this Step's Timer, the countdown while it runs, the soonest
+  other Timer on Steps without one, "+N" for more; tapping a running one opens the Timers sheet (which can
+  also start a Step's second Timer). It replaces the pill under the top bar. ?tpos=under is round 13.
 
   Givens: Wake Lock on entry (#6); hands-free / read-aloud is #18; "How to make" opens the Linked Recipe
   with a way back to the Step (#24). Assumption to confirm (feeds #9): a Step can name the Ingredients it
@@ -446,7 +450,7 @@
   .chip-soft .tchip { box-shadow: none; background: #ffffff12; color: var(--night-ink); }
   .chip-soft .tchip.idle .ci { color: var(--accent-2); }
   .tchip.run { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; box-shadow: 0 6px 18px #c2491d55; }
-  .tchip .dot { width: 8px; height: 8px; border-radius: 4px; background: #fff; animation: blink 1.2s ease-in-out infinite; }
+  .tchip .dot, .tbtn .dot { width: 8px; height: 8px; border-radius: 4px; background: #fff; animation: blink 1.2s ease-in-out infinite; }
   @keyframes blink { 50% { opacity: .25; } }
   .tchip.paused { background: #ffffff14; color: var(--night-ink); box-shadow: inset 0 0 0 1.5px #ffffff30; }
   .tchip.check { background: #ffd8a8; color: var(--night); box-shadow: 0 6px 18px #ffd8a833; }
@@ -471,6 +475,30 @@
   .tpillhost.ov { top: calc(var(--safe-top) + 8px); }
   .pill-bar .tpillhost.ov .tpill { width: auto; height: 38px; border-radius: 19px; } .pill-bar .tpillhost.ov .tpill .tt { flex: none; } .pill-bar .tpillhost.ov .fillp { display: none; }
   @container (min-width: 700px) { .tpillhost.ov { top: 22px; justify-content: flex-end; padding-right: 40px; } }
+
+  /* ?tpos=top: Timer button in the top bar */
+  .ttop { display: flex; flex: none; }
+  .ttop:empty { display: none; }
+  .tbtn { height: 38px; padding: 0 12px 0 10px; border-radius: 19px; display: inline-flex; align-items: center; gap: 6px; font: 600 14px system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
+          color: var(--accent-2); box-shadow: inset 0 0 0 1.5px #e8833a66; animation: pillin .4s var(--spring); transition: transform .12s; }
+  .tbtn:active { transform: scale(.94); }
+  .tbtn svg { width: 16px; height: 16px; }
+  .tbtn .sx { display: none; color: var(--night-muted); font-weight: 500; }
+  .tbtn .more { height: 20px; min-width: 24px; padding: 0 6px; border-radius: 10px; background: #ffffff1f; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-right: -4px; }
+  .ttop.run .tbtn { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; box-shadow: 0 4px 14px #c2491d55; }
+  .ttop.paused .tbtn { background: #ffffff14; color: var(--night-ink); box-shadow: inset 0 0 0 1.5px #ffffff30; }
+  .ttop.check .tbtn { background: #ffd8a8; color: var(--night); } .ttop.check .tbtn .more { background: #17120f1f; }
+  .ttop.fin .tbtn { color: var(--night-muted); box-shadow: inset 0 0 0 1.5px #ffffff1c; }
+  .ttop.other .tbtn { background: #2e231c; color: var(--night-ink); box-shadow: inset 0 0 0 1px #ffffff1a; } .ttop.other .tbtn svg { color: var(--accent-2); }
+  .ttop.other.check .tbtn { background: #ffd8a8; color: var(--night); }
+  .tbtn.no { animation: shake .4s; }
+  @container (min-width: 700px) { .tbtn .sx { display: inline; } .tbtn { height: 40px; font-size: 15px; } }
+  .thint.at-top { left: auto; right: 12px; transform: none; top: 4px; animation: hintin2 .45s var(--spring); }
+  .thint.at-top::before { left: auto; right: 74px; }
+  @keyframes hintin2 { from { opacity: 0; transform: translateY(-8px); } }
+  .tstart { padding: 4px 0 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-bottom: 1px solid var(--night-line); }
+  .tstart h4 { flex-basis: 100%; margin: 6px 0 2px !important; }
+  .tstart button { height: 44px; padding: 0 16px 0 12px; border-radius: 22px; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--accent-2); box-shadow: inset 0 0 0 1.5px #e8833a66; }
 
   /* first-Timer hint and toasts */
   .thint { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 23; width: min(340px, calc(100% - 32px)); display: flex; gap: 10px; align-items: center;
@@ -615,6 +643,7 @@ const STEPPERS = { pill: 'Stepper: pill', line: 'Stepper: quiet line', big: 'Ste
 const CHIPS = { outline: 'Chip: outline', soft: 'Chip: soft fill' };
 const PILLS = { slim: 'Pill: slim', bar: 'Pill: bar with progress' };
 const SOUNDS = { marimba: 'Sound: marimba', bell: 'Sound: kitchen bell', kalimba: 'Sound: kalimba' };
+const TPOS = { top: 'Timer: top right', under: 'Timer: under the Step (round 13)' };
 const CLOCKS = { 1: 'Clock: real time', 10: 'Clock: 10x', 60: 'Clock: 60x' };
 
 /* ================= state ================= */
@@ -630,6 +659,7 @@ const S = {
   stepper: pick(qs.get('stepper'), Object.keys(STEPPERS), 'pill'),
   chip: pick(qs.get('chip'), Object.keys(CHIPS), 'outline'),
   pill: pick(qs.get('pill'), Object.keys(PILLS), 'slim'),
+  tpos: pick(qs.get('tpos'), ['top', 'under'], 'top'),
   clock: '1',
   sound: pick(qs.get('sound'), ['bell', 'marimba', 'kalimba'], 'marimba'),
   y: {},   // scaled Yield per Recipe key ('main' or 'linked:<key>'), device-only; absent = the owner's Yield
@@ -652,6 +682,7 @@ function syncUrl() {
   if (S.nav !== 'vertical') p.set('nav', S.nav);
   if (S.start !== 'card') p.set('start', S.start);
   if (S.wide !== 'auto') p.set('wide', S.wide);
+  if (S.tpos !== 'top') p.set('tpos', S.tpos);
   history.replaceState(null, '', '?' + p);
 }
 
@@ -899,18 +930,20 @@ function cook() {
   return `<div class="cook ${S.wide}">
     <div class="ctop"><button class="x" data-act="exit" aria-label="Leave Cook Mode">${ic('x')}</button>
       <div class="prog"><i id="progbar"></i></div><span class="ctr" id="ctr"></span>
+      ${S.tpos === 'top' ? '<span class="ttop" id="ttop" data-nozone></span>' : ''}
       <button class="bask" id="bask" data-act="ings" aria-label="Ingredients for this Step">${ic('basket')}<span class="n" id="baskn"></span></button></div>
     <div class="stagewrap" id="stagewrap">
       <div class="stage" id="stage-el">${embers}<div class="scene" id="scene"></div>
         <div class="inner" id="inner">${introCard()}${r.steps.map((s, j) => `<div class="card" data-k="${j + 1}"><div class="lbl"><span class="nextword">Next · </span>Step ${j + 1}</div><p class="txt">${esc(s.text)}</p>${chipsHTML(j + 1)}${s.uses.length ? `<div class="cings" data-list="pills:${j + 1}">${listHTML('pills:' + (j + 1))}</div>` : ''}</div>`).join('')}</div>
       </div>
       <aside class="upnext" id="upnext"></aside>
-      <div class="tpillhost" id="tpillhost" data-nozone></div>
+      ${S.tpos === 'top' ? '' : '<div class="tpillhost" id="tpillhost" data-nozone></div>'}
       ${S.nav === 'button' ? `<button class="fabnext" data-act="next" data-nozone aria-label="Next Step">${ic('dn')}</button>` : ''}
     </div></div>`;
 }
 
 function chipsHTML(k) {
+  if (S.tpos === 'top') return '';
   const ds = timersFor(k);
   return ds.length ? `<div class="tchips">${ds.map((d, i) => `<button class="tchip" data-tk="${k}:${i}" data-nozone aria-label="Timer ${d.label}"><span class="ci"></span><span class="ct"></span></button>`).join('')}</div>` : '';
 }
@@ -961,7 +994,7 @@ function updateChrome(instant) {
       ${nx2 ? `<div><h4>Then · Step ${S.i + 2}</h4><div class="nx2">${esc(nx2.text)}</div></div>` : ''}
       ${uses.length ? `<div class="ings"><h4>In this Step</h4><div data-scaled="for">${scaledHTML('for')}</div><div data-list="step:${S.i}">${listHTML('step:' + S.i)}</div></div>` : ''}`;
   }
-  renderSwitcher(); syncUrl();
+  updateTop(); renderSwitcher(); syncUrl();
 }
 
 /* ================= render ================= */
@@ -982,7 +1015,7 @@ function render() {
 function renderSwitcher() {
   const st = S.screen === 'overview' ? 'overview' : S.done ? 'finished' : S.i === 0 ? 'intro' : `step ${S.i}/${N()}`;
   const sel = (k, o) => `<select data-sel="${k}">${Object.entries(o).map(([v, l]) => `<option value="${v}" ${v === S[k] ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
-  document.getElementById('switcher').innerHTML = `<span class="tagp">PROTOTYPE · round 13</span>${sel('wide', WIDES)}${sel('qty', QTYS)}${sel('stepper', STEPPERS)}${sel('chip', CHIPS)}${sel('pill', PILLS)}
+  document.getElementById('switcher').innerHTML = `<span class="tagp">PROTOTYPE · round 14</span>${sel('tpos', TPOS)}${sel('wide', WIDES)}${sel('qty', QTYS)}${sel('stepper', STEPPERS)}${sel('chip', CHIPS)}${sel('pill', PILLS)}
     ${sel('sound', SOUNDS)}<button data-act2="play">Play sound</button>${sel('clock', CLOCKS)}<button data-act2="skip" title="Move the clock 1 minute ahead">+1 min</button><button data-act2="lock">${T.locked ? 'Unlock phone' : 'Lock phone'}</button>
     ${sel('device', { phone: 'phone', tablet: 'tablet', desktop: 'desktop' })}${sel('recipe', { sandwich: 'sandwich', pizza: 'pizza' })}
     <button data-act2="hints" title="Show the first-Timer hint and the tutorial again">Reset hints</button>
@@ -1149,8 +1182,37 @@ function refreshTimers() {
     const had = !!host.firstElementChild; updatePill(host);
     if (had !== !!host.firstElementChild && S.screen === 'cook') layoutStage(false);
   }
+  updateTop();
   if (document.getElementById('trows')) fillTimerRows();
   const lk = document.querySelector('#lock .clock'); if (lk) lk.textContent = clockText();
+}
+/* ?tpos=top: one Timer button in the top bar, left of the basket */
+let topSig = '';
+function updateTop() {
+  const el = document.getElementById('ttop'); if (!el) return;
+  const ds = timersFor(S.i), byRem = (a, b) => remOf(a) - remOf(b);
+  const mine = T.list.filter(t => t.step === S.i).sort(byRem), others = T.list.filter(t => t.step !== S.i).sort(byRem);
+  const idle = ds.map((d, i) => ({ d, i })).filter(x => !T.list.some(t => t.key === `${S.i}:${x.i}`));
+  let cls, icon, text, act, shown = null, step = '';
+  if (mine.length) { shown = mine[0]; act = 'sheet'; }
+  else if (idle.length) {
+    const allDone = idle.every(x => T.done.has(`${S.i}:${x.i}`));
+    cls = allDone ? 'fin' : 'idle'; icon = ic(allDone ? 'check' : 'timer', 'sm');
+    text = idle.length > 1 ? `${idle.length} timers` : idle[0].d.label; act = idle.length > 1 ? 'sheet' : String(idle[0].i);
+  } else if (others.length) { shown = others[0]; act = 'sheet'; step = `Step ${shown.step} · `; }
+  if (shown) {
+    cls = shown.phase + (shown.step !== S.i ? ' other' : '');
+    icon = shown.phase === 'run' ? (shown.step === S.i ? '<i class="dot"></i>' : ic('timer', 'sm')) : shown.phase === 'paused' ? ic('pause', 'sm') : ic('eye', 'sm');
+    text = shown.phase === 'check' ? 'check it' : mmss(remOf(shown));
+  }
+  if (!act) { el.innerHTML = ''; topSig = ''; return; }
+  const more = T.list.length - (shown ? 1 : 0);
+  const sig = [cls, act, more, step, icon.length].join('|');
+  if (sig !== topSig || !el.firstElementChild) {
+    topSig = sig; el.className = 'ttop ' + cls;
+    el.innerHTML = `<button class="tbtn" data-ttop="${act}" aria-label="Timer">${icon}<span class="sx">${step}</span><span class="tx"></span>${more > 0 ? `<span class="more">+${more}</span>` : ''}</button>`;
+  }
+  el.querySelector('.tx').textContent = text;
 }
 function pillText(t) {
   if (t.phase === 'run') return `Step ${t.step} · ${mmss(t.end - now())}`;
@@ -1181,12 +1243,14 @@ function showTimers() {
 }
 function fillTimerRows() {
   const box = document.getElementById('trows'), a = activeSorted();
-  const sig = a.map(t => t.key + t.phase).join('|');
+  const startable = S.screen === 'cook' ? timersFor(S.i).map((d, i) => ({ d, key: `${S.i}:${i}` })).filter(x => !T.list.some(t => t.key === x.key)) : [];
+  const sig = a.map(t => t.key + t.phase).join('|') + '#' + startable.map(x => x.key).join('|');
+  const startHTML = startable.length ? `<div class="tstart"><h4>Step ${S.i}</h4>${startable.map(x => `<button data-tstart="${x.key}">${ic('play', 'sm')} Start ${x.d.label}</button>`).join('')}</div>` : '';
   const ttText = t => (t.phase === 'check' ? 'Check it' : mmss(remOf(t)));
   if (sig === rowSig) { a.forEach(t => { const e = box.querySelector(`[data-tt="${t.key}"]`); if (e) e.textContent = ttText(t); }); return; }
   rowSig = sig;
-  if (!a.length) { box.innerHTML = '<div class="none">No Timers running. Tap a time under a Step to start one.</div>'; return; }
-  box.innerHTML = a.map(t => {
+  if (!a.length) { box.innerHTML = startHTML || '<div class="none">No Timers running. Steps with a time show a Timer button.</div>'; return; }
+  box.innerHTML = startHTML + a.map(t => {
     const k = `data-key="${t.key}"`;
     const acts = t.phase === 'check'
       ? `<button data-ta="plus1" ${k}>+1 min</button><button data-ta="plus5" ${k}>+5 min</button><button data-ta="done" class="cx" ${k}>${ic('check', 'sm')} It's done</button>`
@@ -1285,7 +1349,7 @@ function chime() {
 function showHint() {
   const wrap = document.getElementById('stagewrap'); if (!wrap) return;
   document.getElementById('thint')?.remove();
-  wrap.insertAdjacentHTML('beforeend', `<div class="thint" id="thint" data-nozone><span>Keep Recipe Dock open - the screen stays on and the timer will ring.</span><button data-act="hint-ok">OK</button></div>`);
+  wrap.insertAdjacentHTML('beforeend', `<div class="thint ${S.tpos === 'top' ? 'at-top' : ''}" id="thint" data-nozone><span>Keep Recipe Dock open - the screen stays on and the timer will ring.</span><button data-act="hint-ok">OK</button></div>`);
   setTimeout(() => document.getElementById('thint')?.remove(), 9000);
 }
 function toast(msg) {
@@ -1321,6 +1385,8 @@ app.addEventListener('click', e => {
   const yr = t.closest('[data-yreset]'); if (yr) { setYield(yr.dataset.yreset, yBase(yr.dataset.yreset)); return; }
   const chip = t.closest('[data-tk]'); if (chip) { const [k, i] = chip.dataset.tk.split(':').map(Number); return startTimer(k, i, chip); }
   const ta = t.closest('[data-ta]'); if (ta) return timerAction(ta.dataset.ta, ta.dataset.key);
+  const ts = t.closest('[data-tstart]'); if (ts) { const [k, i] = ts.dataset.tstart.split(':').map(Number); startTimer(k, i, ts); return; }
+  const tt = t.closest('[data-ttop]'); if (tt) { const v = tt.dataset.ttop; return v === 'sheet' ? showTimers() : startTimer(S.i, +v, tt); }
   const tab = t.closest('[data-tab]'); if (tab) return showIngs(tab.dataset.tab);
   const lk = t.closest('[data-link]'); if (lk) return showLinked(lk.dataset.link);
   const tk = t.closest('[data-tick]'); if (tk) return toggleTick(tk.dataset.tick);

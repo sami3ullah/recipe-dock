@@ -12,12 +12,18 @@
   re-animation, setting amount and unit without opening a menu, and better review, visibility, home and
   desktop screens.
 
-  Round 3 is E only. The open question is how to add an Ingredient with its amount and unit in one go,
-  so there are two composers, switchable with ?variant= (or the [ ] keys):
-  - E1 Amount row:    a "- 1 +" stepper and a strip of unit chips sit above the name field.
-  - E2 One-line form: quantity box, unit button and name side by side, like a shopping list; the unit
-                      button opens a grid of units (and fractions) inside the composer, not a sheet.
-  In both, typing "250 g chicken" fills the amount and unit controls as you type.
+  Round 3 was E only, with two ingredient composers. The owner picked E1 (amount row) and asked for:
+  errors only after Continue/Publish and right where the problem is, no helper subtitles, calmer yield
+  and time screens (no - / + for time), units as a dropdown, fractions without opening the editor,
+  a plain ingredient list, one accent colour, a cleaner step editor, smaller tags and a nicer tag input,
+  and more variants for editing an ingredient.
+
+  Round 4 variants (?variant= or the [ ] keys):
+  - E1a Dropdowns:          Amount and Unit dropdowns (fractions are in the Amount list). Edit in a sheet.
+  - E1b Stepper + fraction: "- 2 +" for the whole number, a Fraction dropdown and a Unit dropdown. Sheet.
+  - E1c Edit in place:      E1a's controls, but tapping an ingredient or step opens it inside the list.
+  Typing "250 g chicken" still fills the amount and unit as you type. Recipe-wide tips moved to the
+  steps screen; "Finishing touches" became "Photo and tags".
 
   Other switches: ?mode=new|import|edit  ?orig=drawer|top  ?device=phone|desktop  "Other device saves".
   Assumptions to confirm: Drafts save automatically; a Published Recipe has an explicit Save. The Original
@@ -27,12 +33,12 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>PROTOTYPE - Recipe editor (round 3)</title>
+<title>PROTOTYPE - Recipe editor (round 4)</title>
 <style>
   :root {
     --bg: #faf6f0; --surface: #fff; --sunken: #f3ede5; --line: #efe7dc; --line-strong: #e2d6c7;
     --ink: #2a221c; --ink-2: #4a3f36; --muted: #8b7d71; --faint: #b9ab9e;
-    --accent: #c2491d; --accent-2: #e8833a; --soft: #fcebdc; --soft-2: #fff7f0;
+    --accent: #b4471f; --accent-2: #b4471f; --soft: #f8e6da; --soft-2: #fdf5ef;
     --amber: #96590a; --amber-bg: #fff4dd; --amber-line: #f0c36a; --bad: #b4372a; --ok: #4f8a4a; --ok-bg: #e8f2e3;
     --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
     --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.3, 1.25, .5, 1);
@@ -84,7 +90,7 @@
   .eprog .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--accent)); border-radius: 3px; transition: width .5s var(--ease); }
 
   /* ---------- question header ---------- */
-  .eq { padding: 26px 2px 4px; }
+  .eq { padding: 26px 2px 2px; }
   .eq h1 { font: 600 30px/1.15 var(--serif); margin: 0; letter-spacing: -.01em; }
   .eq p { color: var(--muted); margin: 10px 0 0; font-size: 15.5px; line-height: 1.5; }
 
@@ -93,8 +99,18 @@
   .flabel { display: flex; align-items: baseline; gap: 6px; font-size: 14px; font-weight: 650; color: var(--ink-2); margin: 0 2px 8px; }
   .flabel i { font-style: normal; font-weight: 500; color: var(--faint); font-size: 13px; }
   .inp { display: block; width: 100%; border: 0; outline: none; background: var(--surface); border-radius: 16px; padding: 14px 16px; font-size: 16px; box-shadow: inset 0 0 0 1.5px var(--line-strong); transition: box-shadow .2s; }
-  .inp:focus { box-shadow: inset 0 0 0 2px var(--accent-2), 0 0 0 4px #e8833a1f; }
-  .inp.lg { font: 600 21px/1.3 var(--serif); padding: 16px; }
+  .inp:focus { box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 4px #b4471f1a; }
+  .inp.lg { font-weight: 600; }
+  .inp.lg::placeholder { font-weight: 400; }
+  .inp.bad, .cin.bad, .sel.bad { box-shadow: inset 0 0 0 2px var(--bad) !important; }
+  .err { display: flex; align-items: flex-start; gap: 6px; color: var(--bad); font-size: 14px; font-weight: 600; margin: 8px 2px 0; line-height: 1.35; }
+  .err svg { margin-top: 1px; }
+  button.err { width: calc(100% - 4px); text-align: left; padding: 2px 0; }
+  .err span:not(.fx) { flex: 1; }
+  .err .fx { text-decoration: underline; text-underline-offset: 3px; }
+  .composer > .err { margin: 0 4px 10px; }
+  .hint { color: var(--muted); font-size: 13.5px; margin: 6px 2px 0; }
+  .none { color: var(--muted); font-size: 14.5px; }
   textarea.inp { resize: none; line-height: 1.5; overflow: hidden; }
   .fcnt { text-align: right; font-size: 12px; color: var(--faint); margin: 6px 4px 0; min-height: 17px; }
   .fcnt.over { color: var(--bad); font-weight: 650; }
@@ -103,7 +119,7 @@
   .chips.center { justify-content: center; }
   .chip { display: inline-flex; align-items: center; gap: 6px; padding: 9px 15px; border-radius: 99px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); font-size: 15px; color: var(--ink-2); white-space: nowrap; transition: background .2s, color .2s, transform .12s; }
   .chip:active { transform: scale(.96); }
-  .chip.on { background: var(--ink); color: #fff; box-shadow: none; }
+  .chip.on { background: var(--accent); color: #fff; box-shadow: none; }
   .chip.add { color: var(--accent); background: var(--soft-2); box-shadow: inset 0 0 0 1.5px #f2cfb2; }
   .chip.sugg { color: var(--amber); background: var(--amber-bg); box-shadow: inset 0 0 0 1.5px var(--amber-line); }
   .rnd { width: 58px; height: 58px; border-radius: 29px; background: var(--surface); box-shadow: var(--sh), inset 0 0 0 1px var(--line); font-size: 28px; display: grid; place-items: center; color: var(--ink); flex: none; transition: transform .12s; }
@@ -145,7 +161,7 @@
   .sli.flg { box-shadow: var(--sh), inset 3px 0 0 var(--amber-line); }
   .sli .tx { flex: 1; min-width: 0; font-size: 15.5px; line-height: 1.5; }
   .sli .go { margin-top: 3px; }
-  .num { flex: none; width: 26px; height: 26px; border-radius: 13px; background: var(--ink); color: #fff; font: 700 12.5px/26px system-ui; text-align: center; }
+  .num { flex: none; width: 26px; height: 26px; border-radius: 13px; background: var(--soft); color: var(--accent); font: 700 13px/26px system-ui; text-align: center; }
   .stip { display: flex; gap: 6px; align-items: flex-start; margin-top: 6px; font-size: 13.5px; color: var(--muted); }
   .stip.warn { color: #a85a10; }
   .stip svg { margin-top: 2px; }
@@ -161,7 +177,7 @@
   .ustrip { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
   .ustrip::-webkit-scrollbar { display: none; }
   .uchip { flex: none; padding: 0 13px; height: 38px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); font-size: 14.5px; font-weight: 550; color: var(--ink-2); transition: background .15s, color .15s; }
-  .uchip.on { background: var(--ink); color: #fff; box-shadow: none; }
+  .uchip.on { background: var(--accent); color: #fff; box-shadow: none; }
   .uchip.fr { color: var(--accent); }
   .crow { display: flex; gap: 8px; align-items: flex-end; }
   .cin { flex: 1; min-width: 0; height: 50px; border: 0; outline: none; border-radius: 16px; background: var(--sunken); padding: 0 16px; font-size: 16px; transition: box-shadow .2s, background .2s; }
@@ -189,29 +205,29 @@
   .navrow { display: flex; gap: 12px; align-items: center; }
   .back { width: 56px; height: 56px; border-radius: 28px; background: var(--surface); box-shadow: var(--sh), inset 0 0 0 1.5px var(--line-strong); display: grid; place-items: center; flex: none; transition: transform .12s; }
   .back:active { transform: scale(.94); background: var(--sunken); }
-  .next { flex: 1; height: 56px; border-radius: 28px; background: var(--ink); color: #fff; font-weight: 650; font-size: 16.5px; display: flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 8px 20px #2a221c30; transition: transform .12s, background .2s; padding: 0 22px; white-space: nowrap; }
+  .next { flex: 1; height: 56px; border-radius: 28px; background: var(--accent); color: #fff; font-weight: 650; font-size: 16.5px; display: flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 8px 20px #b4471f38; transition: transform .12s, background .2s; padding: 0 22px; white-space: nowrap; }
   .next:active { transform: scale(.98); }
   .next.pub { background: var(--accent); box-shadow: 0 8px 20px #c2491d40; }
-  .next.off { background: #ddd2c5; box-shadow: none; }
+  .next.off { background: #ddd2c5; box-shadow: none; color: #fff; }
   .why { text-align: center; font-size: 13.5px; color: var(--muted); margin: 0 0 10px; transition: color .2s; }
   .why.hot { color: var(--accent); font-weight: 650; }
   .shake { animation: shake .42s; }
   @keyframes shake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
 
   /* ---------- extras ---------- */
-  .drop { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 22px 16px; border-radius: 22px; border: 2px dashed var(--line-strong); background: var(--surface); cursor: pointer; text-align: center; margin-top: 22px; }
+  .drop { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 20px 16px 24px; border-radius: 22px; border: 2px dashed var(--line-strong); background: var(--surface); cursor: pointer; text-align: center; margin-top: 22px; }
   .drop svg.art { width: 120px; height: 90px; }
   .drop b { font-size: 16.5px; margin-top: 4px; }
   .drop small { color: var(--muted); font-size: 13.5px; max-width: 270px; }
-  .drop .btnlike { margin-top: 12px; background: var(--ink); color: #fff; border-radius: 99px; padding: 10px 18px; font-weight: 650; font-size: 14px; display: inline-flex; gap: 7px; align-items: center; }
-  .drop input, .photo input, .pc input { display: none; }
+    .drop input, .photo input, .pc input { display: none; }
   .photo { position: relative; height: 210px; border-radius: 22px; overflow: hidden; margin-top: 22px; display: grid; place-items: center; cursor: pointer; }
   .photo img, .pc img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .photo svg.food { width: 130px; height: 130px; filter: drop-shadow(0 12px 16px #0002); }
   .photo .chg, .pc .chg { position: absolute; right: 12px; bottom: 12px; background: #fffffff0; border-radius: 99px; padding: 8px 13px; font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 8px #0002; }
-  .sect { margin-top: 30px; }
+  .sect { margin-top: 28px; }
+  .sect .sh { margin-bottom: 10px !important; }
   .sect .sh { display: flex; align-items: center; gap: 8px; margin: 0 2px; }
-  .sect .sh b { font: 600 20px var(--serif); }
+  .sect .sh b { font-size: 16px; font-weight: 650; }
   .sect .sh i { font-style: normal; color: var(--faint); font-size: 13px; }
   .sect .sd { color: var(--muted); font-size: 14.5px; margin: 4px 2px 12px; }
   .tagin { border: 0; outline: none; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); border-radius: 99px; padding: 9px 15px; font-size: 15px; width: 150px; }
@@ -230,13 +246,13 @@
 
   /* ---------- review ---------- */
   .prev { background: var(--surface); border-radius: 24px; box-shadow: var(--sh); overflow: hidden; margin-top: 18px; }
-  .pc { height: 180px; display: grid; place-items: center; position: relative; cursor: pointer; }
+  .pc { height: 168px; display: grid; place-items: center; position: relative; cursor: pointer; }
   .pc.empty { background: repeating-linear-gradient(135deg, #f7f0e7 0 12px, #f2e9dd 12px 24px); }
   .pc svg.food { width: 124px; height: 124px; filter: drop-shadow(0 12px 16px #0002); }
-  .pc .addph { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--muted); font-weight: 600; font-size: 14px; }
+  .pc .addph { display: flex; align-items: center; gap: 8px; color: var(--accent); font-weight: 650; font-size: 15px; background: #fff; padding: 10px 16px; border-radius: 99px; box-shadow: var(--sh); }
   .pc .addph .ci { width: 50px; height: 50px; border-radius: 25px; background: #fff; color: var(--accent); display: grid; place-items: center; box-shadow: var(--sh); }
   .pb { padding: 16px 18px 18px; }
-  .pb h2 { font: 600 25px/1.2 var(--serif); margin: 0; }
+  .pb h2 { font: 600 24px/1.2 var(--serif); margin: 0; flex: 1; }
   .pb h2.ph { color: var(--faint); }
   .pb .pd { color: var(--ink-2); margin-top: 6px; font-size: 15px; }
   .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
@@ -246,14 +262,13 @@
   .rh { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
   .rh h3 { font: 600 19px var(--serif); margin: 0; flex: 1; display: flex; align-items: baseline; gap: 8px; }
   .rh h3 .c { color: var(--muted); font: 500 14px system-ui; }
-  .editb { display: inline-flex; align-items: center; gap: 5px; padding: 8px 13px; border-radius: 99px; background: var(--soft); color: var(--accent); font-weight: 650; font-size: 13.5px; }
-  .editb:active { background: #f8dcc4; }
-  .rli { display: flex; gap: 12px; padding: 9px 0; font-size: 15px; align-items: baseline; }
+  .editb { flex: none; padding: 6px 2px 6px 10px; color: var(--accent); font-weight: 650; font-size: 15px; }
+  .rli { padding: 9px 0; font-size: 15px; }
   .rli + .rli { border-top: 1px solid var(--line); }
-  .rli .q { flex: none; width: 80px; color: var(--accent); font-weight: 650; font-size: 14px; }
+  .rli.none { color: var(--muted); }
   .rli .q.none { color: var(--faint); font-weight: 400; }
   .rli small { color: var(--muted); }
-  .rli.sec { color: var(--accent); font: 600 14.5px var(--serif); padding-top: 14px; }
+  .rli.sec { color: var(--muted); font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding-top: 14px; }
   .rli.flgr { background: linear-gradient(90deg, #fff4dd, #fff0 80%); box-shadow: -10px 0 0 #fff4dd, -13px 0 0 var(--amber-line); }
   .rst { display: flex; gap: 12px; padding: 10px 0; font-size: 15px; align-items: flex-start; }
   .rst + .rst { border-top: 1px solid var(--line); }
@@ -262,7 +277,7 @@
   .flagban { display: flex; gap: 12px; align-items: center; background: var(--amber-bg); border-radius: 20px; padding: 14px 14px 14px 16px; margin-top: 14px; box-shadow: inset 0 0 0 1px #f3d79a; }
   .flagban .fi { width: 40px; height: 40px; border-radius: 20px; background: #fff; color: var(--amber); display: grid; place-items: center; flex: none; }
   .flagban .t { flex: 1; } .flagban b { display: block; font-size: 15px; } .flagban small { color: #7a5a2a; font-size: 13px; display: block; line-height: 1.35; }
-  .flagban button { flex: none; background: var(--ink); color: #fff; border-radius: 99px; padding: 10px 14px; font-weight: 650; font-size: 13.5px; }
+  .flagban button { flex: none; background: var(--accent); color: #fff; border-radius: 99px; padding: 10px 14px; font-weight: 650; font-size: 13.5px; }
   .stpill { font-size: 12.5px; font-weight: 700; padding: 4px 10px; border-radius: 99px; white-space: nowrap; }
   .stpill.bad { background: var(--amber-bg); color: var(--amber); }
   .stpill.ok { background: var(--ok-bg); color: var(--ok); }
@@ -290,7 +305,7 @@
   .glist .gh { font-size: 13.5px; font-weight: 650; color: var(--ink-2); margin: 0 2px 4px; }
   .grow { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 2px; }
   .grow + .grow { border-top: 1px solid var(--line); }
-  .av { width: 38px; height: 38px; border-radius: 19px; display: grid; place-items: center; font-weight: 700; font-size: 14px; color: #fff; flex: none; }
+  .av { width: 38px; height: 38px; border-radius: 19px; display: grid; place-items: center; font-weight: 700; font-size: 13px; color: var(--ink-2); background: var(--sunken); flex: none; }
   .grow .t { flex: 1; } .grow small { display: block; color: var(--muted); font-size: 13px; }
   .cbox { width: 24px; height: 24px; border-radius: 8px; box-shadow: inset 0 0 0 2px var(--line-strong); display: grid; place-items: center; color: #fff; flex: none; transition: background .2s; }
   .cbox.on { background: var(--accent-2); box-shadow: none; }
@@ -315,7 +330,7 @@
   .fcall .fn { font-size: 14px; color: var(--ink-2); }
   .fcall .fb { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
   .fcall .fb button { border-radius: 99px; padding: 9px 14px; font-size: 14px; font-weight: 650; background: #fff; display: inline-flex; align-items: center; gap: 6px; }
-  .fcall .fb button.pri { background: var(--ink); color: #fff; }
+  .fcall .fb button.pri { background: var(--accent); color: #fff; }
 
   /* ---------- sheets ---------- */
   #ov { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
@@ -352,9 +367,9 @@
   .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 12px; background: #fff; box-shadow: 0 1px 3px #0003; transition: left .2s var(--ease); }
   .switch.on { background: var(--accent-2); } .switch.on::after { left: 21px; }
   .btns { display: flex; gap: 8px; margin-top: 20px; }
-  .btns > button { flex: 1; height: 54px; border-radius: 27px; font-weight: 650; background: var(--surface); box-shadow: var(--sh), inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .btns > button { flex: 1; height: 56px; border-radius: 28px; font-weight: 650; background: var(--surface); box-shadow: var(--sh), inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: center; gap: 6px; }
   .btns > button.pri { background: var(--accent); color: #fff; box-shadow: none; }
-  .btns > button.dark { background: var(--ink); color: #fff; box-shadow: none; }
+  .btns > button.dark { background: var(--accent); color: #fff; box-shadow: none; }
   .btns > button.red { background: var(--bad); color: #fff; box-shadow: none; }
   .btns > button.txt { flex: 0 0 auto; box-shadow: none; background: none; color: var(--bad); padding: 0 14px; }
   .menu { background: var(--surface); border-radius: 18px; box-shadow: var(--sh); overflow: hidden; }
@@ -378,7 +393,7 @@
   .tile:active { transform: scale(.98); }
   .tile .ti { width: 42px; height: 42px; border-radius: 14px; background: var(--soft); color: var(--accent); display: grid; place-items: center; }
   .tile b { display: block; font-size: 15.5px; } .tile small { display: block; color: var(--muted); font-size: 13px; line-height: 1.3; }
-  .tile.pri { background: linear-gradient(135deg, #d0582a, #b8431b); color: #fff; }
+  .tile.pri { background: var(--accent); color: #fff; }
   .tile.pri .ti { background: #ffffff2a; color: #fff; } .tile.pri small { color: #ffe3d2; }
   .hsec { display: flex; align-items: baseline; gap: 8px; margin: 26px 22px 10px; }
   .hsec h4 { margin: 0; font: 600 20px var(--serif); }
@@ -418,6 +433,92 @@
   .tabbar div { flex: 1; text-align: center; font-size: 11px; color: var(--muted); padding: 9px 0 2px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
   .tabbar div.on { color: var(--accent); font-weight: 700; }
 
+
+  /* ---------- round 4 ---------- */
+  .ib:disabled { color: var(--line-strong); }
+  .ib.red { color: var(--bad); }
+  .pair { display: grid; grid-template-columns: auto 1fr; gap: 12px; margin-top: 26px; align-items: end; }
+  .pair.flgp { padding: 12px; margin-left: -12px; margin-right: -12px; border-radius: 18px; background: var(--amber-bg); }
+  .time-pair { grid-template-columns: 1fr 1fr; }
+  .stepper.lg { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); height: 56px; border-radius: 16px; }
+  .stepper.lg button { width: 48px; height: 56px; font-size: 24px; }
+  .stepper.lg button:disabled { color: var(--line-strong); }
+  .stepper.lg input { width: 52px; font-size: 19px; }
+  .sel { position: relative; display: flex; flex-direction: column; justify-content: center; min-width: 0; height: 50px; padding: 0 34px 0 14px; border-radius: 14px; background: var(--sunken); cursor: pointer; transition: box-shadow .2s, background .2s; }
+  .sel select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+  .sel > svg { position: absolute; right: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .sel .cap { font-size: 11px; font-weight: 650; color: var(--muted); line-height: 1.1; }
+  .sel .val { font-size: 16px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+  .sel:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+  .sel.big { height: 56px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); border-radius: 16px; }
+  .sel.big .val { font-size: 17px; }
+  .sel.auto .val, .stepper.auto input { color: var(--accent); }
+  .amts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .amts.b { grid-template-columns: auto 1fr 1fr; }
+  .amts .stepper { height: 50px; }
+  .amts .stepper button { height: 50px; width: 36px; }
+  .amts .stepper input { width: 40px; }
+  .sheet .amts, .inl .amts { margin-bottom: 0; }
+  .sheet .sel, .inl .sel { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+  .sheet .stepper, .inl .stepper { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+  .ilist { margin-top: 20px; }
+  .irow { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 14px 16px; font-size: 16px; transition: background .15s; }
+  .irow:active, .ihead:active { background: var(--sunken); }
+  .irow .t { flex: 1; min-width: 0; }
+  .irow small { display: block; color: var(--muted); font-size: 13.5px; margin-top: 1px; }
+  .irow + .irow, .ihead + .irow, .irow + .ihead, .inl + .irow, .irow + .inl, .inl + .ihead, .ihead + .inl { border-top: 1px solid var(--line); }
+  .ihead { display: block; width: 100%; text-align: left; padding: 16px 16px 8px; font-size: 12.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .ihead:first-child { padding-top: 14px; }
+  .lbtn { margin: 12px 2px 0; font-size: 14.5px; }
+  .slist { margin-top: 20px; }
+  .sli { padding: 14px 16px 14px 14px; }
+  .sli.bad { box-shadow: var(--sh), inset 0 0 0 1.5px #e9b7ae; }
+  .inl { background: var(--surface); padding: 6px 16px 14px; box-shadow: inset 3px 0 0 var(--accent); animation: pop .25s var(--ease); }
+  .slist .inl { border-radius: 18px; box-shadow: var(--sh), inset 0 0 0 2px var(--accent); padding-top: 10px; }
+  .inl .field { margin-top: 12px; }
+  .inl .setlist { box-shadow: none; border: 1.5px solid var(--line); }
+  .inlh { display: flex; align-items: center; gap: 2px; margin-bottom: 6px; }
+  .inlf { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+  .sp { flex: 1; }
+  .donebtn { height: 44px; padding: 0 22px; border-radius: 22px; background: var(--accent); color: #fff; font-weight: 650; }
+  .srow { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; min-height: 32px; }
+  .mini { display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 12px; border-radius: 99px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); color: var(--ink-2); font-size: 14px; font-weight: 600; }
+  .mini:active { background: var(--sunken); }
+  .tips { display: flex; flex-direction: column; gap: 8px; }
+  .tiprow { display: flex; align-items: flex-start; gap: 4px; background: var(--surface); border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--line); padding: 4px 4px 4px 4px; }
+  .tiprow:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+  .tiprow .tk { width: 36px; height: 36px; display: grid; place-items: center; color: var(--muted); flex: none; border-radius: 10px; }
+  .tiprow.warn .tk { color: var(--bad); }
+  .tiprow textarea { flex: 1; min-width: 0; border: 0; outline: none; resize: none; background: none; font-size: 15.5px; padding: 7px 0; line-height: 1.4; overflow: hidden; }
+  .tiprow .x { width: 36px; height: 36px; }
+  .tipadd { display: flex; gap: 8px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tchip { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px; border-radius: 99px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); font-size: 14px; color: var(--ink-2); white-space: nowrap; }
+  span.tchip { background: var(--sunken); box-shadow: none; }
+  .tchip.on { background: var(--accent); color: #fff; box-shadow: none; }
+  .tchip.on svg { opacity: .75; }
+  .tchip.new { color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--line-strong); border: 0; background: none; outline: 1.5px dashed var(--line-strong); outline-offset: -1.5px; box-shadow: none; }
+  .tchip.edit { padding: 0 3px 0 12px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--accent); }
+  .tchip.edit input { border: 0; outline: none; background: none; width: 110px; font-size: 14px; padding: 0; }
+  .tchip.edit button { width: 26px; height: 26px; border-radius: 13px; background: var(--accent); color: #fff; display: grid; place-items: center; }
+  .tsl { font-size: 13px; font-weight: 650; color: var(--muted); margin: 14px 2px 8px; }
+  .prev .rh { margin: 0; align-items: flex-start; }
+  .metal { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; color: var(--muted); font-size: 15px; }
+  .metal button { color: var(--ink-2); font-weight: 550; padding: 2px 0; }
+  .metal button.flgm { color: var(--amber); background: var(--amber-bg); border-radius: 8px; padding: 2px 8px; }
+  .rcard.badc { box-shadow: var(--sh), inset 0 0 0 1.5px #e9b7ae; }
+  .ckrow { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font-size: 15.5px; font-weight: 600; }
+  .ckrow .t { flex: 1; } .ckrow small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
+  .vlist { border-radius: 16px; border: 1.5px solid var(--line); overflow: hidden; }
+  .vrow { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 13px 14px; transition: background .2s; }
+  .vrow + .vrow { border-top: 1px solid var(--line); }
+  .vrow.on { background: var(--soft-2); }
+  .vrow .vi { width: 36px; height: 36px; border-radius: 11px; background: var(--sunken); display: grid; place-items: center; color: var(--ink-2); flex: none; }
+  .vrow.on .vi { background: var(--soft); color: var(--accent); }
+  .vrow .vt { flex: 1; min-width: 0; } .vrow b { display: block; font-size: 15.5px; } .vrow small { color: var(--muted); font-size: 13px; display: block; line-height: 1.35; }
+  .vrow.on .radio { box-shadow: inset 0 0 0 7px var(--accent); }
+  body.desktop .amts { max-width: 420px; }
+
   /* ---------- desktop ---------- */
   body.desktop .top, body.desktop .eprog, body.desktop .nav, body.desktop .composer, body.desktop .wrap { max-width: 720px; width: 100%; margin-left: auto; margin-right: auto; }
   body.desktop .withorig .top, body.desktop .withorig .eprog { max-width: none; }
@@ -450,7 +551,7 @@
 <div id="toast"></div>
 <script>
 /* ================= constants ================= */
-const VARIANTS = { E1: 'Amount row', E2: 'One-line form' };
+const VARIANTS = { E1a: 'Dropdowns', E1b: 'Stepper + fraction', E1c: 'Edit in place' };
 const MODES = { new: 'New Recipe', import: 'Import review', edit: 'Edit Published' };
 const ORIGS = { drawer: 'Original: drawer', top: 'Original: on top' };
 const DEVICES = { phone: 'Phone', desktop: 'Desktop' };
@@ -464,12 +565,14 @@ const UNIT_ALIAS = {};
  ['bunch', 'bunch bunches'], ['sprig', 'sprig sprigs'], ['handful', 'handful handfuls']]
   .forEach(([u, a]) => a.split(' ').forEach(w => (UNIT_ALIAS[w] = u)));
 UNIT_ALIAS['fl oz'] = 'fl oz';
-const TIMES = [15, 30, 45, 60, 75, 90, 105, 120, 999];
-const TIME_CHIPS = [15, 30, 45, 60, 90, 120, 999];
+const HOURS = [...Array(25).keys()];
+const MINS = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+const AMTS = [.25, 1 / 3, .5, 2 / 3, .75, 1, 1.25, 4 / 3, 1.5, 5 / 3, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30, 40, 50, 60, 75, 80, 100, 120, 125, 150, 175, 200, 250, 300, 350, 400, 450, 500, 600, 700, 750, 800, 900, 1000];
+const FRACS = [[0, ''], [.25, '¼'], [1 / 3, '⅓'], [.5, '½'], [2 / 3, '⅔'], [.75, '¾']];
 const NOUNS = ['servings', 'pieces', 'sandwiches', 'pizzas', 'jars', 'loaves', 'cups'];
 const SING = { servings: 'serving', pieces: 'piece', sandwiches: 'sandwich', pizzas: 'pizza', jars: 'jar', loaves: 'loaf', cups: 'cup', parathas: 'paratha' };
 const SUGGESTED_TAGS = ['breakfast', 'lunchbox', 'dinner', 'dessert', 'vegetarian', 'quick', 'baking', 'snack'];
-const GROUPS = [{ n: 'Khan family', m: 14, c: '#c2491d' }, { n: 'Uni friends', m: 9, c: '#4f8a4a' }, { n: 'Sunday bakers', m: 23, c: '#7a5fa8' }];
+const GROUPS = [{ n: 'Khan family', m: 14 }, { n: 'Uni friends', m: 9 }, { n: 'Sunday bakers', m: 23 }];
 const LINKABLE = [['Garlic mayo', 'Your recipe'], ['Soft white bread', 'Your recipe'], ['Green chutney', 'By Khala, in Khan family'], ['Secret tomato pizza sauce', 'Your recipe']];
 const FR = [[1 / 8, '⅛'], [1 / 4, '¼'], [1 / 3, '⅓'], [1 / 2, '½'], [2 / 3, '⅔'], [3 / 4, '¾']];
 const FRMAP = { '½': .5, '⅓': 1 / 3, '⅔': 2 / 3, '¼': .25, '¾': .75, '⅛': .125 };
@@ -481,7 +584,8 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 let uidN = 1; const nid = p => p + (uidN++);
 const sv = (d, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24">${d}</svg>`;
 const ico = {
-  back: sv('<path d="M15 18l-6-6 6-6"/>', 'lg'), close: sv('<path d="M6 6l12 12M18 6L6 18"/>'), more: sv('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>'),
+  back: sv('<path d="M15 18l-6-6 6-6"/>', 'lg'), close: sv('<path d="M6 6l12 12M18 6L6 18"/>'), closeS: sv('<path d="M7 7l10 10M17 7L7 17"/>', 'xs'),
+  alert: sv('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.8v5M12 16.2v.1"/>', 'sm'), more: sv('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>'),
   check: sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 'xs'), plus: sv('<path d="M12 5v14M5 12h14"/>', 'sm'), plusB: sv('<path d="M12 5v14M5 12h14"/>', 'lg'),
   cam: sv('<path d="M4 8.5h3l1.8-2.5h6.4L17 8.5h3V19H4z"/><circle cx="12" cy="13.3" r="3.3"/>'), camS: sv('<path d="M4 8.5h3l1.8-2.5h6.4L17 8.5h3V19H4z"/><circle cx="12" cy="13.3" r="3.3"/>', 'sm'),
   flag: sv('<path d="M5 21V4h11l-2 4 2 4H5"/>', 'sm'), clock: sv('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', 'sm'), bowl: sv('<path d="M3.5 11h17a8.5 8.5 0 0 1-17 0zM9 7.5c0-1.6 1.6-1.6 1.6-3.5M13.5 7.5c0-1.6 1.6-1.6 1.6-3.5"/>', 'sm'),
@@ -621,8 +725,7 @@ const usesOf = (R, st) => (st.uses ?? autoUses(R, st)).filter(id => R.items.some
 const ingById = (R, id) => R.items.find(i => i.id === id);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const nounFor = (n, w) => n === 1 ? (SING[w] || w.replace(/s$/, '')) : w;
-function timeText(v) { if (v == null) return ''; if (v === 999) return 'Over 2 h'; if (v < 60) return v + ' min'; const h = Math.floor(v / 60), m = v % 60; return h + ' h' + (m ? ' ' + m : ''); }
-function timeBig(v) { if (v === 999) return `2+<small>h</small>`; if (v < 60) return `${v}<small>min</small>`; const h = Math.floor(v / 60), m = v % 60; return `${h}<small>h</small>${m ? `${m}<small>min</small>` : ''}`; }
+function timeText(v) { if (!v) return ''; if (v < 60) return v + ' min'; const h = Math.floor(v / 60), m = v % 60; return h + ' h' + (m ? ' ' + m + ' min' : ''); }
 const yieldText = r => r.yieldN ? `${r.yieldN} ${nounFor(r.yieldN, r.yieldNoun)}` : '';
 
 /* ================= recipes ================= */
@@ -716,14 +819,14 @@ const S = {
   screen: 'editor', recipes: [], cur: null, sheet: null, sheetNew: false, eq: 0, eBack: false, anim: null, newId: null,
   flagOpen: null, origOpen: false, zoom: 1, origHi: null, saving: false, stale: false, showDeleted: false, showOk: false,
   importing: null, lastVis: { vis: 'group', groups: ['Khan family'] }, pv: null,
-  comp: '', cq: '1', cu: '', uOpen: false, compS: '', nounOther: false, allIngs: false, allSteps: false,
+  comp: '', cq: '1', cu: '', compS: '', nounOther: false, allIngs: false, allSteps: false, err: {}, showErr: false, inl: null, tagEdit: false,
   deleted: [{ R: Object.assign(base(), { title: 'Test pancakes', cover: { art: 'pancakes', h1: '#f8e6c4', h2: '#e8c48a' } }), days: 23 }],
 };
 const R = () => S.recipes.find(r => r.id === S.cur);
 const curId = () => E_SCREENS[S.eq];
 function resetNav() {
   const r = R();
-  S.flagOpen = null; S.pv = null; S.comp = ''; S.cq = '1'; S.cu = ''; S.uOpen = false; S.compS = ''; S.eBack = false; S.nounOther = false; S.allIngs = false; S.allSteps = false;
+  S.flagOpen = null; S.pv = null; S.comp = ''; S.cq = '1'; S.cu = ''; S.compS = ''; S.eBack = false; S.nounOther = false; S.allIngs = false; S.allSteps = false; S.err = {}; S.showErr = false; S.inl = null; S.tagEdit = false;
   S.eq = r && (r.fromImport || r.status === 'published') ? E_SCREENS.indexOf('review') : 0;
 }
 function setupMode() {
@@ -741,7 +844,7 @@ function checks(r) {
   const { ings, steps } = liveOf(r), out = [], t = r.title.trim();
   out.push({ id: 'title', ok: !!t && t.length <= 80, okL: 'Has a name', bad: !t ? 'Give it a name' : `Shorten the name (${t.length}/80)`, target: 'title' });
   out.push({ id: 'yield', ok: !!r.yieldN && r.yieldN >= 1 && r.yieldN <= 99 && !!r.yieldNoun.trim(), okL: 'Says how much it makes', bad: 'Say how much it makes', target: 'yield' });
-  out.push({ id: 'time', ok: r.time != null, okL: 'Has a Total Time', bad: 'Pick a Total Time', target: 'time' });
+  out.push({ id: 'time', ok: !!r.time, okL: 'Has a Total Time', bad: 'Pick a Total Time', target: 'time' });
   const noName = ings.find(i => !i.name.trim());
   out.push({ id: 'ings', ok: ings.length > 0 && !noName, okL: 'Has ingredients', bad: !ings.length ? 'Add at least one ingredient' : 'An ingredient has no name', target: noName ? 'i:' + noName.id : 'ings' });
   const li = r.steps.findIndex(s => s.text.trim().length > 250);
@@ -756,11 +859,12 @@ function checks(r) {
 const failing = r => checks(r).filter(c => !c.ok);
 /* what a screen needs before Continue lets you through */
 function gate(r, id) {
-  if (id === 'name') { const t = r.title.trim(); return !t ? 'Give your recipe a name to continue' : t.length > 80 ? 'Keep the name under 80 characters' : r.desc.length > 200 ? 'Keep the description under 200 characters' : null; }
-  if (id === 'yield') return r.yieldN >= 1 && r.yieldN <= 99 && r.yieldNoun.trim() ? null : 'Say what you are counting, e.g. servings';
-  if (id === 'time') return r.time != null ? null : 'Pick a Total Time';
-  if (id === 'ings') { const { ings } = liveOf(r); return !ings.length ? 'Add at least one ingredient to continue' : ings.some(i => !i.name.trim()) ? 'An ingredient has no name' : null; }
-  if (id === 'steps') { const { steps } = liveOf(r), li = r.steps.findIndex(s => s.text.trim().length > 250); return !steps.length ? 'Add at least one step to continue' : li >= 0 ? `Step ${li + 1} is too long. Tap it to split it.` : null; }
+  const G = (k, m) => ({ k, m });
+  if (id === 'name') { const t = r.title.trim(); return !t ? G('title', 'Give your recipe a name') : t.length > 80 ? G('title', 'Keep the name under 80 characters') : r.desc.length > 200 ? G('desc', 'Keep the description under 200 characters') : null; }
+  if (id === 'yield') return !(r.yieldN >= 1 && r.yieldN <= 99) ? G('yield', 'Pick a number from 1 to 99') : !r.yieldNoun.trim() ? G('yield', 'Say what you are counting, e.g. bowls') : null;
+  if (id === 'time') return r.time ? null : G('time', 'Pick how long it takes');
+  if (id === 'ings') { const { ings } = liveOf(r); return !ings.length ? G('ings', 'Add at least one ingredient') : ings.some(i => !i.name.trim()) ? G('ings', 'An ingredient has no name') : null; }
+  if (id === 'steps') { const { steps } = liveOf(r), li = r.steps.findIndex(s => s.text.trim().length > 250); return !steps.length ? G('steps', 'Add at least one step') : li >= 0 ? G('t:' + r.steps[li].id, `Step ${li + 1} is too long`) : null; }
   return null;
 }
 function flagAlive(r, k) {
@@ -807,7 +911,7 @@ function focusK(k, atEnd = true) {
 }
 const SLOTS = {
   stt: () => sttInner(), tr: () => trInner(), nav: () => navInner(), eprog: () => eprogInner(),
-  tcnt: () => cntInner(R().title.trim().length, 80, 60), dcnt: () => cntInner(R().desc.length, 200, 0), ysent: () => ysentInner(), sc: id => stepCountInner(id),
+  tcnt: () => cntInner(R().title.trim().length, 80, 60), dcnt: () => cntInner(R().desc.length, 200, 150), sc: id => stepCountInner(id),
 };
 function soft() { $$('[data-slot]').forEach(e => { const [n, arg] = e.dataset.slot.split('|'); const h = SLOTS[n]; if (h) { const v = h(arg); if (e.innerHTML !== v) e.innerHTML = v; } }); }
 const slot = (n, arg, tag = 'div', cls = '') => `<${tag} data-slot="${n}${arg != null ? '|' + arg : ''}" class="${cls}">${SLOTS[n](arg)}</${tag}>`;
@@ -836,15 +940,12 @@ function navInner() {
   const showBack = id === 'review' ? !(r.fromImport || r.status === 'published') : S.eq > 0 || S.eBack;
   const back = showBack ? `<button class="back" data-a="${backA}" aria-label="Back">${ico.back}</button>` : '';
   if (id === 'review') return `<div class="navrow">${back}${pubButton(r)}</div>`;
-  const why = gate(r, id);
-  const label = S.eBack ? 'Done' : id === 'extras' && !r.cover && !r.tags.length && !r.tips.length ? 'Skip for now' : id === 'extras' ? 'Look it over' : 'Continue';
-  return `${why ? `<div class="why">${why}</div>` : ''}<div class="navrow">${back}<button class="next ${why ? 'off' : ''}" data-a="eNext">${label} ${ico.chevR}</button></div>`;
+  const label = S.eBack ? 'Done' : id === 'extras' && !r.cover && !r.tags.length ? 'Skip for now' : 'Continue';
+  return `<div class="navrow">${back}<button class="next" data-a="eNext">${label}</button></div>`;
 }
 function pubButton(r) {
-  const bad = failing(r);
-  if (r.status === 'published') return r.dirty ? `<button class="next pub" data-a="save">Save changes</button>` : `<button class="next off" data-a="noop">All changes saved</button>`;
-  if (bad.length) return `<button class="next off" data-a="pubBlocked">Fix ${plural(bad.length, 'thing')} to publish</button>`;
-  return `<button class="next pub" data-a="publish">${esc(pubLabel(S.pv || pvInit(r)))}</button>`;
+  if (r.status === 'published') return r.dirty ? `<button class="next" data-a="save">Save changes</button>` : `<button class="next off" data-a="noop">All changes saved</button>`;
+  return `<button class="next" data-a="publish">${esc(pubLabel(S.pv || pvInit(r)))}</button>`;
 }
 function wrapOrig(r, top, scroll, bottom) {
   const desk = S.device === 'desktop', show = r.fromImport;
@@ -864,183 +965,208 @@ function editor() {
   return `<div class="scr ${r.fromImport ? 'withorig' : ''}">${wrapOrig(r, top, scroll, bottom)}</div>`;
 }
 const head = (h, p) => `<div class="eq"><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div>`;
-const flagUI = k => isFlag(k) ? (S.flagOpen === k ? fcallBody(k) : `<div style="text-align:center;margin-top:14px"><button class="ftag" style="font-size:13px;padding:6px 12px" data-a="flagToggle" data-key="${k}">${ico.flag} The import guessed this. Check it</button></div>`) : '';
+const flagUI = k => isFlag(k) ? (S.flagOpen === k ? fcallBody(k) : `<div style="margin-top:14px"><button class="ftag" style="font-size:13px;padding:6px 12px" data-a="flagToggle" data-key="${k}">${ico.flag} The import guessed this. Check it</button></div>`) : '';
+/* an error shows only after Continue or Publish was pressed, right under the thing that is wrong */
+const errLine = m => m ? `<div class="err">${ico.alert}<span>${esc(m)}</span></div>` : '';
+const errOf = k => S.err[k] || '';
+/* a native select dressed as a field: the phone shows its own picker wheel */
+const selBox = (cap, val, select, cls = '') => `<label class="sel ${cls}">${cap ? `<span class="cap">${cap}</span>` : ''}<span class="val">${val}</span>${ico.chevD}${select}</label>`;
+const near = (a, b) => a != null && b != null && Math.abs(a - b) < .005;
+function amtOptions(q) {
+  const list = [...AMTS]; if (q != null && !list.some(v => near(v, q))) { list.push(q); list.sort((a, b) => a - b); }
+  return `<option value="" ${q == null ? 'selected' : ''}>none</option>` + list.map(v => `<option value="${v}" ${near(v, q) ? 'selected' : ''}>${fmtOne(v)}</option>`).join('');
+}
+const unitOptions = u => [['', 'none'], ...UNITS.map(x => [x, x])].map(([v, l]) => `<option value="${v}" ${u === v ? 'selected' : ''}>${l}</option>`).join('');
+const splitQ = q => { const w = q == null ? 0 : Math.floor(q + 1e-9), f = q == null ? 0 : q - w; return { w, f: (FRACS.find(([v]) => Math.abs(v - f) < .02) || FRACS[0])[0] }; };
+/* amount and unit controls, shared by the composer ("c") and the ingredient editor (an ingredient id) */
+function amtControls(ctx, q, u, auto = {}) {
+  const unit = selBox('Unit', esc(u || 'none'), `<select data-ch="unit" data-ctx="${ctx}" aria-label="Unit">${unitOptions(u)}</select>`, `u ${auto.u ? 'auto' : ''}`);
+  if (S.variant === 'E1b') {
+    const { w, f } = splitQ(q), fl = FRACS.find(([v]) => v === f)[1];
+    return `<div class="amts b"><div class="stepper ${auto.q ? 'auto' : ''}"><button data-a="astep" data-ctx="${ctx}" data-d="-1" data-keep aria-label="Less">−</button><input data-k="aw:${ctx}" data-in="awhole" data-ctx="${ctx}" inputmode="numeric" value="${q == null ? '' : w}" placeholder="0" aria-label="Whole number"><button data-a="astep" data-ctx="${ctx}" data-d="1" data-keep aria-label="More">+</button></div>
+      ${selBox('Fraction', f ? fl : 'none', `<select data-ch="frac" data-ctx="${ctx}" aria-label="Fraction">${FRACS.map(([v, l]) => `<option value="${v}" ${v === f ? 'selected' : ''}>${v ? l : 'none'}</option>`).join('')}</select>`, `f ${auto.q ? 'auto' : ''}`)}${unit}</div>`;
+  }
+  return `<div class="amts">${selBox('Amount', q == null ? 'none' : fmtOne(q), `<select data-ch="amt" data-ctx="${ctx}" aria-label="Amount">${amtOptions(q)}</select>`, `a ${auto.q ? 'auto' : ''}`)}${unit}</div>`;
+}
 
 /* ---- screens ---- */
 function scrName(r) {
-  return head('Name your recipe', 'The name is the first thing people see. You can change it any time.') + `
+  return head('Name and describe it') + `
     <div class="field" data-j="title"><div class="flabel">Recipe name</div>
-      <input class="inp lg" data-k="title" data-in="title" value="${esc(r.title)}" placeholder="e.g. Chicken mayo sandwiches" maxlength="120" enterkeyhint="next" autocapitalize="sentences">
-      ${slot('tcnt', null, 'div', 'fcnt')}</div>
+      <input class="inp lg ${errOf('title') ? 'bad' : ''}" data-k="title" data-in="title" value="${esc(r.title)}" placeholder="e.g. Chicken mayo sandwiches" maxlength="120" enterkeyhint="next" autocapitalize="sentences">
+      ${errLine(errOf('title'))}${slot('tcnt', null, 'div', 'fcnt')}</div>
     <div class="field" data-j="desc"><div class="flabel">Description <i>optional</i></div>
-      <textarea class="inp ag" rows="3" data-k="desc" data-in="desc" maxlength="260" placeholder="Describe what this recipe is about: where it comes from, how it tastes, or when you like to make it.">${esc(r.desc)}</textarea>
-      ${slot('dcnt', null, 'div', 'fcnt')}</div>`;
+      <textarea class="inp ag ${errOf('desc') ? 'bad' : ''}" rows="3" data-k="desc" data-in="desc" maxlength="260" placeholder="Where it comes from, how it tastes, when you make it">${esc(r.desc)}</textarea>
+      ${errLine(errOf('desc'))}${slot('dcnt', null, 'div', 'fcnt')}</div>`;
 }
-function ysentInner() { const r = R(); return r.yieldN && r.yieldNoun.trim() ? `This recipe makes <b>${esc(yieldText(r))}</b>.` : 'Say what you are counting.'; }
 function scrYield(r) {
   const n = r.yieldN || 1, other = S.nounOther || !NOUNS.includes(r.yieldNoun);
-  return head('How many servings or pieces does it make?', 'Write your ingredient amounts for exactly this many. Anyone cooking it can change the number, and the amounts adjust to match.') + `
-    <div class="card ${isFlag('yield') ? 'flg' : ''}" data-j="yield">
-      <div class="ybig"><button class="rnd" data-a="yd" data-d="-1" ${n <= 1 ? 'disabled' : ''} aria-label="Fewer">−</button>
-        <input class="n" inputmode="numeric" data-k="yieldN" data-in="yieldN" data-fk="yield" value="${r.yieldN ?? ''}" aria-label="How many">
-        <button class="rnd" data-a="yd" data-d="1" aria-label="More">+</button></div>
-      <div class="ylab">What are you counting?</div>
-      <div class="chips center">${NOUNS.map(w => `<button class="chip ${!other && r.yieldNoun === w ? 'on' : ''}" data-a="noun" data-v="${w}">${nounFor(n, w)}</button>`).join('')}
-        <button class="chip ${other ? 'on' : ''}" data-a="nounOther">Something else</button></div>
-      ${other ? `<div class="field" style="margin-top:14px"><input class="inp" style="text-align:center" data-k="ynoun" data-in="yieldNoun" data-fk="yield" value="${esc(NOUNS.includes(r.yieldNoun) ? '' : r.yieldNoun)}" placeholder="e.g. parathas, bowls, cookies" maxlength="30"></div>` : ''}
-      ${slot('ysent', null, 'div', 'ysent')}${flagUI('yield')}</div>`;
+  const sel = `<select data-ch="noun" aria-label="What you are counting">${NOUNS.map(w => `<option value="${w}" ${!other && r.yieldNoun === w ? 'selected' : ''}>${nounFor(n, w)}</option>`).join('')}<option value="__other" ${other ? 'selected' : ''}>Something else…</option></select>`;
+  return head('How many servings or pieces does it make?', 'Write the ingredient amounts for this many.') + `
+    <div class="pair ${isFlag('yield') ? 'flgp' : ''}" data-j="yield">
+      <div><div class="flabel">How many</div><div class="stepper lg"><button data-a="yd" data-d="-1" ${n <= 1 ? 'disabled' : ''} aria-label="Fewer">−</button>
+        <input inputmode="numeric" data-k="yieldN" data-in="yieldN" data-fk="yield" value="${r.yieldN ?? ''}" aria-label="How many"><button data-a="yd" data-d="1" aria-label="More">+</button></div></div>
+      <div><div class="flabel">Of what</div>${selBox('', other ? 'something else' : esc(nounFor(n, r.yieldNoun)), sel, 'big')}</div></div>
+    ${other ? `<div class="field"><div class="flabel">What are you counting?</div><input class="inp ${errOf('yield') ? 'bad' : ''}" data-k="ynoun" data-in="yieldNoun" data-fk="yield" value="${esc(NOUNS.includes(r.yieldNoun) ? '' : r.yieldNoun)}" placeholder="e.g. parathas, bowls, cookies" maxlength="30"></div>` : ''}
+    ${errLine(errOf('yield'))}${flagUI('yield')}`;
 }
 function scrTime(r) {
-  const i = TIMES.indexOf(r.time);
-  return head('How long does it take?', 'Total time from start to finish, including any cooking, chilling or resting.') + `
-    <div class="card ${isFlag('time') ? 'flg' : ''}" data-j="time">
-      <div class="ybig"><button class="rnd" data-a="td" data-d="-1" ${i <= 0 ? 'disabled' : ''} aria-label="Shorter">−</button><div class="tv">${timeBig(r.time ?? 30)}</div><button class="rnd" data-a="td" data-d="1" ${i >= TIMES.length - 1 ? 'disabled' : ''} aria-label="Longer">+</button></div>
-      <div class="ylab">Or pick one</div>
-      <div class="chips center">${TIME_CHIPS.map(v => `<button class="chip ${r.time === v ? 'on' : ''}" data-a="time" data-v="${v}">${timeText(v)}</button>`).join('')}</div>
-      ${flagUI('time')}</div>`;
+  const t = r.time || 0, h = Math.floor(t / 60), m = t % 60;
+  return head('How long does it take?', 'From start to finish, including cooking, chilling and resting.') + `
+    <div class="pair time-pair ${isFlag('time') ? 'flgp' : ''}" data-j="time">
+      <div><div class="flabel">Hours</div>${selBox('', h + ' h', `<select data-ch="hrs" aria-label="Hours">${HOURS.map(v => `<option value="${v}" ${v === h ? 'selected' : ''}>${v} h</option>`).join('')}</select>`, `big ${errOf('time') ? 'bad' : ''}`)}</div>
+      <div><div class="flabel">Minutes</div>${selBox('', m + ' min', `<select data-ch="mins" aria-label="Minutes">${MINS.map(v => `<option value="${v}" ${v === m ? 'selected' : ''}>${v} min</option>`).join('')}</select>`, `big ${errOf('time') ? 'bad' : ''}`)}</div></div>
+    ${errLine(errOf('time'))}${flagUI('time')}`;
 }
+function ingSub(it) { return [it.note ? esc(it.note) : '', it.optional ? 'optional' : '', it.link ? '↗ ' + esc(it.link) : ''].filter(Boolean).join(' · '); }
 function scrIngs(r) {
-  const list = r.items.filter(i => i.kind === 'section' || i.name.trim() || i.q != null);
-  let h = head('What goes in?', 'Add each ingredient with its amount. Tap one to change it.');
+  const list = r.items.filter(i => i.kind === 'section' || i.name.trim() || i.q != null || S.inl === i.id);
+  let h = head('What goes in?');
   if (!list.length) return h + `<div class="empty">${ART.bowl}<b>No ingredients yet</b><span>Add them one by one below, or paste a whole list at once.</span></div>`;
-  h += `<div class="lhead"><span>${plural(liveOf(r).ings.length, 'ingredient')}</span><button class="lbtn" data-a="addSec">${ico.plus} Add a section</button></div><div class="ilist" data-j="ings">`;
+  h += `<div class="ilist" data-j="ings">`;
   list.forEach(it => {
-    if (it.kind === 'section') { h += `<button class="isec2 ${S.newId === it.id ? 'enter' : ''}" data-a="eing" data-id="${it.id}" data-j="i:${it.id}">${esc(it.name) || 'Untitled section'}<span class="go">${ico.edit}</span></button>`; return; }
-    const k = 'i:' + it.id, a = amount(it);
-    const sub = [it.note ? esc(it.note) : '', it.optional ? 'optional' : '', it.link ? '↗ ' + esc(it.link) : ''].filter(Boolean).join(' · ');
-    h += `<button class="ili ${isFlag(k) ? 'flg' : ''} ${S.newId === it.id ? 'enter' : ''}" data-a="eing" data-id="${it.id}" data-j="${k}"><span class="amt ${a ? '' : 'none'}">${esc(a) || 'no amount'}</span>
-      <span class="nm">${esc(it.name) || '<span style="color:var(--bad)">No name</span>'}${sub ? `<small>${sub}</small>` : ''}</span>${isFlag(k) ? '<span class="ftag">Check</span>' : ''}<span class="go">${ico.chevR}</span></button>`;
+    if (S.variant === 'E1c' && S.inl === it.id) { h += inlEditor('ing', it); return; }
+    if (it.kind === 'section') { h += `<button class="ihead ${S.newId === it.id ? 'enter' : ''}" data-a="eing" data-id="${it.id}" data-j="i:${it.id}">${esc(it.name) || 'Untitled heading'}</button>`; return; }
+    const k = 'i:' + it.id, a = amount(it), sub = ingSub(it);
+    h += `<button class="irow ${isFlag(k) ? 'flg' : ''} ${S.newId === it.id ? 'enter' : ''}" data-a="eing" data-id="${it.id}" data-j="${k}">
+      <span class="t">${a ? esc(a) + ' ' : ''}${esc(it.name) || '<span style="color:var(--bad)">No name</span>'}${sub ? `<small>${sub}</small>` : ''}</span>${isFlag(k) ? '<span class="ftag">Check</span>' : ''}</button>`;
   });
-  return h + `</div>`;
+  return h + `</div><button class="lbtn" data-a="addSec">${ico.plus} Add a heading, like "For the sauce"</button>`;
 }
 function scrSteps(r) {
-  const list = r.steps.filter(s => s.text.trim());
-  let h = head('How do you make it?', 'One short step at a time, up to 250 characters each. Tap a step to add a tip or change it.');
+  const list = r.steps.filter(s => s.text.trim() || S.inl === s.id);
+  let h = head('How do you make it?');
   if (!list.length) return h + `<div class="empty">${ART.pot}<b>No steps yet</b><span>Write the first step below, or paste them all at once.</span></div>`;
-  h += `<div class="lhead"><span>${plural(list.length, 'step')}</span></div><div class="slist" data-j="steps">`;
+  h += `<div class="slist" data-j="steps">`;
   list.forEach(st => {
+    if (S.variant === 'E1c' && S.inl === st.id) { h += inlEditor('step', st); return; }
     const k = 't:' + st.id, n = st.text.trim().length;
-    h += `<button class="sli ${isFlag(k) ? 'flg' : ''} ${S.newId === st.id ? 'enter' : ''}" data-a="estep" data-id="${st.id}" data-j="${k}"><span class="num">${r.steps.indexOf(st) + 1}</span>
+    h += `<button class="sli ${isFlag(k) ? 'flg' : ''} ${S.newId === st.id ? 'enter' : ''} ${n > 250 ? 'bad' : ''}" data-a="estep" data-id="${st.id}" data-j="${k}"><span class="num">${r.steps.indexOf(st) + 1}</span>
       <span class="tx">${esc(st.text)}${st.tips.map(t => `<span class="stip ${t.warn ? 'warn' : ''}">${t.warn ? ico.warn : ico.bulb}${esc(t.text)}</span>`).join('')}
-      ${n > 250 ? `<span class="overt">${n}/250, too long. Tap to split</span>` : ''}</span>${isFlag(k) ? '<span class="ftag">Check</span>' : ''}<span class="go">${ico.chevR}</span></button>`;
+      ${n > 250 ? errLine(`Too long (${n}/250). Tap to split it into two steps.`) : ''}</span>${isFlag(k) ? '<span class="ftag">Check</span>' : ''}</button>`;
   });
-  return h + `</div>`;
+  h += `</div><div class="sect" data-j="rtips"><div class="sh"><b>Tips for the whole recipe</b><i>optional</i></div>${tipsEditor('recipe', r.tips)}</div>`;
+  return h;
 }
 function tipsEditor(owner, list) {
-  return list.map(t => `<div class="tipc ${t.warn ? 'warn' : ''} ${S.newId === t.id ? 'enter' : ''}"><div class="th"><div class="tseg">
-      <button class="${t.warn ? '' : 'on'}" data-a="tipkind" data-owner="${owner}" data-id="${t.id}" data-v="0">${ico.bulb} Tip</button>
-      <button class="${t.warn ? 'on' : ''}" data-a="tipkind" data-owner="${owner}" data-id="${t.id}" data-v="1">${ico.warn} Warning</button></div>
-      <button class="x" data-a="deltip" data-owner="${owner}" data-id="${t.id}" aria-label="Remove">${ico.trash}</button></div>
-    <textarea class="ag" rows="1" maxlength="200" data-k="P:${t.id}" data-in="tip" data-owner="${owner}" data-id="${t.id}" placeholder="${t.warn ? 'What mistake spoils it?' : 'Your advice'}">${esc(t.text)}</textarea></div>`).join('');
+  return `<div class="tips">${list.map(t => `<div class="tiprow ${t.warn ? 'warn' : ''} ${S.newId === t.id ? 'enter' : ''}">
+      <button class="tk" data-a="tipkind" data-owner="${owner}" data-id="${t.id}" title="${t.warn ? 'Warning. Tap to make it a Tip' : 'Tip. Tap to make it a Warning'}">${t.warn ? ico.warn : ico.bulb}</button>
+      <textarea class="ag" rows="1" maxlength="200" data-k="P:${t.id}" data-in="tip" data-owner="${owner}" data-id="${t.id}" placeholder="${t.warn ? 'A mistake that spoils it' : 'Your tip'}">${esc(t.text)}</textarea>
+      <button class="x" data-a="deltip" data-owner="${owner}" data-id="${t.id}" aria-label="Remove">${ico.close}</button></div>`).join('')}
+    <div class="tipadd"><button class="mini" data-a="addtip" data-owner="${owner}" data-warn="0">${ico.plus} Tip</button><button class="mini" data-a="addtip" data-owner="${owner}" data-warn="1">${ico.plus} Warning</button></div></div>`;
 }
 function scrExtras(r) {
   const cover = r.cover
-    ? `<label class="photo" style="${coverBg(r.cover)}">${coverInner(r.cover)}<span class="chg">${ico.camS} Change photo</span><input type="file" accept="image/*" data-ch="cover"></label>`
-    : `<label class="drop">${ART.photo}<b>Add a cover photo</b><small>A photo of the finished dish. It shows on the recipe card and at the top of the recipe.</small><span class="btnlike">${ico.camS} Choose a photo</span><input type="file" accept="image/*" data-ch="cover"></label>`;
-  const sugg = r.tagSugg.filter(t => !r.tags.includes(t));
-  const more = SUGGESTED_TAGS.filter(t => !r.tags.includes(t) && !sugg.includes(t)).slice(0, 6 - Math.min(6, sugg.length));
-  return head('Finishing touches', 'All optional. You can add or change these any time.') + cover + `
-    <div class="sect"><div class="sh"><b>Tags</b><i>up to 10</i></div><div class="sd">Short labels that help people find your recipe.</div>
-      <div class="chips">${r.tags.map(t => `<button class="chip on" data-a="untag" data-v="${esc(t)}">${esc(t)} <span style="opacity:.6">×</span></button>`).join('')}
-      ${sugg.map(t => `<button class="chip sugg" data-a="tag" data-v="${esc(t)}">${ico.plus} ${esc(t)}</button>`).join('')}
-      ${more.map(t => `<button class="chip add" data-a="tag" data-v="${t}">${ico.plus} ${t}</button>`).join('')}
-      <input class="tagin" data-k="tagin" data-in="tagin" placeholder="Your own tag" maxlength="30" enterkeyhint="done"></div>
-      ${sugg.length ? `<div class="sd" style="margin-top:10px">Amber ones were suggested by the import.</div>` : ''}</div>
-    <div class="sect"><div class="sh"><b>Tips for the whole recipe</b></div><div class="sd">Advice, or a Warning about a mistake that spoils the dish, shown before someone starts cooking. Tips for one step go on that step.</div>
-      ${tipsEditor('recipe', r.tips)}<button class="dashadd" data-a="addtip" data-owner="recipe">${ico.plus} Add a tip</button></div>`;
+    ? `<label class="photo" style="${coverBg(r.cover)}">${coverInner(r.cover)}<span class="chg">${ico.camS} Change</span><input type="file" accept="image/*" data-ch="cover"></label>`
+    : `<label class="drop">${ART.photo}<b>Add a cover photo</b><small>Tap to choose a photo of the finished dish</small><input type="file" accept="image/*" data-ch="cover"></label>`;
+  const sugg = [...r.tagSugg, ...SUGGESTED_TAGS].filter((t, i, a) => !r.tags.includes(t) && a.indexOf(t) === i).slice(0, 8);
+  const adder = S.tagEdit
+    ? `<span class="tchip edit"><input data-k="tagin" data-in="tagin" placeholder="New tag" maxlength="30" enterkeyhint="done" autocapitalize="none"><button data-a="tagAdd" data-keep aria-label="Add tag">${ico.check}</button></span>`
+    : `<button class="tchip new" data-a="tagNew">${ico.plus} New tag</button>`;
+  return head('Photo and tags') + cover + `
+    <div class="sect"><div class="sh"><b>Tags</b><i>${r.tags.length}/10</i></div>
+      <div class="tags">${r.tags.map(t => `<button class="tchip on" data-a="untag" data-v="${esc(t)}">${esc(t)} ${ico.closeS}</button>`).join('')}${adder}</div>
+      ${sugg.length ? `<div class="tsl">Suggestions</div><div class="tags">${sugg.map(t => `<button class="tchip" data-a="tag" data-v="${esc(t)}">${ico.plus} ${esc(t)}</button>`).join('')}</div>` : ''}</div>`;
 }
 /* ---- review ---- */
+const RJ = { title: 'rv:top', yield: 'rv:top', time: 'rv:top', ings: 'rv:ings', steps: 'rv:steps', cycle: 'rv:ings', orig: 'rv:orig' };
+const jOf = (c, r) => c.id === 'limits' ? (r.desc.length > 200 ? 'rv:top' : 'rv:ings') : RJ[c.id];
 function scrReview(r) {
   const { ings, steps } = liveOf(r), pub = r.status === 'published', fl = openFlags(r);
+  const errs = S.showErr ? failing(r) : [], E = j => errs.filter(c => jOf(c, r) === j).map(c => c.id === 'orig' ? errLine(c.bad) : `<button class="err" data-a="jump" data-t="${c.target}">${ico.alert}<span>${esc(c.bad)}</span><span class="fx">Fix</span></button>`).join('');
   const flt = loc => fl.filter(k => locOf(k) === loc).length;
-  let h = head(pub ? 'Your recipe' : r.fromImport ? 'Check your import' : 'Look it over', pub ? 'Tap Edit on any part to change it. Save when you are done.' : r.fromImport ? 'We read this from your original. Check the marked spots, then publish.' : 'This is how your recipe will look. Tap Edit on any part to change it.');
+  let h = head(pub ? 'Your recipe' : r.fromImport ? 'Check your import' : 'Look it over');
   const pc = r.cover ? `<label class="pc" style="${coverBg(r.cover)}">${coverInner(r.cover)}<span class="chg">${ico.camS} Change</span><input type="file" accept="image/*" data-ch="cover"></label>`
-    : `<label class="pc empty"><span class="addph"><span class="ci">${ico.cam}</span>Add a cover photo</span><input type="file" accept="image/*" data-ch="cover"></label>`;
-  h += `<div class="prev">${pc}<div class="pb"><div class="rh" style="margin:0;align-items:flex-start"><h2 class="${r.title ? '' : 'ph'}" style="flex:1">${esc(r.title) || 'Untitled recipe'}</h2><button class="editb" data-a="eGo" data-v="name">${ico.edit} Edit</button></div>
-    ${r.desc ? `<div class="pd">${esc(r.desc)}</div>` : ''}
-    <div class="meta"><button class="${flt('yield') ? 'flgm' : ''}" data-a="eGo" data-v="yield">${ico.bowl} ${esc(yieldText(r)) || 'How much?'}</button><button class="${flt('time') ? 'flgm' : ''}" data-a="eGo" data-v="time">${ico.clock} ${timeText(r.time) || 'How long?'}</button>
-    <button data-a="eGo" data-v="ings">${ico.basket} ${plural(ings.length, 'ingredient')}</button><button data-a="eGo" data-v="steps">${ico.list.replace('class="i "', 'class="i sm"')} ${plural(steps.length, 'step')}</button></div></div></div>`;
+    : `<label class="pc empty"><span class="addph">${ico.cam}Add a cover photo</span><input type="file" accept="image/*" data-ch="cover"></label>`;
+  const meta = [[yieldText(r) || 'How much?', 'yield'], [timeText(r.time) || 'How long?', 'time']].map(([t, v]) => `<button class="${flt(v) ? 'flgm' : ''}" data-a="eGo" data-v="${v}">${esc(t)}</button>`).join('<span>·</span>');
+  h += `<div class="prev" data-j="rv:top">${pc}<div class="pb"><div class="rh"><h2 class="${r.title ? '' : 'ph'}">${esc(r.title) || 'Untitled recipe'}</h2><button class="editb" data-a="eGo" data-v="name">Edit</button></div>
+    ${r.desc ? `<div class="pd">${esc(r.desc)}</div>` : ''}<div class="metal">${meta}</div>${E('rv:top')}</div></div>`;
   if (r.fromImport && fl.length) h += `<div class="flagban"><span class="fi">${ico.flag}</span><span class="t"><b>${plural(fl.length, 'spot')} to check</b><small>The import wasn't sure about these. Compare each with your original.</small></span><button data-a="nextFlag">Start</button></div>`;
-  h += checkCard(r);
+  if (r.fromImport) h += `<div class="rcard ${E('rv:orig') ? 'badc' : ''}" data-j="rv:orig"><button class="ckrow" data-a="checkOrig"><span class="box22 ${r.checkedOrig ? 'on' : ''}">${r.checkedOrig ? ico.check : ''}</span><span class="t">Checked against the original<small>${fl.length ? `${plural(fl.length, 'spot')} still to check first` : 'Tick when you have compared it'}</small></span></button>${E('rv:orig')}</div>`;
   const ishow = S.allIngs ? r.items : r.items.slice(0, 6);
-  h += `<div class="rcard"><div class="rh"><h3>Ingredients <span class="c">${ings.length}</span></h3>${flt('ings') ? `<span class="ftag">${flt('ings')} to check</span>` : ''}<button class="editb" data-a="eGo" data-v="ings">${ico.edit} Edit</button></div>
-    ${ishow.map(i => i.kind === 'section' ? `<div class="rli sec">${esc(i.name)}</div>` : !(i.name.trim() || i.q != null) ? '' : `<div class="rli ${isFlag('i:' + i.id) ? 'flgr' : ''}"><span class="q ${amount(i) ? '' : 'none'}">${esc(amount(i)) || '·'}</span><span>${esc(i.name)}${i.note ? `<small>, ${esc(i.note)}</small>` : ''}${i.optional ? ' <small>(optional)</small>' : ''}</span></div>`).join('')}
-    ${!ings.length ? '<div class="rli" style="color:var(--muted)">None yet</div>' : ''}${r.items.length > 6 ? `<button class="morebtn" data-a="allIngs">${S.allIngs ? 'Show less ' + ico.chevU : `Show all ${r.items.length} ${ico.chevD}`}</button>` : ''}</div>`;
+  h += `<div class="rcard" data-j="rv:ings"><div class="rh"><h3>Ingredients <span class="c">${ings.length}</span></h3>${flt('ings') ? `<span class="ftag">${flt('ings')} to check</span>` : ''}<button class="editb" data-a="eGo" data-v="ings">Edit</button></div>
+    ${ishow.map(i => i.kind === 'section' ? `<div class="rli sec">${esc(i.name)}</div>` : !(i.name.trim() || i.q != null) ? '' : `<div class="rli ${isFlag('i:' + i.id) ? 'flgr' : ''}">${esc(amount(i))} ${esc(i.name)}${i.note ? `<small>, ${esc(i.note)}</small>` : ''}${i.optional ? ' <small>(optional)</small>' : ''}</div>`).join('')}
+    ${!ings.length ? '<div class="rli none">None yet</div>' : ''}${r.items.length > 6 ? `<button class="morebtn" data-a="allIngs">${S.allIngs ? 'Show less ' + ico.chevU : `Show all ${r.items.length} ${ico.chevD}`}</button>` : ''}${E('rv:ings')}</div>`;
   const sshow = S.allSteps ? steps : steps.slice(0, 3);
-  h += `<div class="rcard"><div class="rh"><h3>Steps <span class="c">${steps.length}</span></h3>${flt('steps') ? `<span class="ftag">${flt('steps')} to check</span>` : ''}<button class="editb" data-a="eGo" data-v="steps">${ico.edit} Edit</button></div>
-    ${sshow.map(s => `<div class="rst ${isFlag('t:' + s.id) ? 'flgr' : ''}"><span class="num">${r.steps.indexOf(s) + 1}</span><span>${esc(s.text)}${s.text.trim().length > 250 ? ` <span class="overt">too long</span>` : ''}</span></div>`).join('')}
-    ${!steps.length ? '<div class="rst" style="color:var(--muted)">None yet</div>' : ''}${steps.length > 3 ? `<button class="morebtn" data-a="allSteps">${S.allSteps ? 'Show less ' + ico.chevU : `Show all ${steps.length} ${ico.chevD}`}</button>` : ''}</div>`;
+  h += `<div class="rcard" data-j="rv:steps"><div class="rh"><h3>Steps <span class="c">${steps.length}</span></h3>${flt('steps') ? `<span class="ftag">${flt('steps')} to check</span>` : ''}<button class="editb" data-a="eGo" data-v="steps">Edit</button></div>
+    ${sshow.map(s => `<div class="rst ${isFlag('t:' + s.id) ? 'flgr' : ''}"><span class="num">${r.steps.indexOf(s) + 1}</span><span>${esc(s.text)}</span></div>`).join('')}
+    ${!steps.length ? '<div class="rli none">None yet</div>' : ''}${steps.length > 3 ? `<button class="morebtn" data-a="allSteps">${S.allSteps ? 'Show less ' + ico.chevU : `Show all ${steps.length} ${ico.chevD}`}</button>` : ''}${E('rv:steps')}</div>`;
   const ntips = r.tips.length + r.steps.reduce((a, s) => a + s.tips.length, 0);
-  h += `<div class="rcard"><div class="rh"><h3>Tags and tips</h3><button class="editb" data-a="eGo" data-v="extras">${ico.edit} Edit</button></div>
-    <div class="chips" style="gap:6px">${r.tags.length ? r.tags.map(t => `<span class="chip" style="padding:5px 11px;font-size:13.5px">${esc(t)}</span>`).join('') : '<span style="color:var(--muted);font-size:14.5px">No Tags yet</span>'}</div>
-    <div style="color:var(--muted);font-size:14.5px;margin-top:10px">${ntips ? plural(ntips, 'tip') : 'No tips yet'}</div></div>`;
+  h += `<div class="rcard"><div class="rh"><h3>Photo, tags and tips</h3><button class="editb" data-a="eGo" data-v="extras">Edit</button></div>
+    <div class="tags">${r.tags.length ? r.tags.map(t => `<span class="tchip">${esc(t)}</span>`).join('') : '<span class="none">No tags yet</span>'}</div>
+    <div class="none" style="margin-top:8px">${ntips ? plural(ntips, 'tip') : 'No tips yet'}</div></div>`;
   const pv = S.pv || (S.pv = pvInit(r));
   h += `<div class="rcard" data-j="share"><div class="rh"><h3>Who can see it?</h3></div>${visBlock(pv)}</div>`;
   return h;
 }
-function checkCard(r) {
-  const cs = checks(r), bad = cs.filter(c => !c.ok), ok = cs.filter(c => c.ok), nfl = openFlags(r).length, pub = r.status === 'published';
-  let h = `<div class="rcard" data-j="checks"><div class="rh"><h3>${pub ? 'Publish Checks' : 'Ready to publish?'}</h3><span class="stpill ${bad.length ? 'bad' : 'ok'}">${bad.length ? `${bad.length} to fix` : 'All good'}</span></div>`;
-  bad.forEach(c => {
-    if (c.id === 'orig') h += `<button class="ck" data-a="checkOrig"><span class="box22"></span><span class="t">Checked against the original<small>${nfl ? `${plural(nfl, 'spot')} still to check first` : 'Tick when you have compared it'}</small></span></button>`;
-    else h += `<button class="ck" data-a="jump" data-t="${c.target}"><span class="ckd"></span><span class="t">${c.bad}</span><span class="fix">Fix ${ico.chevR}</span></button>`;
-  });
-  h += `<button class="ck" data-a="toggleOk"><span class="ckok">${ico.check}</span><span class="t">${bad.length ? `${ok.length} other checks pass` : `All ${cs.length} checks pass`}</span><span class="go">${S.showOk ? ico.chevU : ico.chevD}</span></button>`;
-  if (S.showOk) h += `<div class="ckl">${ok.map(c => `<span>${ico.check}${c.okL}</span>`).join('')}</div>`;
-  return h + `</div>`;
-}
 function visBlock(pv) {
-  const opt = (v, ic, l, d) => `<button class="vopt ${pv.vis === v ? 'on' : ''}" data-a="vis" data-v="${v}"><span class="vi">${ic}</span><span class="vt"><b>${l}</b><small>${d}</small></span><span class="radio"></span></button>`;
-  let h = opt('private', ico.lock, 'Private', 'Only you can see it') + opt('group', ico.people, 'Groups', 'Members of the groups you choose') + opt('public', ico.globe, 'Public', 'Every member. Search engines can show its name, photo and description.');
-  if (pv.vis !== 'private') h += `<div class="glist"><div class="gh">${pv.vis === 'public' ? 'Also show it on these group pages (optional)' : 'Choose groups'}</div>${GROUPS.map(g => `<button class="grow" data-a="grp" data-v="${g.n}"><span class="av" style="background:${g.c}">${g.n.split(' ').map(w => w[0].toUpperCase()).join('')}</span><span class="t">${g.n}<small>${g.m} members</small></span><span class="cbox ${pv.groups.includes(g.n) ? 'on' : ''}">${pv.groups.includes(g.n) ? ico.check : ''}</span></button>`).join('')}</div>`;
+  const opt = (v, ic, l, d) => `<button class="vrow ${pv.vis === v ? 'on' : ''}" data-a="vis" data-v="${v}"><span class="vi">${ic}</span><span class="vt"><b>${l}</b><small>${d}</small></span><span class="radio"></span></button>`;
+  let h = `<div class="vlist">${opt('private', ico.lock, 'Private', 'Only you')}${opt('group', ico.people, 'Groups', 'Members of the groups you pick')}${opt('public', ico.globe, 'Public', 'Every member. Search engines can show its name, photo and description.')}</div>`;
+  if (pv.vis !== 'private') h += `<div class="glist"><div class="gh">${pv.vis === 'public' ? 'Also show it on these group pages' : 'Pick groups'}</div>${GROUPS.map(g => `<button class="grow" data-a="grp" data-v="${g.n}"><span class="av">${g.n.split(' ').map(w => w[0].toUpperCase()).join('')}</span><span class="t">${g.n}<small>${g.m} members</small></span><span class="cbox ${pv.groups.includes(g.n) ? 'on' : ''}">${pv.groups.includes(g.n) ? ico.check : ''}</span></button>`).join('')}
+    ${pv.vis === 'group' && !pv.groups.length ? errLine(errOf('groups')) : ''}</div>`;
   return h;
 }
 
-/* ---- composers ---- */
-function unitChips(cls = 'uchip', act = 'cunit', cur = '') {
-  return [['', 'no unit'], ...UNITS.map(u => [u, u])].map(([v, l]) => `<button class="${cls} ${cur === v ? 'on' : ''}" data-a="${act}" data-v="${v}" data-keep>${l}</button>`).join('');
+/* ---- ingredient and step editors (in a sheet, or in place for E1c) ---- */
+function ingFields(it) {
+  const k = 'i:' + it.id;
+  if (it.kind === 'section') return `<div class="field"><div class="flabel">Heading</div><input class="inp" data-k="secn" data-in="secname" data-id="${it.id}" value="${esc(it.name)}" placeholder="e.g. For the sauce"></div><div class="hint">Groups the ingredients below it.</div>`;
+  return (isFlag(k) ? fcallBody(k, false) : '') + `
+    <div class="field"><div class="flabel">Ingredient</div><input class="inp" data-k="iname" data-in="bn" data-fk="${k}" data-id="${it.id}" value="${esc(it.name)}" autocapitalize="sentences"></div>
+    <div class="field">${amtControls(it.id, it.q, it.u)}</div>
+    <div class="field"><div class="flabel">Note <i>optional</i></div><input class="inp" data-k="inote" data-in="bnote" data-id="${it.id}" value="${esc(it.note)}" placeholder="e.g. finely chopped" maxlength="80"></div>
+    <div class="setlist"><button class="setrow" data-a="toggleOpt" data-id="${it.id}"><span class="t">Optional<small>People can leave it out</small></span><span class="switch ${it.optional ? 'on' : ''}"></span></button>
+      <button class="setrow" data-a="linkSheet" data-id="${it.id}"><span class="t">${it.link ? esc(it.link) : 'Link a recipe for it'}<small>${it.link ? 'Shows how to make it' : 'If you make it yourself, like a sauce'}</small></span><span class="go">${ico.chevR}</span></button></div>`;
 }
+function stepFields(st) {
+  const r = R(), u = usesOf(r, st), k = 't:' + st.id, over = st.text.trim().length > 250;
+  return (isFlag(k) ? fcallBody(k, false) : '') + `
+    <textarea class="inp ag ${over ? 'bad' : ''}" rows="3" data-k="stx" data-in="step" data-fk="${k}" data-id="${st.id}">${esc(st.text)}</textarea>
+    <div class="srow">${slot('sc', st.id, 'span')}${over ? `<button class="mini" data-a="split" data-id="${st.id}">${ico.split} Split in two</button>` : ''}</div>
+    <div class="field"><div class="flabel">Ingredients in this step</div><div class="tags">${r.items.filter(x => x.kind === 'ing' && x.name.trim()).map(x => `<button class="tchip ${u.includes(x.id) ? 'on' : ''}" data-a="toggleUse" data-id="${st.id}" data-ing="${x.id}">${esc(x.name)}</button>`).join('') || '<span class="none">No ingredients yet</span>'}</div></div>
+    <div class="field"><div class="flabel">Tips for this step <i>optional</i></div>${tipsEditor(st.id, st.tips)}</div>`;
+}
+function stepTools(st) {
+  const r = R(), i = r.steps.indexOf(st);
+  return `<button class="ib" data-a="moveStep" data-id="${st.id}" data-d="-1" ${i > 0 ? '' : 'disabled'} aria-label="Move up">${ico.up}</button><button class="ib" data-a="moveStep" data-id="${st.id}" data-d="1" ${i < r.steps.length - 1 ? '' : 'disabled'} aria-label="Move down">${ico.down}</button>
+    <button class="ib red" data-a="delStep" data-id="${st.id}" aria-label="Delete step">${ico.trash}</button>`;
+}
+function inlEditor(kind, x) {
+  if (kind === 'ing') return `<div class="inl" data-j="i:${x.id}">${ingFields(x)}<div class="inlf"><button class="ib red" data-a="delItem" data-id="${x.id}" aria-label="Delete">${ico.trash}</button><span class="sp"></span><button class="donebtn" data-a="inlDone">Done</button></div></div>`;
+  return `<div class="inl" data-j="t:${x.id}"><div class="inlh"><span class="num">${R().steps.indexOf(x) + 1}</span><span class="sp"></span>${stepTools(x)}</div>${stepFields(x)}<div class="inlf"><span class="sp"></span><button class="donebtn" data-a="inlDone">Done</button></div></div>`;
+}
+
+/* ---- composers ---- */
 function composerIngs() {
-  const add = `<button class="cadd off" data-a="compAdd" data-keep aria-label="Add">${ico.plusB}</button>`;
-  const name = `<input class="cin" data-k="comp" data-in="comp" value="${esc(S.comp)}" placeholder="${S.variant === 'E1' ? 'Ingredient, e.g. chicken breast' : 'Ingredient'}" enterkeyhint="send" autocapitalize="sentences" autocomplete="off">`;
-  let h;
-  if (S.variant === 'E1') {
-    h = `<div class="camt"><div class="stepper"><button data-a="cstep" data-d="-1" data-keep aria-label="Less">−</button><input data-k="cq" data-in="cq" inputmode="decimal" value="${esc(S.cq)}" placeholder="-" aria-label="Amount"><button data-a="cstep" data-d="1" data-keep aria-label="More">+</button></div>
-      <div class="ustrip" data-scroll="ustrip">${unitChips()}</div></div><div class="crow">${name}${add}</div>`;
-  } else {
-    h = (S.uOpen ? `<div class="upanel"><div class="ul">Amount</div><div class="ugrid" style="margin-bottom:10px">${['¼', '⅓', '½', '¾', '1', '2', '3', '4', '5', '6'].map(v => `<button class="uchip fr" data-a="cfrac" data-v="${v}" data-keep>${v}</button>`).join('')}</div>
-      <div class="ul">Unit</div><div class="ugrid">${unitChips('uchip', 'cunit', S.cu)}</div></div>` : '') +
-      `<div class="crow"><input class="cq2" data-k="cq" data-in="cq" inputmode="decimal" value="${esc(S.cq)}" placeholder="Qty" aria-label="Amount">
-      <button class="cunit ${S.uOpen ? 'on' : ''}" data-a="uToggle" data-keep><span data-cu>unit</span>${S.uOpen ? ico.chevU : ico.chevD}</button>${name}${add}</div>`;
-  }
-  return `<div class="composer" data-j="comp">${h}${slot('nav', null, 'div', 'nav')}</div>`;
+  const e = compEff();
+  return `<div class="composer" data-j="comp">${errLine(errOf('ings'))}${amtControls('c', e.q, e.u, { q: e.autoQ, u: e.autoU })}
+    <div class="crow"><input class="cin ${errOf('ings') ? 'bad' : ''}" data-k="comp" data-in="comp" value="${esc(S.comp)}" placeholder="Ingredient, e.g. chicken breast" enterkeyhint="send" autocapitalize="sentences" autocomplete="off">
+    <button class="cadd off" data-a="compAdd" data-keep aria-label="Add">${ico.plusB}</button></div>${slot('nav', null, 'div', 'nav')}</div>`;
 }
 function composerSteps() {
-  return `<div class="composer" data-j="comp"><div class="crow"><textarea class="cin ag" rows="1" data-k="compS" data-in="compS" placeholder="Describe the next step" enterkeyhint="send">${esc(S.compS)}</textarea>
+  return `<div class="composer" data-j="comp">${errLine(errOf('steps'))}<div class="crow"><textarea class="cin ag ${errOf('steps') ? 'bad' : ''}" rows="1" data-k="compS" data-in="compS" placeholder="Describe the next step" enterkeyhint="send">${esc(S.compS)}</textarea>
     <button class="cadd off" data-a="compAdd" data-keep aria-label="Add">${ico.plusB}</button></div><div class="ccount"></div>${slot('nav', null, 'div', 'nav')}</div>`;
 }
 /* what the ingredient composer would add right now: typed "250 g" wins over the controls */
 function compEff() {
   const p = parseLine(S.comp);
-  if (p.kind === 'section') return { section: true, name: p.name };
+  if (p.kind === 'section') return { section: true, name: p.name, q: null, u: '' };
   const c = parseQtyOnly(S.cq);
   let q = p.q != null ? p.q : c.ok ? c.q : null, q2 = p.q != null ? p.q2 : c.ok ? c.q2 : null;
   if (p.q == null && /to taste|as needed/i.test(p.note) && S.cq === '1') { q = null; q2 = null; }
   return { q, q2, u: p.u || S.cu, name: p.name, note: p.note, optional: p.optional, autoQ: p.q != null, autoU: !!p.u };
 }
+const setVal = (el, t, auto) => { const b = el.closest('.sel') || el.closest('.stepper'); if (!b) return; const v = b.querySelector('.val'); if (v) v.textContent = t; b.classList.toggle('auto', !!auto); };
 function updComp() {
   if (S.screen !== 'editor' || !$('.composer')) return;
   const id = curId(), add = $('.composer .cadd');
   if (id === 'ings') {
-    const e = compEff(), qi = $('[data-k="cq"]');
-    if (qi && document.activeElement !== qi) qi.value = e.section ? '' : e.autoQ ? fmtQ(e) : S.cq;
-    if (qi) qi.classList.toggle('auto', !!e.autoQ);
-    $$('.composer [data-a="cunit"]').forEach(b => {
-      const on = b.dataset.v === (e.u || ''); b.classList.toggle('on', on); b.classList.toggle('auto', on && e.autoU);
-      if (on && e.autoU && !b.dataset.seen) { b.scrollIntoView({ block: 'nearest', inline: 'center' }); }
-      b.dataset.seen = on && e.autoU ? '1' : '';
-    });
-    const lb = $('[data-cu]'); if (lb) { lb.textContent = e.u || 'unit'; lb.parentElement.classList.toggle('set', !!e.u); lb.classList.toggle('auto', e.autoU); }
+    const e = compEff(), c = $('.composer');
+    const a = $('select[data-ch="amt"]', c);
+    if (a) { if (e.q != null && ![...a.options].some(o => o.value && near(+o.value, e.q))) a.innerHTML = amtOptions(e.q); const o = [...a.options].find(o => o.value ? near(+o.value, e.q) : e.q == null); if (o) a.value = o.value; setVal(a, e.q == null ? 'none' : fmtOne(e.q), e.autoQ); }
+    const w = $('[data-in="awhole"]', c), f = $('select[data-ch="frac"]', c);
+    if (w && f) { const s = splitQ(e.q); if (document.activeElement !== w) w.value = e.q == null ? '' : s.w; f.value = String(s.f); setVal(f, s.f ? FRACS.find(([v]) => v === s.f)[1] : 'none', e.autoQ); setVal(w, '', e.autoQ); }
+    const u = $('select[data-ch="unit"]', c); if (u) { u.value = e.u || ''; setVal(u, e.u || 'none', e.autoU); }
     if (add) add.classList.toggle('off', !e.name);
   } else if (id === 'steps') {
     const n = S.compS.trim().length, c = $('.ccount');
@@ -1049,13 +1175,24 @@ function updComp() {
   }
 }
 /* the controls took over: move "250 g" out of the typed text into the amount and unit */
-function detachParsed(keepQ) {
+function detachParsed() {
   const p = parseLine(S.comp); if (p.kind !== 'ing' || (p.q == null && !p.u)) return;
-  if (p.q != null && !keepQ) S.cq = fmtQ(p);
+  if (p.q != null) S.cq = fmtQ(p);
   if (p.u) S.cu = p.u;
   S.comp = [p.name, p.note].filter(Boolean).join(', ') + (p.optional ? ' (optional)' : '');
   const el = $('[data-k="comp"]'); if (el) el.value = S.comp;
 }
+/* read and write an amount for the composer ("c") or an ingredient */
+const ctxQ = ctx => ctx === 'c' ? compEff().q : (ingById(R(), ctx) || {}).q ?? null;
+const ctxU = ctx => ctx === 'c' ? compEff().u : (ingById(R(), ctx) || {}).u || '';
+function setCtx(ctx, q, u, rerender = true) {
+  if (q != null && q < 1e-6) q = null;
+  if (ctx === 'c') { detachParsed(); if (q !== undefined) S.cq = q == null ? '' : fmtOne(q); if (u !== undefined) S.cu = u; rerender ? renderPage() : updComp(); return; }
+  const it = ingById(R(), ctx); if (!it) return;
+  if (q !== undefined) { it.q = q; it.q2 = null; } if (u !== undefined) it.u = u;
+  resolveF('i:' + it.id); changed(); if (rerender) rr();
+}
+const rr = () => { keep(renderAll); };
 
 /* ================= the Original ================= */
 function origPanel(r, where) {
@@ -1071,7 +1208,7 @@ function origPanel(r, where) {
 
 /* ================= sheets ================= */
 function pvInit(r) { return r.status === 'published' || r.vis ? { vis: r.vis || 'private', groups: [...r.groups] } : { vis: S.lastVis.vis, groups: [...S.lastVis.groups] }; }
-function pubLabel(pv) { return pv.vis === 'private' ? 'Publish privately' : pv.vis === 'public' ? 'Publish publicly' : pv.groups.length ? `Publish to ${pv.groups.length > 1 ? pv.groups.length + ' groups' : pv.groups[0]}` : 'Pick a group first'; }
+function pubLabel(pv) { return pv.vis === 'private' ? 'Publish privately' : pv.vis === 'public' ? 'Publish publicly' : pv.groups.length ? `Publish to ${pv.groups.length > 1 ? pv.groups.length + ' groups' : pv.groups[0]}` : 'Publish'; }
 function stepCountInner(id) {
   const st = R().steps.find(s => s.id === id); if (!st) return '';
   const n = st.text.trim().length;
@@ -1085,34 +1222,12 @@ function overlay() {
   switch (sh.t) {
     case 'ing': {
       const it = ingById(r, sh.id); if (!it) return '';
-      if (it.kind === 'section') return wrap(shh('Section') + `<p>A heading that groups the ingredients below it, like "For the sauce".</p><input class="inp" data-k="secn" data-in="secname" data-id="${it.id}" value="${esc(it.name)}" placeholder="e.g. For the garnish">
-        <div class="btns"><button class="txt" data-a="delItem" data-id="${it.id}">Delete</button><button class="dark" data-a="close">Done</button></div>`);
-      const k = 'i:' + it.id, q = it.qraw ?? fmtQ(it);
-      return wrap(shh('Edit ingredient') + (isFlag(k) ? fcallBody(k, false) : '') + `
-        <div class="field"><div class="flabel">Name</div><input class="inp lg" data-k="iname" data-in="bn" data-fk="${k}" data-id="${it.id}" value="${esc(it.name)}" autocapitalize="sentences"></div>
-        <div class="field"><div class="flabel">Amount</div><div class="amtrow"><div class="stepper lg"><button data-a="istep" data-d="-1" aria-label="Less">−</button><input data-k="iq" data-in="iq" data-fk="${k}" inputmode="decimal" value="${esc(q)}" placeholder="-" aria-label="Amount"><button data-a="istep" data-d="1" aria-label="More">+</button></div>
-          <div class="fracs">${['¼', '⅓', '½', '¾'].map(f => `<button class="uchip fr ${it.q != null && Math.abs((it.q % 1) - FRMAP[f]) < .01 ? 'on' : ''}" data-a="ifrac" data-v="${f}">${f}</button>`).join('')}</div></div></div>
-        <div class="field"><div class="flabel">Unit</div><div class="ugrid">${unitChips('uchip', 'unit', it.u)}</div></div>
-        <div class="field"><div class="flabel">Note <i>optional</i></div><input class="inp" data-k="inote" data-in="bnote" data-id="${it.id}" value="${esc(it.note)}" placeholder="e.g. finely chopped" maxlength="80"></div>
-        <div class="setlist"><button class="setrow" data-a="toggleOpt" data-id="${it.id}"><span class="t">Optional<small>People can leave it out</small></span><span class="switch ${it.optional ? 'on' : ''}"></span></button>
-          <button class="setrow" data-a="linkSheet" data-id="${it.id}"><span class="ic">${ico.link}</span><span class="t">${it.link ? esc(it.link) : 'Link a recipe for it'}<small>${it.link ? 'Shows how to make it' : 'If you make it yourself, like a sauce or dough'}</small></span><span class="go">${ico.chevR}</span></button></div>
-        <div class="btns"><button class="txt" data-a="delItem" data-id="${it.id}">${ico.trash} Delete</button><button class="dark" data-a="close">Done</button></div>`);
+      return wrap(`<div class="shh"><h2>${it.kind === 'section' ? 'Edit heading' : 'Edit ingredient'}</h2><button class="ib red" data-a="delItem" data-id="${it.id}" aria-label="Delete">${ico.trash}</button></div>`
+        + ingFields(it) + `<div class="btns"><button class="pri" data-a="close">Done</button></div>`);
     }
     case 'step': {
       const st = r.steps.find(s => s.id === sh.id); if (!st) return '';
-      const i = r.steps.indexOf(st), u = usesOf(r, st), k = 't:' + st.id, over = st.text.trim().length > 250;
-      return wrap(shh(`Step ${i + 1}`) + (isFlag(k) ? fcallBody(k, false) : '') + `
-        <textarea class="inp ag" rows="3" data-k="stx" data-in="step" data-fk="${k}" data-id="${st.id}">${esc(st.text)}</textarea>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;min-height:30px">${slot('sc', st.id, 'span')}${over ? `<button class="chip add" data-a="split" data-id="${st.id}">${ico.split} Split in two</button>` : ''}</div>
-        <div class="field"><div class="flabel">Ingredients used in this step</div><div class="ichips">${r.items.filter(x => x.kind === 'ing' && x.name.trim()).map(x => `<button class="chip ${u.includes(x.id) ? 'on' : ''}" data-a="toggleUse" data-id="${st.id}" data-ing="${x.id}">${esc(x.name)}</button>`).join('')}</div></div>
-        <div class="field"><div class="flabel">Tips for this step <i>optional</i></div>${tipsEditor(st.id, st.tips)}<button class="dashadd" data-a="addtip" data-owner="${st.id}">${ico.plus} Add a tip</button></div>
-        <div class="setlist">${i > 0 ? `<button class="setrow" data-a="moveStep" data-id="${st.id}" data-d="-1"><span class="ic">${ico.up}</span><span class="t">Move up</span></button>` : ''}${i < r.steps.length - 1 ? `<button class="setrow" data-a="moveStep" data-id="${st.id}" data-d="1"><span class="ic">${ico.down}</span><span class="t">Move down</span></button>` : ''}
-          <button class="setrow red" data-a="delStep" data-id="${st.id}"><span class="ic">${ico.trash}</span><span class="t">Delete step</span></button></div>
-        <div class="btns"><button class="dark" data-a="close">Done</button></div>`);
-    }
-    case 'checks': {
-      const hd = r.status === 'published' && sh.refused ? `<p>A published recipe has to keep passing every check. Fix these, or unpublish it to rework it freely.</p>` : '';
-      return wrap(shh(r.status === 'published' && sh.refused ? "Can't save yet" : 'Before publishing') + hd + checkCard(r) + `<div class="btns"><button class="dark" data-a="close">Keep editing</button></div>`);
+      return wrap(`<div class="shh"><h2>Step ${r.steps.indexOf(st) + 1}</h2>${stepTools(st)}</div>` + stepFields(st) + `<div class="btns"><button class="pri" data-a="close">Done</button></div>`);
     }
     case 'publish':
       return wrap(shh('Who can see it?') + visBlock(S.pv) + `<div class="btns"><button data-a="close">Cancel</button><button class="pri" data-a="applyVis">Save</button></div>`);
@@ -1203,33 +1318,43 @@ const I = {
   bn(el) { ingById(R(), el.dataset.id).name = el.value; },
   bnote(el) { ingById(R(), el.dataset.id).note = el.value; },
   secname(el) { ingById(R(), el.dataset.id).name = el.value; },
-  iq(el) { const it = ingById(R(), S.sheet.id); it.qraw = el.value; const p = parseQtyOnly(el.value.replace(/-$/, '')); if (p.ok) { it.q = p.q; it.q2 = p.q2; } },
+  awhole(el) { const it = ingById(R(), el.dataset.ctx), w = parseInt(el.value, 10), f = splitQ(it.q).f, q = (isNaN(w) ? 0 : w) + f; it.q = q < 1e-6 ? null : q; it.q2 = null; },
   tip(el) { tipList(el.dataset.owner).find(x => x.id === el.dataset.id).text = el.value.replace(/\n/g, ' '); },
 };
-const CH = { cover(el) { const f = el.files[0]; if (!f) return; R().cover = { url: URL.createObjectURL(f) }; changed(); renderPage(); } };
+const CH = {
+  cover(el) { const f = el.files[0]; if (!f) return; R().cover = { url: URL.createObjectURL(f) }; changed(); renderPage(); },
+  amt(el) { setCtx(el.dataset.ctx, el.value === '' ? null : +el.value); },
+  frac(el) { const c = el.dataset.ctx, q = ctxQ(c); setCtx(c, splitQ(q).w + +el.value); },
+  unit(el) { setCtx(el.dataset.ctx, undefined, el.value); },
+  noun(el) { const r = R(); if (el.value === '__other') { S.nounOther = true; if (NOUNS.includes(r.yieldNoun)) r.yieldNoun = ''; changed(); renderPage(); focusK('ynoun'); return; } S.nounOther = false; r.yieldNoun = el.value; delete S.err.yield; resolveF('yield'); changed(); renderPage(); },
+  hrs(el) { const r = R(); r.time = +el.value * 60 + (r.time || 0) % 60; delete S.err.time; resolveF('time'); changed(); renderPage(); },
+  mins(el) { const r = R(); r.time = Math.floor((r.time || 0) / 60) * 60 + +el.value; delete S.err.time; resolveF('time'); changed(); renderPage(); },
+};
+const ERRK = { title: () => 'title', desc: () => 'desc', yieldN: () => 'yield', yieldNoun: () => 'yield', comp: () => 'ings', compS: () => 'steps', step: el => 't:' + el.dataset.id };
+function clearErr(el) { const f = ERRK[el.dataset.in], k = f && f(el); if (k && S.err[k]) { delete S.err[k]; return true; } return false; }
 
 document.addEventListener('input', e => {
   const el = e.target, n = el.dataset.in;
   if (el.tagName === 'TEXTAREA' && el.classList.contains('ag')) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
-  if (n === 'comp') { S.comp = el.value; updComp(); return; }
-  if (n === 'cq') { const p = parseLine(S.comp); if (p.kind === 'ing' && p.q != null) detachParsed(true); S.cq = el.value; updComp(); return; }
-  if (n === 'compS') { S.compS = el.value.replace(/\n/g, ' '); updComp(); return; }
+  const cleared = clearErr(el);
+  if (n === 'comp') { S.comp = el.value; if (cleared) renderPage(); updComp(); return; }
+  if (n === 'compS') { S.compS = el.value.replace(/\n/g, ' '); if (cleared) renderPage(); updComp(); return; }
+  if (n === 'awhole' && el.dataset.ctx === 'c') { const w = parseInt(el.value, 10), f = splitQ(ctxQ('c')).f; setCtx('c', (isNaN(w) ? 0 : w) + f, undefined, false); return; }
   if (n === 'tagin') return;
   const h = I[n]; if (!h || !R()) return;
   h(el); resolveFlag(el);
-  if (n === 'yieldN' && R().yieldN) { const r = R(); $$('[data-a="noun"]').forEach(b => (b.textContent = nounFor(r.yieldN, b.dataset.v))); }
   changed(inSheet(el));
+  if (cleared || n === 'yieldN') renderPage();
 });
 document.addEventListener('change', e => { const el = e.target, h = CH[el.dataset.ch]; if (h) h(el); });
 document.addEventListener('mousedown', e => { if (e.target.closest('[data-keep]')) e.preventDefault(); });
-document.addEventListener('focusout', e => { if (e.target.dataset && e.target.dataset.in === 'iq' && S.sheet && S.sheet.t === 'ing') { const it = ingById(R(), S.sheet.id); if (it) { delete it.qraw; } } });
+document.addEventListener('focusout', e => { if (e.target.dataset && e.target.dataset.in === 'tagin') setTimeout(() => { const el = $('[data-k="tagin"]'); if (S.tagEdit && el && !el.value.trim() && document.activeElement !== el) { S.tagEdit = false; renderPage(); } }, 150); });
 document.addEventListener('keydown', e => {
   const el = e.target, kind = el.dataset && el.dataset.in, r = R();
   if (!r || !kind) return;
   if ((kind === 'comp' || kind === 'compS') && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); A.compAdd(); }
-  else if (kind === 'cq' && e.key === 'Enter') { e.preventDefault(); focusK('comp'); }
   else if (kind === 'title' && e.key === 'Enter') { e.preventDefault(); A.eNext(); }
-  else if (kind === 'tagin' && e.key === 'Enter') { e.preventDefault(); const v = el.value.trim().toLowerCase().slice(0, 30); if (v && !r.tags.includes(v)) { r.tags.push(v); changed(); renderPage(); focusK('tagin'); } }
+  else if (kind === 'tagin' && e.key === 'Enter') { e.preventDefault(); A.tagAdd(); }
   else if (kind === 'yieldN' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); A.yd({ dataset: { d: e.key === 'ArrowUp' ? 1 : -1 } }); }
 });
 document.addEventListener('paste', e => {
@@ -1250,7 +1375,7 @@ document.addEventListener('paste', e => {
 });
 
 /* ================= navigation ================= */
-function go(fn, dir) { S.anim = dir; fn(); render(); const s = $('[data-scroll="ed"]'); if (s && dir) s.scrollTop = 0; }
+function go(fn, dir) { S.anim = dir; S.err = {}; S.inl = null; S.tagEdit = false; fn(); render(); const s = $('[data-scroll="ed"]'); if (s && dir) s.scrollTop = 0; }
 function reveal(target, focus = true) {
   requestAnimationFrame(() => setTimeout(() => {
     const el = $(`[data-j="${CSS.escape(target)}"]`); if (!el) return;
@@ -1266,23 +1391,28 @@ function navTo(target, focus = true) {
   const scr = locOf(target), i = E_SCREENS.indexOf(scr);
   if (scr !== 'review' && (r.fromImport || r.status === 'published' || curId() === 'review' || S.eBack)) S.eBack = true;
   if (i !== S.eq) go(() => (S.eq = i), i > S.eq ? 'fwd' : 'back'); else render();
-  if (target.startsWith('i:') || target.startsWith('t:')) { const id = target.slice(2); setTimeout(() => openSheet({ t: target.startsWith('i:') ? 'ing' : 'step', id }), 320); return; }
+  if (target.startsWith('i:') || target.startsWith('t:')) { const id = target.slice(2); setTimeout(() => openEditor(target.startsWith('i:') ? 'ing' : 'step', id), 320); return; }
   reveal(target, focus);
 }
 function doSave() {
   const r = R();
   if (S.stale) return openSheet({ t: 'stale' });
-  if (failing(r).length) return openSheet({ t: 'checks', refused: true });
+  if (failing(r).length) return showErrors();
   r.dirty = false; render(); toast(`Saved · live for ${r.vis === 'private' ? 'you' : visLabel(r)}`);
 }
 function openSheet(s) { S.sheet = s; S.sheetNew = true; renderOv(); }
-function close() { const sh = S.sheet; S.sheet = null; if (sh && sh.t === 'ing') { const it = ingById(R(), sh.id); if (it) delete it.qraw; } render(); }
-function shakeNav() {
-  const b = $('.nav .next'), w = $('.nav .why');
-  if (b) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
-  if (w) w.classList.add('hot');
+function close() { S.sheet = null; render(); }
+/* E1c edits a row in place; the others open a sheet */
+function openEditor(kind, id) {
+  if (S.variant === 'E1c') { S.inl = id; S.sheet = null; render(); reveal((kind === 'ing' ? 'i:' : 't:') + id, false); return; }
+  openSheet({ t: kind, id });
 }
-const sheetIng = () => ingById(R(), S.sheet.id);
+/* Publish or Save was pressed with failing checks: mark each problem where it is and scroll to the first */
+function showErrors() {
+  const r = R(); S.showErr = true; S.sheet = null;
+  if (curId() !== 'review') { S.eq = E_SCREENS.indexOf('review'); S.eBack = false; }
+  render(); const c = failing(r)[0]; if (c) reveal(jOf(c, r), false);
+}
 
 const A = {
   close, noop() { }, home() { S.screen = 'home'; S.sheet = null; render(); },
@@ -1305,8 +1435,12 @@ const A = {
   eNext() {
     const r = R(), id = curId();
     if ((id === 'ings' && S.comp.trim()) || (id === 'steps' && S.compS.trim())) A.compAdd(true);
-    const why = gate(r, id);
-    if (why) { shakeNav(); const f = { name: 'title', ings: 'comp', steps: 'compS' }[id]; if (f) focusK(f); return; }
+    const g = gate(r, id);
+    if (g) {
+      S.err = { [g.k]: g.m }; S.inl = null; renderPage();
+      const f = { title: 'title', desc: 'desc', ings: 'comp', steps: 'compS' }[g.k]; if (f) focusK(f); else reveal(g.k.startsWith('t:') ? g.k : id, false);
+      return;
+    }
     if (S.eBack) return A.eReview();
     if (S.eq < E_SCREENS.length - 1) go(() => S.eq++, 'fwd');
     const nx = curId(); if (nx === 'ings') focusK('comp'); else if (nx === 'steps') focusK('compS');
@@ -1316,9 +1450,9 @@ const A = {
   eGo(b) { go(() => { S.eq = E_SCREENS.indexOf(b.dataset.v); S.eBack = true; }, 'fwd'); const v = b.dataset.v; if (v === 'name') focusK('title'); },
   publish() {
     const r = R();
-    if (failing(r).length) return navTo('checks');
+    if (failing(r).length) return showErrors();
     const pv = S.pv || (S.pv = pvInit(r));
-    if (pv.vis === 'group' && !pv.groups.length) { navTo('share'); return toast('Pick at least one group'); }
+    if (pv.vis === 'group' && !pv.groups.length) { S.err.groups = 'Pick at least one group'; render(); return reveal('share', false); }
     if (S.stale) return openSheet({ t: 'stale' });
     Object.assign(r, { status: 'published', vis: pv.vis, groups: pv.vis === 'private' ? [] : [...pv.groups], dirty: false });
     S.lastVis = { vis: pv.vis, groups: [...pv.groups] }; S.sheet = null; S.screen = 'home'; render();
@@ -1339,7 +1473,7 @@ const A = {
   changeVis() { S.pv = pvInit(R()); S.sheet = { t: 'publish' }; renderOv(); },
   applyVis() {
     const r = R(), pv = S.pv;
-    if (pv.vis === 'group' && !pv.groups.length) { render(); return toast('Pick at least one group'); }
+    if (pv.vis === 'group' && !pv.groups.length) { S.err.groups = 'Pick at least one group'; return S.sheet ? renderOv() : render(); }
     const narrowing = (r.vis === 'public' && pv.vis !== 'public') || (r.vis === 'group' && pv.vis === 'private') || r.groups.some(g => !pv.groups.includes(g));
     Object.assign(r, { vis: pv.vis, groups: pv.vis === 'private' ? [] : [...pv.groups] }); S.sheet = null; render();
     toast(narrowing ? 'Updated. People who lost access keep their Likes and Comments.' : 'Updated');
@@ -1355,59 +1489,53 @@ const A = {
   },
   staleLoad() { S.stale = false; S.sheet = null; R().dirty = false; render(); toast('Loaded the latest version'); },
   staleKeep() { S.stale = false; S.sheet = null; R().dirty = false; render(); toast('Saved your version'); },
-  yd(b) { const r = R(); r.yieldN = Math.max(1, Math.min(99, (r.yieldN || 1) + +b.dataset.d)); resolveF('yield'); changed(); renderPage(); },
-  noun(b) { const r = R(); r.yieldNoun = b.dataset.v; S.nounOther = false; if (!r.yieldN) r.yieldN = 1; resolveF('yield'); changed(); renderPage(); },
-  nounOther() { S.nounOther = true; R().yieldNoun = NOUNS.includes(R().yieldNoun) ? '' : R().yieldNoun; changed(); renderPage(); focusK('ynoun'); },
-  td(b) { const r = R(), i = TIMES.indexOf(r.time ?? 30); r.time = TIMES[Math.max(0, Math.min(TIMES.length - 1, i + +b.dataset.d))]; resolveF('time'); changed(); renderPage(); },
-  time(b) { const r = R(); r.time = +b.dataset.v; resolveF('time'); changed(); renderPage(); },
-  tag(b) { const r = R(); if (!r.tags.includes(b.dataset.v)) r.tags.push(b.dataset.v); changed(); renderPage(); },
+  yd(b) { const r = R(); r.yieldN = Math.max(1, Math.min(99, (r.yieldN || 1) + +b.dataset.d)); delete S.err.yield; resolveF('yield'); changed(); renderPage(); },
+  tag(b) { const r = R(); if (!r.tags.includes(b.dataset.v) && r.tags.length < 10) r.tags.push(b.dataset.v); changed(); renderPage(); },
+  tagNew() { S.tagEdit = true; renderPage(); focusK('tagin'); },
+  tagAdd() { const r = R(), el = $('[data-k="tagin"]'), v = el ? el.value.trim().toLowerCase().slice(0, 30) : ''; if (v && !r.tags.includes(v) && r.tags.length < 10) { r.tags.push(v); changed(); } if (el) el.value = ''; renderPage(); focusK('tagin'); },
   untag(b) { const r = R(); r.tags = r.tags.filter(t => t !== b.dataset.v); changed(); renderPage(); },
-  /* composer */
-  cstep(b) { detachParsed(); const e = compEff(), v = stepAmt(e.q, +b.dataset.d, e.u); S.cq = v == null ? '' : fmtOne(v); const qi = $('[data-k="cq"]'); if (qi) qi.value = S.cq; updComp(); },
-  cunit(b) { detachParsed(); S.cu = b.dataset.v; if (S.variant === 'E2') { S.uOpen = false; renderPage(); focusK('comp'); } else updComp(); },
-  cfrac(b) { detachParsed(); S.cq = b.dataset.v; const qi = $('[data-k="cq"]'); if (qi) qi.value = S.cq; updComp(); },
-  uToggle() { S.uOpen = !S.uOpen; renderPage(); },
+  /* composer + ingredient amounts */
+  astep(b) { const c = b.dataset.ctx, q = ctxQ(c), u = ctxU(c), { w, f } = splitQ(q), st = jump(w, u), d = +b.dataset.d;
+    const nw = d > 0 ? Math.floor(w / st + 1e-9) * st + st : Math.max(0, Math.ceil(w / st - 1e-9) * st - st); setCtx(c, nw + f); },
   compAdd(silent) {
     const r = R(), s = () => { const el = $('[data-scroll="ed"]'); if (el) el.scrollTop = el.scrollHeight; };
     if (curId() === 'ings') {
       const e = compEff();
       if (!e.name) { if (silent !== true) focusK('comp'); return; }
       const n = e.section ? sec(e.name) : ing(e.q, e.u, e.name, { q2: e.q2, note: e.note, optional: e.optional });
-      r.items.push(n); S.comp = ''; S.cq = '1'; S.cu = ''; S.uOpen = false; S.newId = n.id;
+      r.items.push(n); S.comp = ''; S.cq = '1'; S.cu = ''; S.newId = n.id; delete S.err.ings;
       changed(); renderPage(); s(); if (silent !== true) focusK('comp');
     } else {
       const t = S.compS.trim(); if (!t) return;
-      r.steps = r.steps.filter(x => x.text.trim()); const n = stp(t); r.steps.push(n); S.compS = ''; S.newId = n.id;
+      r.steps = r.steps.filter(x => x.text.trim()); const n = stp(t); r.steps.push(n); S.compS = ''; S.newId = n.id; delete S.err.steps;
       changed(); renderPage(); s(); if (silent !== true) focusK('compS');
     }
   },
-  addSec() { const r = R(), n = sec(''); r.items.push(n); changed(); renderPage(); openSheet({ t: 'ing', id: n.id }); focusK('secn'); },
-  /* ingredient sheet */
-  eing(b) { openSheet({ t: 'ing', id: b.dataset.id }); },
-  istep(b) { const it = sheetIng(), v = stepAmt(it.q, +b.dataset.d, it.u); it.q = v; it.q2 = null; delete it.qraw; resolveF('i:' + it.id); changed(true); renderOv(); },
-  ifrac(b) { const it = sheetIng(), f = FRMAP[b.dataset.v], w = Math.floor((it.q ?? 0) + 1e-9), cur = (it.q ?? 0) - w; it.q = Math.abs(cur - f) < .01 ? (w || null) : w + f; it.q2 = null; delete it.qraw; resolveF('i:' + it.id); changed(true); renderOv(); },
-  unit(b) { const it = sheetIng(); it.u = b.dataset.v; resolveF('i:' + it.id); changed(true); renderOv(); },
-  toggleOpt(b) { const it = ingById(R(), b.dataset.id); it.optional = !it.optional; changed(true); renderOv(); },
+  addSec() { const r = R(), n = sec(''); r.items.push(n); changed(); renderPage(); openEditor('ing', n.id); focusK('secn'); },
+  /* ingredient editor */
+  eing(b) { openEditor('ing', b.dataset.id); },
+  inlDone() { S.inl = null; renderPage(); },
+  toggleOpt(b) { const it = ingById(R(), b.dataset.id); it.optional = !it.optional; changed(); rr(); },
   linkSheet(b) { S.sheet = { t: 'link', id: b.dataset.id, back: S.sheet }; renderOv(); },
   linkBack() { S.sheet = S.sheet.back || null; renderOv(); },
-  setLink(b) { const it = ingById(R(), b.dataset.id); it.link = b.dataset.v || null; changed(true); S.sheet = S.sheet.back || null; renderOv(); },
-  delItem(b) { const r = R(), it = ingById(r, b.dataset.id), i = r.items.indexOf(it); r.items.splice(i, 1); changed(); S.sheet = null; render(); toast(it.kind === 'section' ? 'Section deleted' : 'Ingredient deleted', 'Undo', () => { r.items.splice(i, 0, it); changed(); render(); }); },
+  setLink(b) { const it = ingById(R(), b.dataset.id); it.link = b.dataset.v || null; changed(); S.sheet = S.sheet.back || null; rr(); },
+  delItem(b) { const r = R(), it = ingById(r, b.dataset.id), i = r.items.indexOf(it); r.items.splice(i, 1); changed(); S.sheet = null; S.inl = null; render(); toast(it.kind === 'section' ? 'Heading deleted' : 'Ingredient deleted', 'Undo', () => { r.items.splice(i, 0, it); changed(); render(); }); },
   /* step sheet */
-  estep(b) { openSheet({ t: 'step', id: b.dataset.id }); },
-  moveStep(b) { const r = R(), i = r.steps.findIndex(x => x.id === b.dataset.id), j = i + +b.dataset.d; if (j < 0 || j >= r.steps.length) return; [r.steps[i], r.steps[j]] = [r.steps[j], r.steps[i]]; changed(true); renderOv(); },
-  delStep(b) { const r = R(), i = r.steps.findIndex(x => x.id === b.dataset.id), st = r.steps[i]; r.steps.splice(i, 1); changed(); S.sheet = null; render(); toast('Step deleted', 'Undo', () => { r.steps.splice(i, 0, st); changed(); render(); }); },
+  estep(b) { openEditor('step', b.dataset.id); },
+  moveStep(b) { const r = R(), i = r.steps.findIndex(x => x.id === b.dataset.id), j = i + +b.dataset.d; if (j < 0 || j >= r.steps.length) return; [r.steps[i], r.steps[j]] = [r.steps[j], r.steps[i]]; changed(); rr(); },
+  delStep(b) { const r = R(), i = r.steps.findIndex(x => x.id === b.dataset.id), st = r.steps[i]; r.steps.splice(i, 1); changed(); S.sheet = null; S.inl = null; render(); toast('Step deleted', 'Undo', () => { r.steps.splice(i, 0, st); changed(); render(); }); },
   split(b) {
     const r = R(), i = r.steps.findIndex(s => s.id === b.dataset.id), st = r.steps[i], t = st.text.trim();
     const cuts = [...t.matchAll(/[.;,]\s+/g)].map(m => m.index + 1); let cut = Math.floor(t.length / 2);
     if (cuts.length) cut = cuts.reduce((a, c) => Math.abs(c - t.length / 2) < Math.abs(a - t.length / 2) ? c : a);
     const a = t.slice(0, cut).trim().replace(/[,;]$/, '.'); let rest = t.slice(cut).trim().replace(/^then\s+/i, ''); rest = rest.charAt(0).toUpperCase() + rest.slice(1);
-    st.text = a; const n = stp(rest); r.steps.splice(i + 1, 0, n); S.newId = n.id; S.sheet = null;
+    st.text = a; const n = stp(rest); r.steps.splice(i + 1, 0, n); S.newId = n.id; S.sheet = null; S.inl = null; delete S.err['t:' + st.id];
     changed(); render(); toast(`Split into steps ${i + 1} and ${i + 2}`);
   },
-  toggleUse(b) { const r = R(), st = r.steps.find(s => s.id === b.dataset.id), u = usesOf(r, st), id = b.dataset.ing; st.uses = u.includes(id) ? u.filter(x => x !== id) : [...u, id]; changed(true); renderOv(); },
-  addtip(b) { const t = tip(''); tipList(b.dataset.owner).push(t); S.newId = t.id; changed(); keep(renderAll); focusK('P:' + t.id); },
+  toggleUse(b) { const r = R(), st = r.steps.find(s => s.id === b.dataset.id), u = usesOf(r, st), id = b.dataset.ing; st.uses = u.includes(id) ? u.filter(x => x !== id) : [...u, id]; changed(); rr(); },
+  addtip(b) { const t = tip('', b.dataset.warn === '1'); tipList(b.dataset.owner).push(t); S.newId = t.id; changed(); keep(renderAll); focusK('P:' + t.id); },
   deltip(b) { const list = tipList(b.dataset.owner); list.splice(list.findIndex(t => t.id === b.dataset.id), 1); changed(); keep(renderAll); },
-  tipkind(b) { const t = tipList(b.dataset.owner).find(x => x.id === b.dataset.id); t.warn = b.dataset.v === '1'; changed(); keep(renderAll); },
+  tipkind(b) { const t = tipList(b.dataset.owner).find(x => x.id === b.dataset.id); t.warn = !t.warn; changed(); keep(renderAll); },
   /* flags + the Original */
   flagToggle(b) { const k = b.dataset.key; S.flagOpen = S.flagOpen === k ? null : k; S.origHi = S.flagOpen ? R().flags[k].line ?? null : null; renderPage(); },
   nextFlag(b, e, after) {
@@ -1453,7 +1581,7 @@ function bar() {
     ${sel('mode', MODES)}${R() && R().fromImport ? sel('orig', ORIGS) : ''}${sel('device', DEVICES)}<span class="sep"></span>
     <button data-p="stale" title="Pretend another device saved this recipe">Other device saves</button><button data-p="reset">Reset</button>`;
 }
-function cycle(d) { const vs = Object.keys(VARIANTS); S.variant = vs[(vs.indexOf(S.variant) + d + vs.length) % vs.length]; S.uOpen = false; setUrl(); render(); }
+function cycle(d) { const vs = Object.keys(VARIANTS); S.variant = vs[(vs.indexOf(S.variant) + d + vs.length) % vs.length]; S.inl = null; S.sheet = null; setUrl(); render(); }
 $('#pbar').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const p = b.dataset.p;

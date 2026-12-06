@@ -32,6 +32,10 @@
   sounds to pick from (?sound=marimba|bell|kalimba) with a "Play sound" button.
   Round 10: basket tabs read "This Step (6)" / "All (9)"; ticked boxes and the ready ring use the warm
   accent instead of green.
+  Round 11: tablet / desktop Cook Mode rethought after the owner found the two columns cluttered and
+  lopsided: ?wide=center (default) centres one Step with its drawing, Timers and this Step's Ingredients as
+  tickable pills under it, the next Step peeking below; ?wide=rail centres the Step and keeps only this
+  Step's Ingredients in a narrow right rail; ?wide=split is round 10's layout for comparison.
 
   Givens: Wake Lock on entry (#6); hands-free / read-aloud is #18; "How to make" opens the Linked Recipe
   with a way back to the Step (#24). Assumption to confirm (feeds #9): a Step can name the Ingredients it
@@ -265,8 +269,27 @@
     .cook.column .scene { width: 300px; }
     .cook.split .stage .inner { max-width: none; margin: 0 0 0 4%; }
     .cook.split .scene { left: 8%; transform: none; }
+    /* round 11: ?wide=center (one centred Step, its Ingredients as tickable pills under it) and ?wide=rail */
+    .cook.center .stage .inner, .cook.rail .stage .inner { max-width: 820px; }
+    .cook.center .card, .cook.rail .card { text-align: center; transform-origin: 50% 0; }
+    .cook.center .tchips, .cook.rail .tchips, .cook.center .intro .yrow, .cook.rail .intro .yrow { justify-content: center; }
+    .cook.center .snote, .cook.rail .snote { margin-left: auto; margin-right: auto; }
+    .cook.center .scene, .cook.rail .scene { width: 280px; }
+    .cook.center .cings { display: flex; }
+    .cook.rail .upnext { display: flex; flex-direction: column; justify-content: center; width: 32%; max-width: 360px; padding: 32px; overflow: auto; background: linear-gradient(180deg, #221a15, #1c1511); border-left: 1px solid #ffffff1f; }
     .cook.split .upnext { display: flex; flex-direction: column; gap: 22px; width: 38%; max-width: 420px; padding: 28px 32px 32px; overflow: auto; background: linear-gradient(180deg, #221a15, #1c1511); border-left: 1px solid #ffffff2e; box-shadow: inset 12px 0 24px -16px #000c; }
   }
+  .cings { display: none; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 26px auto 0; max-width: 720px; }
+  .card.isnext .cings { visibility: hidden; }
+  .cing { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 18px 6px 8px; border-radius: 24px; background: #ffffff0d; box-shadow: inset 0 0 0 1px #ffffff1a;
+          font: 16px system-ui, sans-serif; color: var(--night-ink); text-align: left; transition: background .2s, opacity .3s; }
+  .cing .box { width: 30px; height: 30px; border-radius: 15px; border-color: #ffffff33; }
+  .cing.on { opacity: .55; } .cing.on .nm { text-decoration: line-through; text-decoration-color: #ffffff66; }
+  .cing.on .box { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; animation: pop .35s var(--spring); }
+  .cing.on .box svg { stroke-dashoffset: 0; }
+  .cings .forline { flex-basis: 100%; justify-content: center; margin: 0; font-size: 13px; }
+  .upnext.rail h4 { text-align: left; }
+  .upnext.rail .forline { flex-wrap: wrap; } .upnext.rail .forline span { flex-basis: 100%; padding-left: 24px; }
   .upnext h4 { margin: 0 0 8px; font: 600 12px system-ui; letter-spacing: .12em; text-transform: uppercase; color: var(--night-muted); }
   .upnext .nx { font: 500 21px/1.35 var(--serif); color: var(--night-ink); opacity: .8; animation: fadeup .45s var(--ease); }
   .upnext .nx2 { font: 500 17px/1.4 var(--serif); color: var(--night-muted); animation: fadeup .55s var(--ease); }
@@ -569,7 +592,7 @@ const LINKED = {
 };
 const NAVS = { vertical: 'Nav: lower 60% next', sides: 'Nav: right 60% next', button: 'Nav: big Next button' };
 const STARTS = { pill: 'Start: flame pill', slide: 'Start: slide to cook', card: 'Start: card' };
-const WIDES = { column: 'Wide: one column', split: 'Wide: two columns' };
+const WIDES = { center: 'Wide: centred, Ingredients under the Step', rail: 'Wide: centred, Ingredient rail', split: 'Wide: two columns (round 10)' };
 const QTYS = { soft: 'Qty: decimal smaller', tiny: 'Qty: decimal tiny', plain: 'Qty: decimal same size' };
 const STEPPERS = { pill: 'Stepper: pill', line: 'Stepper: quiet line', big: 'Stepper: big buttons' };
 const CHIPS = { outline: 'Chip: outline', soft: 'Chip: soft fill' };
@@ -583,7 +606,7 @@ const pick = (v, ok, d) => (ok.includes(v) ? v : d);
 const S = {
   nav: pick(qs.get('nav'), Object.keys(NAVS), 'vertical'),
   start: pick(qs.get('start'), Object.keys(STARTS), 'card'),
-  wide: pick(qs.get('wide'), Object.keys(WIDES), 'split'),
+  wide: pick(qs.get('wide'), Object.keys(WIDES), 'center'),
   device: pick(qs.get('device'), ['phone', 'tablet', 'desktop'], 'phone'),
   recipe: pick(qs.get('recipe'), Object.keys(RECIPES), 'sandwich'),
   qty: pick(qs.get('qty'), Object.keys(QTYS), 'soft'),
@@ -611,7 +634,7 @@ function syncUrl() {
   if (S.screen === 'cook') p.set('step', S.i);
   if (S.nav !== 'vertical') p.set('nav', S.nav);
   if (S.start !== 'card') p.set('start', S.start);
-  if (S.wide !== 'split') p.set('wide', S.wide);
+  if (S.wide !== 'center') p.set('wide', S.wide);
   history.replaceState(null, '', '?' + p);
 }
 
@@ -763,6 +786,11 @@ const stepUses = k => (k >= 1 ? R().steps[k - 1].uses : []);
 /* lists and notes that follow the Yield: re-filled in place when it changes */
 function listHTML(spec) {
   if (spec === 'all') return R().ingredients.map(x => ingRow(x)).join('');
+  if (spec.startsWith('pills:')) {   // tablet / desktop, ?wide=center: this Step's Ingredients as tickable pills under it
+    const k = +spec.slice(6);
+    return scaledHTML('for') + stepUses(k).map(([id, a]) => { const x = ingById(id), q = qtyHTML(a ?? x.q, x.u, fac());
+      return `<button class="cing ${S.ticked.has(id) ? 'on' : ''}" data-tick="${id}" data-nozone><span class="box">${ic('check')}</span><span class="nm">${q ? q + ' ' : ''}${esc(x.name)}</span></button>`; }).join('');
+  }
   if (spec.startsWith('step:')) {
     const k = +spec.slice(5), uses = stepUses(k);
     return uses.length ? uses.map(([id, a]) => ingRow(ingById(id), a)).join('') : `<div class="none">${k === 0 ? 'Start a Step to see what it needs.' : 'Nothing new to add in this Step.'}</div>`;
@@ -850,7 +878,7 @@ function cook() {
       <button class="bask" id="bask" data-act="ings" aria-label="Ingredients for this Step">${ic('basket')}<span class="n" id="baskn"></span></button></div>
     <div class="stagewrap" id="stagewrap">
       <div class="stage" id="stage-el">${embers}<div class="scene" id="scene"></div>
-        <div class="inner" id="inner">${introCard()}${r.steps.map((s, j) => `<div class="card" data-k="${j + 1}"><div class="lbl"><span class="nextword">Next · </span>Step ${j + 1}</div><p class="txt">${esc(s.text)}</p>${chipsHTML(j + 1)}</div>`).join('')}</div>
+        <div class="inner" id="inner">${introCard()}${r.steps.map((s, j) => `<div class="card" data-k="${j + 1}"><div class="lbl"><span class="nextword">Next · </span>Step ${j + 1}</div><p class="txt">${esc(s.text)}</p>${chipsHTML(j + 1)}${s.uses.length ? `<div class="cings" data-list="pills:${j + 1}">${listHTML('pills:' + (j + 1))}</div>` : ''}</div>`).join('')}</div>
       </div>
       <aside class="upnext" id="upnext"></aside>
       <div class="tpillhost" id="tpillhost" data-nozone></div>
@@ -868,9 +896,11 @@ function layoutStage(instant) {
   const wrap = document.getElementById('stage-el');
   if (instant) wrap.classList.add('noanim');
   const H = inner.clientHeight, cards = [...inner.querySelectorAll('.card')];
-  const cur = cards[S.i], curH = cur.offsetHeight, split = splitOn();
+  const cur = cards[S.i], curH = cur.offsetHeight, split = S.wide === 'split' && splitOn();
   const wide = inner.clientWidth >= 560, peekS = wide ? .5 : .6, peekRoom = split ? 0 : wide ? 170 : 150;
-  const top0 = document.querySelector('#tpillhost .tpill') ? 56 : 18;   // room for the Timer pill
+  let top0 = document.querySelector('#tpillhost .tpill') ? 56 : 18;   // room for the Timer pill
+  const scEl = document.getElementById('scene');
+  if (wide && S.wide !== 'split' && scEl) top0 = Math.max(top0, scEl.offsetTop + scEl.offsetHeight + 28);   // centred layouts: never under the drawing
   const curY = split ? Math.max(top0, H * .5 - curH / 2) : Math.max(top0, Math.min(H * .46 - curH / 2, H - curH - peekRoom - 20));
   const nextY = Math.max(curY + curH + 34, H - peekRoom);
   cards.forEach((c, j) => {
@@ -897,7 +927,11 @@ function updateChrome(instant) {
   if (bn) { bn.textContent = n || ''; if (n && !instant) { bk.classList.remove('pulse'); void bk.offsetWidth; bk.classList.add('pulse'); } }
   showScene(S.i === 0 ? 'pot' : sceneFor(R().steps[S.i - 1].text));
   const up = document.getElementById('upnext');
-  if (up && splitOn()) {
+  if (up && splitOn() && S.wide === 'rail') {
+    const uses = stepUses(S.i);
+    up.className = 'upnext rail';
+    up.innerHTML = `<div class="ings" style="border:0;padding:0"><h4>In this Step</h4><div data-scaled="for">${scaledHTML('for')}</div><div data-list="step:${S.i}">${listHTML('step:' + S.i)}</div></div>`;
+  } else if (up && splitOn()) {
     const st = R().steps, nx = st[S.i], nx2 = st[S.i + 1], uses = stepUses(S.i);
     up.innerHTML = `<div><h4>Up next${nx ? ` · Step ${S.i + 1}` : ''}</h4><div class="nx">${nx ? esc(nx.text) : 'That was the last Step.'}</div></div>
       ${nx2 ? `<div><h4>Then · Step ${S.i + 2}</h4><div class="nx2">${esc(nx2.text)}</div></div>` : ''}
@@ -924,7 +958,7 @@ function render() {
 function renderSwitcher() {
   const st = S.screen === 'overview' ? 'overview' : S.done ? 'finished' : S.i === 0 ? 'intro' : `step ${S.i}/${N()}`;
   const sel = (k, o) => `<select data-sel="${k}">${Object.entries(o).map(([v, l]) => `<option value="${v}" ${v === S[k] ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
-  document.getElementById('switcher').innerHTML = `<span class="tagp">PROTOTYPE · round 10</span>${sel('qty', QTYS)}${sel('stepper', STEPPERS)}${sel('chip', CHIPS)}${sel('pill', PILLS)}
+  document.getElementById('switcher').innerHTML = `<span class="tagp">PROTOTYPE · round 11</span>${sel('wide', WIDES)}${sel('qty', QTYS)}${sel('stepper', STEPPERS)}${sel('chip', CHIPS)}${sel('pill', PILLS)}
     ${sel('sound', SOUNDS)}<button data-act2="play">Play sound</button>${sel('clock', CLOCKS)}<button data-act2="skip" title="Move the clock 1 minute ahead">+1 min</button><button data-act2="lock">${T.locked ? 'Unlock phone' : 'Lock phone'}</button>
     ${sel('device', { phone: 'phone', tablet: 'tablet', desktop: 'desktop' })}${sel('recipe', { sandwich: 'sandwich', pizza: 'pizza' })}
     <button data-act2="hints" title="Show the first-Timer hint and the tutorial again">Reset hints</button>

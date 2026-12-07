@@ -33,7 +33,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>PROTOTYPE - Recipe editor (round 8)</title>
+<title>PROTOTYPE - Recipe editor (round 9)</title>
 <style>
   :root {
     --bg: #faf6f0; --surface: #fff; --sunken: #f3ede5; --line: #efe7dc; --line-strong: #e2d6c7;
@@ -725,6 +725,82 @@
     .next:hover, .hb.pri:hover, .tile.pri:hover, .btns > button.pri:hover, .donebtn:hover { filter: brightness(1.08); }
     .editb:hover, .link:hover, .lbtn:hover { text-decoration: underline; text-underline-offset: 3px; }
   }
+
+  /* ---- round 9: Import review ---- */
+  .udot { display: inline-block; width: 8px; height: 8px; border-radius: 4px; background: #e0a43a; flex: none; vertical-align: middle; margin-right: 8px; }
+  .udot.in { margin: 0 0 2px 7px; }
+  .unsure { display: flex; align-items: center; margin-top: 4px; font-size: 13px; color: var(--amber); font-weight: 500; }
+  .flg, .sli.flg, .rli.flgr { background: none; }
+  .irow.flg, .flg { box-shadow: none; }
+  body.desktop .scr.chk .nav { max-width: 640px; padding-left: 0; padding-right: 0; }
+  body.desktop .scr.chk .wrap { padding-left: 0; padding-right: 0; }
+  .sli.flg { box-shadow: var(--sh); background: var(--surface); }
+  body.desktop .scr.chk .next { min-width: 0; margin-left: 0; }
+  body.desktop .scr.chk .crow2 .next { flex: 1; }
+  .sli.bad { box-shadow: var(--sh); }
+  .flgp { background: none; padding: 0; margin: 0; }
+  .fcall { background: var(--surface); box-shadow: none; border: 1.5px solid var(--line); border-radius: 18px; padding: 14px; margin: 14px 0 4px; }
+  .fcall .fl { display: flex; align-items: center; text-transform: none; letter-spacing: 0; font-size: 13.5px; font-weight: 650; color: var(--ink-2); }
+  .fcall .crop { box-shadow: none; border: 1px solid var(--line); margin: 10px 0 8px; }
+  .fcall .fn { color: var(--muted); font-size: 14px; }
+  .fcall .fb { align-items: center; gap: 14px; margin-top: 12px; }
+  .fcall .fb .okb { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); font-weight: 650; font-size: 14.5px; color: var(--ink); }
+  .fcall .fb .okb svg { color: var(--ok); stroke-width: 2.6; }
+  .lk { color: var(--accent); font-weight: 650; font-size: 14.5px; }
+  .rcnt { display: inline-flex; align-items: center; font-size: 13px; color: var(--amber); font-weight: 600; margin-left: auto; margin-right: 12px; }
+  .metal button { color: inherit; background: none; }
+  .istat { padding: 16px 18px; }
+  .istat .ish { display: flex; align-items: center; gap: 12px; }
+  .istat .t { flex: 1; } .istat b { display: block; font-size: 15.5px; } .istat small { color: var(--muted); font-size: 13px; }
+  .istat .mbar { margin-top: 12px; height: 5px; } .istat .mbar i { background: var(--accent); }
+  .hb2 { flex: none; height: 40px; padding: 0 16px; border-radius: 12px; font-weight: 650; font-size: 14px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+  .origbtn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 10px; border-radius: 12px; font-size: 14px; font-weight: 600; color: var(--ink-2); box-shadow: inset 0 0 0 1.5px var(--line-strong); background: var(--surface); }
+  .origbtn svg { width: 17px; height: 17px; }
+  .bigorig { background: var(--bg); }
+  .bigorig .bt { color: var(--ink); padding: 14px 10px 10px 20px; padding-top: max(14px, env(safe-area-inset-top)); border-bottom: 1px solid var(--line); }
+  .bigorig .bt .t { flex: 1; } .bigorig .bt b { display: block; font: 600 19px var(--serif); } .bigorig .bt small { color: var(--muted); font-size: 13px; }
+  .bigorig .bb { padding: 16px; cursor: zoom-in; }
+  .bigorig .bb.zoomed, .orig .ob.zoomed { cursor: zoom-out; }
+  .op svg { display: block; border-radius: 10px; box-shadow: 0 1px 3px #2a221c1a, 0 8px 24px #2a221c14; }
+  body.desktop .orig.side { background: var(--sunken); border-left: 1px solid var(--line); }
+  .orig.side .oh { padding: 22px 22px 12px; cursor: default; }
+  .orig.side .oh .t b { display: block; font: 600 18px var(--serif); color: var(--ink); } .orig.side .oh small { color: var(--muted); font-size: 13px; }
+  .orig.side .ob { padding: 4px 22px 22px; cursor: zoom-in; }
+  .intro { text-align: left; }
+  .iart { width: 56px; height: 56px; border-radius: 18px; background: var(--soft); color: var(--accent); display: grid; place-items: center; margin: 6px 0 14px; }
+  .iart svg { width: 26px; height: 26px; } .iart.ok { background: var(--ok-bg); color: var(--ok); } .iart.ok svg { width: 24px; height: 24px; stroke-width: 2.6; }
+  .intro p { color: var(--ink-2); font-size: 15.5px; }
+  .ilist2 { display: flex; flex-direction: column; gap: 14px; margin: 16px 0 4px; }
+  .ilist2 > div { display: flex; gap: 12px; align-items: flex-start; font-size: 14.5px; color: var(--muted); line-height: 1.4; }
+  .ilist2 b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 2px; }
+  .ilist2 .udot { margin: 6px 4px 0 6px; }
+  .ilist2 .ic { color: var(--muted); display: flex; margin-top: 1px; }
+  .ctitle { flex: 1; text-align: center; font-weight: 650; font-size: 15px; }
+  .chk .top .origbtn { margin-right: 4px; }
+  body.desktop .chk .top::after { display: none; }
+  .cintro { padding-top: 40px; }
+  .cintro h1 { font: 600 30px/1.15 var(--serif); margin: 0 0 12px; }
+  .cintro p { color: var(--ink-2); font-size: 16px; line-height: 1.5; margin: 0 0 10px; }
+  .cprog { display: flex; gap: 5px; margin: 14px 0 22px; }
+  .cprog i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
+  .cprog i.done, .cprog i.cur { background: var(--accent); }
+  .ceyebrow { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+  .cq { font: 600 28px/1.15 var(--serif); margin: 0 0 20px; }
+  .cblk { margin-bottom: 18px; }
+  .cl { font-size: 14px; font-weight: 650; color: var(--ink-2); margin: 0 2px 8px; }
+  .crop.big { border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #fdf8ea; }
+  .crop.big svg { display: block; }
+  .cnone { color: var(--muted); background: var(--surface); border: 1.5px dashed var(--line-strong); border-radius: 14px; padding: 16px; }
+  .cval { background: var(--surface); border: 1.5px solid var(--line-strong); border-radius: 14px; padding: 14px 16px; font-size: 17px; font-weight: 600; line-height: 1.4; }
+  .cnote { color: var(--muted); font-size: 14px; margin: 8px 2px 0; }
+  .cbtns { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+  .cbtns .next { width: 100%; flex: none; }
+  .cbtns .lk { padding: 10px; }
+  .crow2 { display: flex; gap: 10px; width: 100%; }
+  .crow2 .next { flex: 1; }
+  .crow2 .sec { flex: 0 0 auto; height: 56px; padding: 0 22px; border-radius: 28px; font-weight: 650; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+  body.desktop .chk .wrap, body.desktop .chk .nav { max-width: 600px; }
+  @media (hover: hover) { .origbtn:hover, .hb2:hover, .fcall .okb:hover, .crow2 .sec:hover { background: var(--soft-2); } }
 </style>
 </head>
 <body>
@@ -733,7 +809,7 @@
 <div id="toast"></div>
 <script>
 /* ================= constants ================= */
-const VARIANTS = { E1a: 'Dropdowns', E1b: 'Stepper + fraction', E1c: 'Edit in place' };
+const VARIANTS = { I1: 'Check as you go', I2: 'Check first' };
 const MODES = { new: 'New Recipe', import: 'Import review', edit: 'Edit Published' };
 const ORIGS = { drawer: 'Original: drawer', top: 'Original: on top' };
 const DEVICES = { phone: 'Phone', desktop: 'Desktop' };
@@ -991,7 +1067,7 @@ const qs = new URLSearchParams(location.search);
 const pick = (v, ok, d) => (ok.includes(v) ? v : d);
 const E_SCREENS = ['name', 'yield', 'time', 'ings', 'steps', 'extras', 'review'];
 const S = {
-  variant: pick(qs.get('variant'), Object.keys(VARIANTS), 'E1'),
+  variant: pick(qs.get('variant'), Object.keys(VARIANTS), 'I1'),
   mode: pick(qs.get('mode'), Object.keys(MODES), 'new'),
   orig: pick(qs.get('orig'), Object.keys(ORIGS), 'drawer'),
   device: pick(qs.get('device'), Object.keys(DEVICES), 'phone'),
@@ -1015,6 +1091,8 @@ function setupMode() {
   if (S.mode === 'new') { const n = newRecipe(); S.recipes.unshift(n); S.cur = n.id; }
   else S.cur = S.mode === 'import' ? imp.id : pub.id;
   resetNav();
+  S.checking = null; S.zoom = 1;
+  if (S.mode === 'import') welcome(imp);
 }
 
 /* ================= checks, gates, flags ================= */
@@ -1032,7 +1110,7 @@ function checks(r) {
   const lim = r.desc.length > 200 ? `Shorten the description (${r.desc.length}/200)` : ings.find(i => i.note.length > 60) ? 'Shorten an ingredient note (max 60)'
     : ings.find(i => i.name.length > 80) ? 'Shorten an ingredient name (max 80)' : ings.length > 60 ? 'At most 60 ingredients' : steps.length > 60 ? 'At most 60 steps' : r.tags.length > 10 ? 'At most 10 Tags' : null;
   out.push({ id: 'limits', ok: !lim, okL: 'Lengths and counts within limits', bad: lim, target: r.desc.length > 200 ? 'desc' : 'ings' });
-  if (r.fromImport) out.push({ id: 'orig', ok: r.checkedOrig, okL: 'Checked against the original', bad: 'Check it against the original', target: 'orig' });
+  if (r.fromImport) out.push({ id: 'orig', ok: r.checkedOrig, okL: 'Checked against the original', bad: 'Confirm it matches your original', target: 'orig' });
   return out;
 }
 const failing = r => checks(r).filter(c => !c.ok);
@@ -1059,9 +1137,9 @@ const locOf = k => k === 'yield' || k === 'time' ? k : k === 'title' || k === 'd
 function fcallBody(k, extra = true) {
   const f = R().flags[k];
   const body = f.why === 'read'
-    ? `<div class="fl">The original says</div><div class="crop">${cropSvg(f.line)}</div><div class="fn">${esc(f.note)}</div>`
-    : `<div class="fl">Guessed</div><div class="fn">The original doesn't say, so the import guessed. Change it if it's wrong.</div>`;
-  return `<div class="fcall">${body}<div class="fb"><button class="pri" data-a="okFlag" data-key="${k}">${ico.check} Looks right</button>${extra && f.line != null ? `<button data-a="seeOrig" data-key="${k}">See the whole page</button>` : ''}</div></div>`;
+    ? `<div class="fl"><span class="udot"></span>In your original</div><div class="crop">${cropSvg(f.line)}</div><div class="fn">${esc(f.note)}</div>`
+    : `<div class="fl"><span class="udot"></span>We guessed this</div><div class="fn">Your original doesn't say, so we filled it in. Change it if it's wrong.</div>`;
+  return `<div class="fcall">${body}<div class="fb"><button class="okb" data-a="okFlag" data-key="${k}">${ico.check}Looks right</button>${extra && f.line != null ? `<button class="lk" data-a="seeOrig" data-key="${k}">See the whole page</button>` : ''}</div></div>`;
 }
 
 /* ================= rendering core ================= */
@@ -1110,7 +1188,7 @@ function sttInner() {
 }
 function trInner() {
   const r = R(), n = r.fromImport ? openFlags(r).length : 0;
-  return (n ? `<button class="flagchip" data-a="nextFlag">${ico.flag}${n} to check</button>` : '') + `<button class="ib" data-a="menu" aria-label="More">${ico.more}</button>`;
+  return (r.fromImport && S.device !== 'desktop' ? `<button class="origbtn" data-a="origBig">${ico.doc}Original</button>` : '') + `<button class="ib" data-a="menu" aria-label="More">${ico.more}</button>`;
 }
 function visLabel(r) { return r.vis === 'private' ? 'Private' : r.vis === 'public' ? 'Public' : r.groups.join(', ') || 'Group'; }
 function editorTitle(r) { return r.status === 'published' ? 'Edit recipe' : r.fromImport ? 'Review import' : 'New recipe'; }
@@ -1131,14 +1209,50 @@ function pubButton(r) {
 function wrapOrig(r, top, scroll, bottom) {
   const desk = S.device === 'desktop', show = r.fromImport;
   let h = top;
-  if (show && !desk && S.orig === 'top') h += origPanel(r, 'top');
-  h += desk && show ? `<div class="body-row"><div class="col">${scroll}${bottom}</div>${origPanel(r, 'side')}</div>` : scroll;
-  if (show && !desk && S.orig === 'drawer') h += origPanel(r, 'drawer');
+  h += desk && show ? `<div class="body-row"><div class="col">${scroll}${bottom}</div>${origPanel(r)}</div>` : scroll;
   if (!(desk && show)) h += bottom;
   return h;
 }
+function welcome(r) {
+  if (!r || !r.fromImport || r.introSeen) return;
+  r.introSeen = true;
+  if (S.variant === 'I2') S.checking = { i: -1 }; else { S.sheet = { t: 'intro' }; S.sheetNew = true; }
+}
+function chkList(r) { return S.checking && S.checking.only ? S.checking.only.filter(k => flagAlive(r, k)) : flagSeq(r).filter(k => r.flags[k] && flagAlive(r, k)); }
+function chkAdvance(skip) { const r = R(), list = chkList(r); S.checking.i++; if (S.checking.i >= list.length) S.checking.i = list.length; S.anim = 'fwd'; render(); }
+function chkValue(r, k) {
+  if (k === 'yield') return ['Servings', yieldText(r)];
+  if (k === 'time') return ['Total Time', timeText(r.time)];
+  if (k.startsWith('i:')) { const it = ingById(r, k.slice(2)); return ['Ingredient', [amount(it), it.name].filter(Boolean).join(' ') + (it.note ? ', ' + it.note : '')]; }
+  const st = r.steps.find(x => x.id === k.slice(2)); return [`Step ${r.steps.indexOf(st) + 1}`, st.text];
+}
+function checker(r) {
+  const c = S.checking, list = chkList(r), desk = S.device === 'desktop';
+  let body, bottom;
+  if (c.i < 0) {
+    body = `<div class="cintro"><div class="iart">${ico.doc}</div><h1>We read your recipe</h1><p>We turned your photo into a recipe in English. Handwriting can be hard to read, so we marked ${plural(list.length, 'spot')} we weren't sure about.</p><p>We'll show you each one next to that part of your photo. It takes about a minute.</p></div>`;
+    bottom = `<div class="cbtns"><button class="next" data-a="chkStart">Check ${plural(list.length, 'spot')}</button><button class="lk" data-a="chkEnd">Skip, I'll look it over myself</button></div>`;
+  } else if (c.i >= list.length) {
+    const left = openFlags(r).length;
+    body = `<div class="cintro"><div class="iart ok">${ico.check}</div><h1>${left ? `${plural(left, 'spot')} left for later` : 'All checked'}</h1><p>${left ? 'You can come back to them from the review.' : 'Now read the whole recipe through once. We can misread things without marking them.'}</p></div>`;
+    S.origHi = null;
+    bottom = `<div class="cbtns"><button class="next" data-a="chkEnd">Look over the whole recipe</button></div>`;
+  } else {
+    const k = list[c.i], f = r.flags[k], [lab, val] = chkValue(r, k); S.origHi = f.line ?? null;
+    body = `<div class="cprog">${list.map((_, i) => `<i class="${i < c.i ? 'done' : i === c.i ? 'cur' : ''}"></i>`).join('')}</div>
+      <div class="ceyebrow">${lab} · ${c.i + 1} of ${list.length}</div><h1 class="cq">${f.why === 'read' ? 'Does this match your original?' : 'Is this right?'}</h1>
+      ${f.why === 'read' ? `<div class="cblk"><div class="cl">Your original</div><div class="crop big">${cropSvg(f.line)}</div></div>` : `<div class="cblk"><div class="cl">Your original</div><div class="cnone">Doesn't say. We guessed it.</div></div>`}
+      <div class="cblk"><div class="cl">We read it as</div><div class="cval">${esc(val)}</div>${f.note ? `<div class="cnote">${esc(f.note)}</div>` : ''}</div>`;
+    bottom = `<div class="cbtns"><div class="crow2"><button class="sec" data-a="chkFix" data-key="${k}">Change it</button><button class="next" data-a="chkOk" data-key="${k}">Looks right</button></div><button class="lk" data-a="chkSkip">Skip for now</button></div>`;
+  }
+  const top = `<div class="top"><button class="ib" data-a="chkExit" aria-label="Close">${ico.close}</button><span class="ctitle">Check your import</span>${desk ? '' : `<button class="origbtn" data-a="origBig">${ico.doc}Original</button>`}</div>`;
+  const scroll = `<div class="scroll" data-scroll="chk"><div class="wrap ${S.anim ? 'anim-' + S.anim : ''}">${body}</div></div>`;
+  if (!desk) return `<div class="scr chk">${top}${scroll}<div class="nav">${bottom}</div></div>`;
+  return `<div class="scr dsk chk">${top}<div class="dbody"><div class="dmain">${scroll}<div class="nav">${bottom}</div></div>${origPanel(r)}</div></div>`;
+}
 function editor() {
   const r = R(), id = curId();
+  if (S.checking && r.fromImport) return checker(r);
   const body = { name: scrName, yield: scrYield, time: scrTime, ings: scrIngs, steps: scrSteps, extras: scrExtras, review: scrReview }[id](r);
   const scroll = `<div class="scroll" data-scroll="ed"><div class="wrap ${S.anim ? 'anim-' + S.anim : ''}">${body}</div></div>`;
   const top = topbar(r);
@@ -1160,7 +1274,8 @@ function livePreview(r) {
     <h4>Steps</h4>${steps.length ? `<ol>${steps.map(s => `<li>${esc(s.text)}</li>`).join('')}</ol>` : '<div class="none">None yet</div>'}</div></div>`;
 }
 const head = (h, p) => { const total = E_SCREENS.length - 1, rv = curId() === 'review'; return `<div class="eq"><div class="eyebrow"><span>${rv ? 'Last step' : `Step ${S.eq + 1} of ${total}`}</span></div><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div>`; };
-const flagUI = k => isFlag(k) ? (S.flagOpen === k ? fcallBody(k) : `<div style="margin-top:14px"><button class="ftag" style="font-size:13px;padding:6px 12px" data-a="flagToggle" data-key="${k}">${ico.flag} The import guessed this. Check it</button></div>`) : '';
+const flagUI = k => isFlag(k) ? fcallBody(k) : '';
+const unsureLine = () => `<span class="unsure"><span class="udot"></span>Not sure we read this right</span>`;
 /* an error shows only after Continue or Publish was pressed, right under the thing that is wrong */
 const errLine = m => m ? `<div class="err"><span>${esc(m)}</span></div>` : '';
 const errOf = k => S.err[k] || '';
@@ -1221,7 +1336,7 @@ function scrIngs(r) {
     if (it.kind === 'section') { h += `<button class="ihead ${S.newId === it.id ? 'enter' : ''}" data-a="eing" data-id="${it.id}" data-j="i:${it.id}">${esc(it.name) || 'Untitled heading'}</button>`; return; }
     const k = 'i:' + it.id, a = amount(it), sub = ingSub(it);
     h += `<button class="irow ${isFlag(k) ? 'flg' : ''} ${S.newId === it.id ? 'enter' : ''}" data-a="eing" data-id="${it.id}" data-j="${k}">
-      <span class="t">${a ? esc(a) + ' ' : ''}${esc(it.name) || '<span style="color:var(--bad)">No name</span>'}${sub ? `<small>${sub}</small>` : ''}</span>${isFlag(k) ? '<span class="ftag">Check</span>' : ''}</button>`;
+      <span class="t">${a ? esc(a) + ' ' : ''}${esc(it.name) || '<span style="color:var(--bad)">No name</span>'}${sub ? `<small>${sub}</small>` : ''}${isFlag(k) ? unsureLine() : ''}</span></button>`;
   });
   return h + `</div>`;
 }
@@ -1235,7 +1350,7 @@ function scrSteps(r) {
     const k = 't:' + st.id, n = st.text.trim().length;
     h += `<div class="sitem ${S.newId === st.id ? 'enter' : ''}" data-sid="${st.id}"><button class="sli ${isFlag(k) ? 'flg' : ''} ${n > 250 ? 'bad' : ''} ${list.length > 1 ? 'dr' : ''}" data-a="estep" data-id="${st.id}" data-j="${k}"><span class="num">${r.steps.indexOf(st) + 1}</span>
       <span class="tx">${esc(st.text)}${st.tips.map(t => `<span class="stip ${t.warn ? 'warn' : ''}">${t.warn ? ico.warn : ico.bulb}${esc(t.text)}</span>`).join('')}
-      ${n > 250 ? errLine(`Too long (${n}/250). Tap to split it into two steps.`) : ''}</span>${isFlag(k) ? '<span class="ftag">Check</span>' : ''}</button>${list.length > 1 ? `<span class="grip" data-drag="${st.id}" role="button" aria-label="Drag to move step ${r.steps.indexOf(st) + 1}">${ico.grip}</span>` : ''}</div>`;
+      ${isFlag(k) ? unsureLine() : ''}${n > 250 ? errLine(`Too long (${n}/250). Tap to split it into two steps.`) : ''}</span></button>${list.length > 1 ? `<span class="grip" data-drag="${st.id}" role="button" aria-label="Drag to move step ${r.steps.indexOf(st) + 1}">${ico.grip}</span>` : ''}</div>`;
   });
   h += `</div><div class="sect" data-j="rtips"><div class="sh"><b>Tips for the whole recipe</b><i>optional</i></div>${tipsEditor('recipe', r.tips)}</div>`;
   return h;
@@ -1270,23 +1385,24 @@ function scrReview(r) {
   let h = head(pub ? 'Your recipe' : r.fromImport ? 'Check your import' : 'Look it over');
   const pc = r.cover ? `<label class="pc" style="${coverBg(r.cover)}">${coverInner(r.cover)}<span class="chg">${ico.camS} Change</span><input type="file" accept="image/*" data-ch="cover"></label>`
     : `<label class="pc empty"><span class="addph">${ico.cam}Add a cover photo</span><input type="file" accept="image/*" data-ch="cover"></label>`;
-  const meta = [[yieldText(r) || 'How much?', 'yield'], [timeText(r.time) || 'How long?', 'time']].map(([t, v]) => `<button class="${flt(v) ? 'flgm' : ''}" data-a="eGo" data-v="${v}">${esc(t)}</button>`).join('<span>·</span>');
+  const meta = [[yieldText(r) || 'How much?', 'yield'], [timeText(r.time) || 'How long?', 'time']].map(([t, v]) => `<button data-a="eGo" data-v="${v}">${esc(t)}${flt(v) ? '<span class="udot in"></span>' : ''}</button>`).join('<span>·</span>');
   h += `<div class="prev" data-j="rv:top">${pc}<div class="pb"><div class="rh"><h2 class="${r.title ? '' : 'ph'}">${esc(r.title) || 'Untitled recipe'}</h2><button class="editb" data-a="eGo" data-v="name">Edit</button></div>
     ${r.desc ? `<div class="pd">${esc(r.desc)}</div>` : ''}<div class="metal">${meta}</div>${E('rv:top')}</div></div>`;
-  if (r.fromImport && fl.length) h += `<div class="flagban"><span class="fi">${ico.flag}</span><span class="t"><b>${plural(fl.length, 'spot')} to check</b><small>The import wasn't sure about these. Compare each with your original.</small></span><button data-a="nextFlag">Start</button></div>`;
-  if (r.fromImport) h += `<div class="rcard ${E('rv:orig') ? 'badc' : ''}" data-j="rv:orig"><button class="ckrow" data-a="checkOrig"><span class="box22 ${r.checkedOrig ? 'on' : ''}">${r.checkedOrig ? ico.check : ''}</span><span class="t">Checked against the original<small>${fl.length ? `${plural(fl.length, 'spot')} still to check first` : 'Tick when you have compared it'}</small></span></button>${E('rv:orig')}</div>`;
+  if (r.fromImport) { const all = Object.keys(r.flags).filter(k => flagAlive(r, k)).length, done = all - fl.length;
+    h += `<div class="rcard istat"><div class="ish"><span class="t"><b>${fl.length ? `${plural(fl.length, 'marked spot')} left to check` : 'Every marked spot is checked'}</b><small>${done} of ${all} checked</small></span>${fl.length ? `<button class="hb2" data-a="nextFlag">Check next</button>` : ''}</div><div class="mbar"><i style="width:${all ? done / all * 100 : 100}%"></i></div></div>`; }
   const ishow = S.allIngs ? r.items : r.items.slice(0, 6);
-  h += `<div class="rcard" data-j="rv:ings"><div class="rh"><h3>Ingredients <span class="c">${ings.length}</span></h3>${flt('ings') ? `<span class="ftag">${flt('ings')} to check</span>` : ''}<button class="editb" data-a="eGo" data-v="ings">Edit</button></div>
-    ${ishow.map(i => i.kind === 'section' ? `<div class="rli sec">${esc(i.name)}</div>` : !(i.name.trim() || i.q != null) ? '' : `<div class="rli ${isFlag('i:' + i.id) ? 'flgr' : ''}">${esc(amount(i))} ${esc(i.name)}${i.note ? `<small>, ${esc(i.note)}</small>` : ''}${i.optional ? ' <small>(optional)</small>' : ''}</div>`).join('')}
+  h += `<div class="rcard" data-j="rv:ings"><div class="rh"><h3>Ingredients <span class="c">${ings.length}</span></h3>${flt('ings') ? `<span class="rcnt"><span class="udot"></span>${flt('ings')} to check</span>` : ''}<button class="editb" data-a="eGo" data-v="ings">Edit</button></div>
+    ${ishow.map(i => i.kind === 'section' ? `<div class="rli sec">${esc(i.name)}</div>` : !(i.name.trim() || i.q != null) ? '' : `<div class="rli">${isFlag('i:' + i.id) ? '<span class="udot"></span>' : ''}${esc(amount(i))} ${esc(i.name)}${i.note ? `<small>, ${esc(i.note)}</small>` : ''}${i.optional ? ' <small>(optional)</small>' : ''}</div>`).join('')}
     ${!ings.length ? '<div class="rli none">None yet</div>' : ''}${r.items.length > 6 ? `<button class="morebtn" data-a="allIngs">${S.allIngs ? 'Show less ' + ico.chevU : `Show all ${r.items.length} ${ico.chevD}`}</button>` : ''}${E('rv:ings')}</div>`;
   const sshow = S.allSteps ? steps : steps.slice(0, 3);
-  h += `<div class="rcard" data-j="rv:steps"><div class="rh"><h3>Steps <span class="c">${steps.length}</span></h3>${flt('steps') ? `<span class="ftag">${flt('steps')} to check</span>` : ''}<button class="editb" data-a="eGo" data-v="steps">Edit</button></div>
-    ${sshow.map(s => `<div class="rst ${isFlag('t:' + s.id) ? 'flgr' : ''}"><span class="num">${r.steps.indexOf(s) + 1}</span><span>${esc(s.text)}</span></div>`).join('')}
+  h += `<div class="rcard" data-j="rv:steps"><div class="rh"><h3>Steps <span class="c">${steps.length}</span></h3>${flt('steps') ? `<span class="rcnt"><span class="udot"></span>${flt('steps')} to check</span>` : ''}<button class="editb" data-a="eGo" data-v="steps">Edit</button></div>
+    ${sshow.map(s => `<div class="rst"><span class="num">${r.steps.indexOf(s) + 1}</span><span>${esc(s.text)}${isFlag('t:' + s.id) ? '<span class="udot in"></span>' : ''}</span></div>`).join('')}
     ${!steps.length ? '<div class="rli none">None yet</div>' : ''}${steps.length > 3 ? `<button class="morebtn" data-a="allSteps">${S.allSteps ? 'Show less ' + ico.chevU : `Show all ${steps.length} ${ico.chevD}`}</button>` : ''}${E('rv:steps')}</div>`;
   const ntips = r.tips.length + r.steps.reduce((a, s) => a + s.tips.length, 0);
   h += `<div class="rcard"><div class="rh"><h3>Photo, tags and tips</h3><button class="editb" data-a="eGo" data-v="extras">Edit</button></div>
     <div class="tags">${r.tags.length ? r.tags.map(t => `<span class="tchip">${esc(t)}</span>`).join('') : '<span class="none">No tags yet</span>'}</div>
     <div class="none" style="margin-top:8px">${ntips ? plural(ntips, 'tip') : 'No tips yet'}</div></div>`;
+  if (r.fromImport) h += `<div class="rcard ${E('rv:orig') ? 'badc' : ''}" data-j="rv:orig"><button class="ckrow" data-a="checkOrig"><span class="box22 ${r.checkedOrig ? 'on' : ''}">${r.checkedOrig ? ico.check : ''}</span><span class="t">It matches my original<small>${fl.length ? `Check the ${plural(fl.length, 'marked spot')} first` : 'Read it through once. We can misread things without marking them.'}</small></span></button>${E('rv:orig')}</div>`;
   const pv = S.pv || (S.pv = pvInit(r));
   if (!(S.device === 'desktop' && !r.fromImport)) h += `<div class="rcard" data-j="share"><div class="rh"><h3>Who can see it?</h3></div>${visBlock(pv)}</div>`;
   return h;
@@ -1384,15 +1500,9 @@ function setCtx(ctx, q, u, rerender = true) {
 const rr = () => { keep(renderAll); };
 
 /* ================= the Original ================= */
-function origPanel(r, where) {
-  const open = where === 'side' || S.origOpen;
-  const height = where === 'side' ? '' : open ? (where === 'top' ? 'height:36%' : 'height:46%') : '';
-  const hd = `<div class="oh" data-a="${where === 'side' ? 'origBig' : 'origToggle'}">${ico.doc}<b>Original</b><span>· only you see it</span><span class="sp"></span>
-    ${open ? `<button class="zoomb" data-a="zoom" data-d="-1">−</button><button class="zoomb" data-a="zoom" data-d="1">+</button><button class="zoomb" data-a="origBig" title="Full screen">⤢</button>` : ''}
-    ${where !== 'side' ? (open === (where === 'drawer') ? ico.chevD : ico.chevU) : ''}</div>`;
-  const body = open ? `<div class="ob" data-scroll="orig"><div style="width:${S.zoom * 100}%">${origSvg(S.origHi)}</div></div>` : '';
-  const chk = `<div class="ocheck" data-a="checkOrig"><span class="box22 ${r.checkedOrig ? 'on' : ''}">${r.checkedOrig ? ico.check : ''}</span><span>Checked against the original</span></div>`;
-  return `<div class="orig ${where}" style="${height}" data-j="orig">${hd}${body}${open && where !== 'top' ? chk : ''}</div>`;
+function origPanel(r) {
+  return `<div class="orig side" data-j="orig"><div class="oh"><span class="t"><b>Your original</b><small>Only you can see this. Click to zoom.</small></span></div>
+    <div class="ob ${S.zoom > 1 ? 'zoomed' : ''}" data-scroll="orig" data-a="ozoom"><div class="op" style="width:${S.zoom * 100}%">${origSvg(S.origHi)}</div></div></div>`;
 }
 
 /* ================= sheets ================= */
@@ -1446,8 +1556,14 @@ function overlay() {
       return wrap(shh('Import a recipe') + `<p>Photos of a handwritten or printed recipe (up to 5), or pasted text. It's read in the background and turned into an English Draft.</p>
         <div class="menu"><button data-a="startImport"><span class="ic">${ico.cam}</span>Take photos</button><button data-a="startImport"><span class="ic">${ico.doc}</span>Choose photos</button><button data-a="startImport"><span class="ic">${ico.list}</span>Paste text</button></div>`);
     case 'origBig':
-      return `<div class="bigorig"><div class="bt"><b style="flex:1">Original</b><button class="zoomb" data-a="zoom" data-d="-1">−</button><button class="zoomb" data-a="zoom" data-d="1">+</button><button style="color:#fff;padding:6px 10px" data-a="close">Close</button></div>
-        <div class="bb"><div style="width:${S.zoom * 100}%">${origSvg(S.origHi)}</div></div></div>`;
+      return `<div class="bigorig"><div class="bt"><span class="t"><b>Your original</b><small>Only you can see this. Tap to zoom.</small></span><button class="ib" data-a="origClose" aria-label="Close">${ico.close}</button></div>
+        <div class="bb ${S.zoom > 1 ? 'zoomed' : ''}" data-scroll="orig" data-a="ozoom"><div class="op" style="width:${S.zoom * 100}%">${origSvg(S.origHi)}</div></div></div>`;
+    case 'intro':
+      return wrap(`<div class="intro"><div class="iart">${ico.doc}</div><h2>Your recipe is ready to check</h2>
+        <p>We turned your photo into a recipe in English. Handwriting can be hard to read, so please look it over before you publish.</p>
+        <div class="ilist2"><div><span class="udot"></span><span><b>${plural(openFlags(r).length, 'spot')} marked like this</b>We weren't sure about these. Each one shows that part of your photo next to what we read.</span></div>
+        <div><span class="ic">${ico.doc}</span><span><b>Your original stays with the recipe</b>Open it any time from the Original button. Only you can see it.</span></div></div></div>
+        <div class="btns"><button data-a="close">Look around first</button><button class="pri" data-a="introGo">Start checking</button></div>`);
     case 'origWarn':
       return wrap(`<h2>Tick it anyway?</h2><p>${plural(openFlags(r).length, 'spot')} the import wasn't sure about haven't been checked yet.</p>
         <div class="btns"><button data-a="nextFlag">Show me</button><button class="dark" data-a="forceOrig">Tick anyway</button></div>`);
@@ -1585,7 +1701,7 @@ function reveal(target, focus = true) {
 }
 function navTo(target, focus = true) {
   const r = R(); S.sheet = null;
-  if (target === 'orig') { S.origOpen = true; render(); return; }
+  if (target === 'orig') { if (curId() !== 'review') go(() => { S.eq = E_SCREENS.indexOf('review'); S.eBack = false; }, 'fwd'); else render(); reveal('rv:orig', false); return; }
   if (target === 'checks' || target === 'share') { if (curId() !== 'review') go(() => { S.eq = E_SCREENS.indexOf('review'); S.eBack = false; }, 'back'); else render(); reveal(target, false); return; }
   const scr = locOf(target), i = E_SCREENS.indexOf(scr);
   if (scr !== 'review' && (r.fromImport || r.status === 'published' || curId() === 'review' || S.eBack)) S.eBack = true;
@@ -1615,7 +1731,7 @@ function showErrors() {
 
 const A = {
   close, noop() { }, home() { S.screen = 'home'; S.sheet = null; render(); },
-  open(b) { S.cur = b.dataset.id; S.screen = 'editor'; S.origOpen = false; resetNav(); S.anim = 'fwd'; render(); },
+  open(b) { S.cur = b.dataset.id; S.screen = 'editor'; S.origOpen = false; S.checking = null; resetNav(); S.anim = 'fwd'; welcome(R()); render(); },
   newRecipe() { const n = newRecipe(); S.recipes.unshift(n); S.cur = n.id; S.screen = 'editor'; resetNav(); S.anim = 'fwd'; render(); focusK('title'); },
   importSheet() { openSheet({ t: 'import' }); },
   startImport() {
@@ -1751,6 +1867,7 @@ const A = {
   flagToggle(b) { const k = b.dataset.key; S.flagOpen = S.flagOpen === k ? null : k; S.origHi = S.flagOpen ? R().flags[k].line ?? null : null; renderPage(); },
   nextFlag(b, e, after) {
     const r = R(), list = flagOrder(r); S.sheet = null;
+    if (S.variant === 'I2' && !after && list.length) { S.checking = { i: 0, only: list }; render(); return; }
     if (!list.length) { render(); return; }
     let k = list[0];
     if (after) { const o = flagSeq(r); k = list.find(x => o.indexOf(x) > o.indexOf(after)) || list[0]; }
@@ -1759,16 +1876,31 @@ const A = {
   okFlag(b) {
     const key = b.dataset.key; R().flags[key].done = true; S.flagOpen = null; S.origHi = null;
     if (flagOrder(R()).length) A.nextFlag(null, null, key);
-    else { S.sheet = null; render(); toast('All checked. Now tick "Checked against the original".'); }
+    else { S.sheet = null; S.flagOpen = null; go(() => { S.eq = E_SCREENS.indexOf('review'); S.eBack = false; }, 'fwd'); toast('Every marked spot is checked'); }
   },
   seeOrig(b) {
-    const f = R().flags[b.dataset.key]; S.origHi = f.line; S.origOpen = true; render();
+    const f = R().flags[b.dataset.key]; S.origHi = f.line; S.zoom = 1;
+    if (S.device !== 'desktop') { S.sheet = { t: 'origBig' }; renderOv(); } else render();
     requestAnimationFrame(() => { const ob = $('[data-scroll="orig"]'); if (ob) { const svg = ob.querySelector('svg'); const y = (OTOP + f.line * OGAP) / OH * svg.getBoundingClientRect().height; ob.scrollTop = y - ob.clientHeight / 2; } });
   },
   origToggle() { S.origOpen = !S.origOpen; renderPage(); },
-  origBig() { S.sheet = { t: 'origBig' }; renderOv(); },
+  origBig() { S.zoom = 1; if (!S.checking) S.origHi = null; S.sheet = { t: 'origBig' }; renderOv(); },
   zoom(b, e) { e && e.stopPropagation(); S.zoom = Math.max(1, Math.min(3, S.zoom + +b.dataset.d * .5)); keep(renderAll); },
-  checkOrig() { const r = R(); if (!r.checkedOrig && openFlags(r).length) return openSheet({ t: 'origWarn' }); r.checkedOrig = !r.checkedOrig; changed(); keep(renderAll); },
+  checkOrig() { const r = R(); if (!r.checkedOrig && openFlags(r).length) { toast(`Check the ${plural(openFlags(r).length, 'marked spot')} first`); return A.nextFlag(); } r.checkedOrig = !r.checkedOrig; delete S.err.orig; changed(); keep(renderAll); },
+  introGo() { S.sheet = null; A.nextFlag(); },
+  origClose() { S.sheet = null; S.zoom = 1; S.origHi = null; renderOv(); },
+  ozoom(b, e) {
+    const el = b, rect = el.getBoundingClientRect(), fx = (e.clientX - rect.left + el.scrollLeft) / el.scrollWidth, fy = (e.clientY - rect.top + el.scrollTop) / el.scrollHeight;
+    S.zoom = S.zoom > 1 ? 1 : 2.2; keep(renderAll);
+    const n = $('[data-scroll="orig"]'); if (n && S.zoom > 1) { n.scrollLeft = fx * n.scrollWidth - n.clientWidth / 2; n.scrollTop = fy * n.scrollHeight - n.clientHeight / 2; }
+  },
+  /* I2: check every marked spot first, one at a time */
+  chkStart() { S.checking = { i: 0 }; S.sheet = null; render(); },
+  chkOk(b) { const r = R(), k = b.dataset.key; r.flags[k].done = true; changed(); chkAdvance(); },
+  chkSkip() { chkAdvance(true); },
+  chkFix(b) { const k = b.dataset.key; S.checking = null; S.flagOpen = k; navTo(k, false); },
+  chkEnd() { S.checking = null; go(() => { S.eq = E_SCREENS.indexOf('review'); S.eBack = false; }, 'fwd'); },
+  chkExit() { S.checking = null; render(); },
   forceOrig() { R().checkedOrig = true; S.sheet = null; changed(); render(); },
 };
 document.addEventListener('click', e => {
@@ -1789,10 +1921,10 @@ function setUrl() { history.replaceState(null, '', '?' + new URLSearchParams({ v
 function bar() {
   const sel = (name, opts) => `<select data-p="${name}">${Object.entries(opts).map(([k, v]) => `<option value="${k}" ${S[name] === k ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
   $('#pbar').innerHTML = `<button class="mn" data-p="min">☰</button><button data-p="prev">‹</button><span class="v">${S.variant} · ${VARIANTS[S.variant]}</span><button data-p="next">›</button><span class="sep"></span>
-    ${sel('mode', MODES)}${R() && R().fromImport ? sel('orig', ORIGS) : ''}${sel('device', DEVICES)}<span class="sep"></span>
+    ${sel('mode', MODES)}${sel('device', DEVICES)}<span class="sep"></span>
     <button data-p="stale" title="Pretend another device saved this recipe">Other device saves</button><button data-p="reset">Reset</button>`;
 }
-function cycle(d) { const vs = Object.keys(VARIANTS); S.variant = vs[(vs.indexOf(S.variant) + d + vs.length) % vs.length]; S.inl = null; S.sheet = null; setUrl(); render(); }
+function cycle(d) { const vs = Object.keys(VARIANTS); S.variant = vs[(vs.indexOf(S.variant) + d + vs.length) % vs.length]; S.inl = null; S.sheet = null; setUrl(); if (S.mode === 'import') setupMode(); render(); }
 $('#pbar').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const p = b.dataset.p;

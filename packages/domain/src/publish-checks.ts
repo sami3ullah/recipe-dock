@@ -6,7 +6,20 @@
  * Effect-free so the browser can import it without the Schema runtime.
  */
 import { recipeLimits as limits } from "./recipe-limits.ts"
-import type { RecipeContent } from "./recipe.ts"
+
+/**
+ * What the checks read from a Recipe. Structural, so the browser can pass
+ * its wire-format content as well as the server its decoded `RecipeContent`.
+ */
+export interface CheckedRecipe {
+  readonly title: string
+  readonly description: string
+  readonly yield: object | null
+  readonly totalTime: number | null
+  readonly ingredientSections: ReadonlyArray<{ readonly name: string }>
+  readonly ingredients: ReadonlyArray<{ readonly name: string; readonly note: string }>
+  readonly steps: ReadonlyArray<{ readonly text: string }>
+}
 
 /**
  * In the spec's order. Check 6 (no Linked Recipe cycle) and check 8
@@ -40,7 +53,7 @@ export type Checklist = ReadonlyArray<PublishCheckResult>
 
 const within = (text: string, max: number) => text.length <= max
 
-const passes: Record<PublishCheck, (recipe: RecipeContent) => boolean> = {
+const passes: Record<PublishCheck, (recipe: CheckedRecipe) => boolean> = {
   title: ({ title }) => title.trim().length > 0 && within(title, limits.title),
   yield: (recipe) => recipe.yield !== null,
   totalTime: ({ totalTime }) => totalTime !== null,
@@ -61,7 +74,7 @@ const passes: Record<PublishCheck, (recipe: RecipeContent) => boolean> = {
     ),
 }
 
-export const publishChecks = (recipe: RecipeContent): Checklist =>
+export const publishChecks = (recipe: CheckedRecipe): Checklist =>
   publishCheckNames.map((check) => ({ check, passed: passes[check](recipe) }))
 
 export const failingChecks = (checklist: Checklist): ReadonlyArray<PublishCheck> =>

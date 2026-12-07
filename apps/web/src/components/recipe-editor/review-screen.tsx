@@ -1,0 +1,209 @@
+import { GlobeIcon, LockIcon } from "@recipe-dock/ui/components/icons"
+import { cn } from "@recipe-dock/ui/lib/utils"
+import type { ReactNode } from "react"
+
+import type { RecipeContent, Visibility } from "../../lib/api.ts"
+import { ingredientText, timeText, yieldText } from "../../lib/recipe-text.ts"
+import { type Field, type Problem, type Screen, screenOf } from "./editor-model.ts"
+import { Question } from "./parts.tsx"
+
+/** Which card shows a problem with each field, "in place". */
+const cardOf: Record<Field, "top" | "ingredients" | "steps"> = {
+  title: "top",
+  description: "top",
+  yield: "top",
+  time: "top",
+  ingredients: "ingredients",
+  steps: "steps",
+}
+
+const Problems = ({
+  problems,
+  onFix,
+}: {
+  readonly problems: ReadonlyArray<Problem>
+  readonly onFix: (field: Field) => void
+}) =>
+  problems.length === 0 ? null : (
+    <ul className="flex flex-col gap-1">
+      {problems.map(({ field, message }) => (
+        <li key={`${field}:${message}`} className="flex items-baseline justify-between gap-3">
+          <span className="text-sm text-destructive">{message}</span>
+          <button
+            type="button"
+            aria-label={`Fix: ${message}`}
+            onClick={() => onFix(field)}
+            className="shrink-0 text-sm font-semibold text-brand-text underline-offset-4 hover:underline"
+          >
+            Fix
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+
+const Card = ({
+  title,
+  onEdit,
+  children,
+}: {
+  readonly title: ReactNode
+  readonly onEdit: () => void
+  readonly children: ReactNode
+}) => (
+  <section className="flex flex-col gap-3 rounded-2xl border bg-card p-5">
+    <div className="flex items-baseline justify-between gap-3">
+      <h2 className="font-serif text-xl">{title}</h2>
+      <button
+        type="button"
+        onClick={onEdit}
+        className="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+      >
+        Edit
+      </button>
+    </div>
+    {children}
+  </section>
+)
+
+const visibilityChoices: ReadonlyArray<{
+  readonly value: Visibility
+  readonly label: string
+  readonly detail: string
+  readonly Icon: typeof LockIcon
+}> = [
+  { value: "private", label: "Private", detail: "Only you", Icon: LockIcon },
+  {
+    value: "public",
+    label: "Public",
+    detail: "Every member. Search engines can show its name, photo and description.",
+    Icon: GlobeIcon,
+  },
+]
+
+const WhoCanSeeIt = ({
+  visibility,
+  onChange,
+}: {
+  readonly visibility: Visibility
+  readonly onChange: (visibility: Visibility) => void
+}) => (
+  <fieldset className="flex flex-col gap-3 rounded-2xl border bg-card p-5">
+    <legend className="float-left mb-1 font-serif text-xl">Who can see it?</legend>
+    <div className="flex flex-col divide-y">
+      {visibilityChoices.map(({ value, label, detail, Icon }) => (
+        <label
+          key={value}
+          className="flex cursor-pointer items-center gap-3 py-3 has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+        >
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sunken">
+            <Icon className="size-5" aria-hidden="true" />
+          </span>
+          <span className="flex flex-1 flex-col">
+            <span className="font-medium">{label}</span>
+            <span className="text-sm text-muted-foreground">{detail}</span>
+          </span>
+          <input
+            type="radio"
+            name="visibility"
+            value={value}
+            checked={visibility === value}
+            onChange={() => onChange(value)}
+            className="size-5 accent-primary"
+          />
+        </label>
+      ))}
+    </div>
+  </fieldset>
+)
+
+export const ReviewScreen = ({
+  content,
+  published,
+  problems,
+  visibility,
+  onVisibility,
+  onGo,
+}: {
+  readonly content: RecipeContent
+  readonly published: boolean
+  /** Failing Publish Checks, shown only after Publish was pressed. */
+  readonly problems: ReadonlyArray<Problem>
+  readonly visibility: Visibility
+  readonly onVisibility: (visibility: Visibility) => void
+  readonly onGo: (screen: Screen) => void
+}) => {
+  const at = (card: (typeof cardOf)[Field]) =>
+    problems.filter(({ field }) => cardOf[field] === card)
+  const fix = (field: Field) => onGo(screenOf[field])
+  const meta = [yieldText(content.yield), timeText(content.totalTime)].filter((t) => t !== "")
+  return (
+    <>
+      <Question>{published ? "Your recipe" : "Look it over"}</Question>
+      <Card
+        title={content.title.trim() === "" ? "Untitled recipe" : content.title}
+        onEdit={() => onGo("name")}
+      >
+        {content.description.trim() === "" ? null : (
+          <p className="text-muted-foreground">{content.description}</p>
+        )}
+        {meta.length === 0 ? null : <p className="text-sm">{meta.join(" · ")}</p>}
+        <Problems problems={at("top")} onFix={fix} />
+      </Card>
+      <Card
+        title={
+          <>
+            Ingredients{" "}
+            <span className="text-base text-muted-foreground">{content.ingredients.length}</span>
+          </>
+        }
+        onEdit={() => onGo("ingredients")}
+      >
+        {content.ingredients.length === 0 ? (
+          <p className="text-muted-foreground">None yet</p>
+        ) : (
+          <ul className="flex flex-col gap-1">
+            {content.ingredients.map((ingredient) => (
+              <li key={ingredient.id}>
+                {ingredientText(ingredient)}
+                {ingredient.note === "" ? null : (
+                  <span className="text-muted-foreground">, {ingredient.note}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <Problems problems={at("ingredients")} onFix={fix} />
+      </Card>
+      <Card
+        title={
+          <>
+            Steps <span className="text-base text-muted-foreground">{content.steps.length}</span>
+          </>
+        }
+        onEdit={() => onGo("steps")}
+      >
+        {content.steps.length === 0 ? (
+          <p className="text-muted-foreground">None yet</p>
+        ) : (
+          <ol className="flex flex-col gap-2">
+            {content.steps.map((step, i) => (
+              <li key={step.id} className="flex gap-3">
+                <span
+                  className={cn(
+                    "flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground",
+                  )}
+                >
+                  {i + 1}
+                </span>
+                <span>{step.text}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        <Problems problems={at("steps")} onFix={fix} />
+      </Card>
+      <WhoCanSeeIt visibility={visibility} onChange={onVisibility} />
+    </>
+  )
+}

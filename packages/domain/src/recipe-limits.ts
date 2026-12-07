@@ -26,4 +26,12 @@ export const storageLimits = {
 export const yieldLimits = { min: 1, max: 99, noun: 30 } as const
 
 /** The "Of what" choices the editor offers before "Something else". */
-export const yieldNouns = ["servings", "pieces", "sandwiches", "pizzas", "jars", "cups"] as const
+export const yieldNouns = [
+  "servings",
+  "pieces",
+  "sandwiches",
+  "pizzas",
+  "jars",
+  "loaves",
+  "cups",
+] as const

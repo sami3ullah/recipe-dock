@@ -1,4 +1,4 @@
-import type { Effect } from "effect"
+import type { Effect, Option } from "effect"
 import { Clock, Context } from "effect"
 
 import type {
@@ -8,6 +8,7 @@ import type {
   NotSignedIn,
   ProfileChanges,
 } from "./member.ts"
+import type { Recipe, RecipeId, RecipePage, Visibility } from "./recipe.ts"
 
 /**
  * Who is making this request. Implemented by packages/server with Better Auth
@@ -32,6 +33,31 @@ export class MemberStore extends Context.Service<
     ) => Effect.Effect<MemberProfile, MemberNotFound>
   }
 >()("recipe-dock/MemberStore") {}
+
+/**
+ * Reads and writes Recipes. Implemented with Drizzle on D1. It stores what
+ * it is given: access, Publish Checks and state changes are decided by the
+ * use cases in `recipes.ts`, never here.
+ */
+export class RecipeStore extends Context.Service<
+  RecipeStore,
+  {
+    readonly insert: (recipe: Recipe) => Effect.Effect<void>
+    readonly find: (id: RecipeId) => Effect.Effect<Option.Option<Recipe>>
+    /**
+     * Replaces the stored Recipe only if it is still at `baseVersion`, so two
+     * devices can never silently overwrite each other.
+     */
+    readonly update: (recipe: Recipe, baseVersion: number) => Effect.Effect<"written" | "stale">
+    /** The owner's Recipes, most recently edited first. */
+    readonly listOwnedBy: (
+      ownerId: MemberId,
+      page: { readonly cursor: string | null; readonly limit: number },
+    ) => Effect.Effect<RecipePage>
+    /** The Visibility of the owner's most recently published Recipe, if any. */
+    readonly lastUsedVisibility: (ownerId: MemberId) => Effect.Effect<Visibility | null>
+  }
+>()("recipe-dock/RecipeStore") {}
 
 /**
  * The Clock port. Every time-based rule reads time through Effect's `Clock`

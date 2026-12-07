@@ -16,6 +16,7 @@ import { DbLive } from "./db/db.ts"
 import type { Env } from "./env.ts"
 import { ApiLive } from "./handlers.ts"
 import { MemberStoreD1 } from "./members/member-store-d1.ts"
+import { RecipeStoreD1 } from "./recipes/recipe-store-d1.ts"
 
 /** Ports that differ between production and tests. Clock defaults to the live clock. */
 export type Ports = (env: Env) => Layer.Layer<AuthSession>
@@ -41,7 +42,9 @@ export const makeWorker = (ports: Ports) => {
   const apiHandler = (env: Env): WebHandler => {
     const existing = handlers.get(env)
     if (existing !== undefined) return existing
-    const adapters = MemberStoreD1.pipe(Layer.provide(DbLive(env.DB)))
+    const adapters = Layer.mergeAll(MemberStoreD1, RecipeStoreD1).pipe(
+      Layer.provide(DbLive(env.DB)),
+    )
     const { handler } = HttpRouter.toWebHandler(
       ApiLive.pipe(Layer.provide([adapters, ports(env)])),
       { disableLogger: true },

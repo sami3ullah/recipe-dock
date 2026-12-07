@@ -2,7 +2,17 @@ import { Effect, Layer } from "effect"
 import { HttpServer, HttpServerRequest } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 
-import { AuthSession, MemberStore, now } from "@recipe-dock/domain"
+import type { MemberId, RecipeStore } from "@recipe-dock/domain"
+import {
+  AuthSession,
+  createDraft,
+  MemberStore,
+  myRecipes,
+  now,
+  publishRecipe,
+  saveRecipe,
+  viewRecipe,
+} from "@recipe-dock/domain"
 
 import { Api, Authentication, CurrentMember } from "./api.ts"
 
@@ -49,9 +59,37 @@ const MembersHandlers = HttpApiBuilder.group(
   }),
 )
 
+const RecipesHandlers = HttpApiBuilder.group(
+  Api,
+  "recipes",
+  Effect.fn(function* (handlers) {
+    // The use cases read their ports from context: capture them once here.
+    const ports = yield* Effect.context<RecipeStore | MemberStore>()
+    const asMember = <A, E>(
+      use: (member: MemberId) => Effect.Effect<A, E, RecipeStore | MemberStore>,
+    ) => Effect.flatMap(CurrentMember, (member) => Effect.provideContext(use(member), ports))
+    return handlers
+      .handle("myRecipes", ({ query }) =>
+        asMember((member) => myRecipes(member, query.cursor ?? null)),
+      )
+      .handle("create", ({ payload }) => asMember((member) => createDraft(member, payload)))
+      .handle("get", ({ params }) => asMember((member) => viewRecipe(member, params.recipeId)))
+      .handle("save", ({ params, payload }) =>
+        asMember((member) =>
+          saveRecipe(member, params.recipeId, payload.baseVersion, payload.content),
+        ),
+      )
+      .handle("publish", ({ params, payload }) =>
+        asMember((member) =>
+          publishRecipe(member, params.recipeId, payload.baseVersion, payload.visibility),
+        ),
+      )
+  }),
+)
+
 /** The whole `/api/*` HttpApi, still needing its ports. */
 export const ApiLive = HttpApiBuilder.layer(Api).pipe(
-  Layer.provide([SystemHandlers, MembersHandlers]),
+  Layer.provide([SystemHandlers, MembersHandlers, RecipesHandlers]),
   Layer.provide(AuthenticationLive),
   Layer.provide(HttpServer.layerServices),
 )

@@ -15,6 +15,7 @@
     earlier rounds still open with ?v=.
     Round 4: owner chose A6 Scrapbook. Hero now fills ~80% of the screen with its content a little above centre,
     then a gap before the scrapbook; no Sign in link in the header (phone and desktop).
+    Round 5: A6 footer removed; hero spaced out (bigger headline, more room around the line and button).
     A  Story scroll   - one long narrative: rescue it from paper, cook it step by step, pass it on.
     B  Front door     - one screen, no scroll: the tagline, a looping drawing and the Google button.
     C  Try it         - a real mini Cook Mode of Masala chai the visitor taps through before signing in.
@@ -389,6 +390,12 @@
   .A6 .hdr { height: 64px; }
   .A6 .jhero { min-height: calc(var(--fh, 100svh) * .8 - 64px); align-content: center; padding-top: 0; padding-bottom: 8%; }
   .A6 .book { margin-top: 40px; }
+  /* round 5: no footer; roomier hero */
+  .A6 .jhero { gap: 0; }
+  .A6 .jhero h1 { font-size: 44px; line-height: 1.08; }
+  .A6 .jhero .lede { margin: 22px 0 40px; font-size: 18px; }
+  .A6 .jend { padding-bottom: 110px; }
+  @container (min-width: 760px) { .A6 .jhero h1 { font-size: 72px; } .A6 .jhero .lede { margin: 28px 0 44px; font-size: 20px; } .A6 .jend { padding-bottom: 96px; } }
   @container (min-width: 760px) { .A6 .hdr { height: 72px; } .A6 .jhero { min-height: calc(var(--fh, 100svh) * .8 - 72px); padding-bottom: 6%; } .A6 .book { margin-top: 24px; } }
   .A6 .book { background: var(--sunken); padding: 48px 28px 24px; display: grid; gap: 8px; }
   .A6 .pg { display: grid; justify-items: center; gap: 16px; padding-bottom: 8px; }
@@ -810,7 +817,7 @@ function vA6() {
   const pg = ([w, h, , a]) => `<div class="pg"><div class="note"><small>${w}</small>${h}</div><div class="art">${a}</div></div>`;
   return `<div class="page pagelite A6">${liteHdr(false)}${jHero('One recipe, from a notebook page to the family table.')}
   <section class="book">${pg(s[0])}${ARROW('d')}${pg(s[1])}${ARROW('d')}${pg(s[2])}${ARROW('d')}${pg(s[3])}${ARROW('r')}${ARROW('dn')}${ARROW('l')}</section>
-  ${jEnd()}${liteFoot()}</div>`;
+  ${jEnd()}</div>`;
 }
 function vA7() {
   const s = STOPS();

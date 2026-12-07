@@ -1,5 +1,6 @@
 /**
- * Recipe Dock infrastructure: one Worker (ADR 0001) plus its D1 database.
+ * Recipe Dock infrastructure: one Worker (ADR 0001) plus its D1 database and
+ * the R2 bucket for photos.
  *
  * Stages (always set ALCHEMY_STAGE or --stage explicitly; see package.json):
  * - `local`: `pnpm dev`. Local workerd and simulated D1, state in `.alchemy/`.
@@ -29,6 +30,23 @@ export const Database = Cloudflare.D1.Database("Database", {
   migrations: "../packages/server/drizzle",
 })
 
+/**
+ * Cover Photos. Browsers upload straight to R2 with presigned URLs, so R2
+ * must accept their cross-origin PUT. The URL's signature (type and size
+ * signed in, 10 minutes) is what guards uploads, not the origin; Previews
+ * live on changing workers.dev hosts, so any origin may PUT.
+ */
+export const Photos = Cloudflare.R2.Bucket("Photos", {
+  cors: [
+    {
+      allowedMethods: ["PUT"],
+      allowedOrigins: ["*"],
+      allowedHeaders: ["content-type"],
+      maxAgeSeconds: 3600,
+    },
+  ],
+})
+
 /** Hosts Better Auth accepts per stage. Previews live on workers.dev. */
 const authHosts = (s: string) => {
   if (s === "local") return `localhost:${LOCAL_PORT},127.0.0.1:${LOCAL_PORT}`
@@ -54,6 +72,9 @@ export const Web = Cloudflare.Website.Vite(
       dev: { port: LOCAL_PORT, strictPort: true },
       env: {
         DB: Database,
+        PHOTOS: Photos,
+        // S3 credentials scoped to the bucket, minted by Alchemy (local R2 under `alchemy dev`).
+        PHOTOS_S3: Cloudflare.R2.S3Credentials(Photos, { access: "read-write" }),
         STAGE: stage,
         AUTH_ALLOWED_HOSTS: authHosts(stage),
         BETTER_AUTH_SECRET: secret(

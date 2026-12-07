@@ -1,16 +1,20 @@
 import { Effect, Layer } from "effect"
-import { HttpServer, HttpServerRequest } from "effect/http"
+import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 
-import type { MemberId, RecipeStore } from "@recipe-dock/domain"
+import type { MemberId, PhotoStore, RecipeStore } from "@recipe-dock/domain"
 import {
   AuthSession,
+  confirmCoverPhoto,
+  coverPhotoFile,
   createDraft,
   MemberStore,
   myRecipes,
   now,
   publishRecipe,
+  requestCoverUpload,
   saveRecipe,
+  tagSuggestions,
   viewRecipe,
 } from "@recipe-dock/domain"
 
@@ -59,19 +63,30 @@ const MembersHandlers = HttpApiBuilder.group(
   }),
 )
 
+type UseCasePorts = RecipeStore | MemberStore | PhotoStore
+
+/**
+ * Runs a use case as the signed-in Member. The use cases read their ports
+ * from context: they are captured once, when the handlers are built.
+ */
+const memberUseCases = Effect.map(
+  Effect.context<UseCasePorts>(),
+  (ports) =>
+    <A, E>(use: (member: MemberId) => Effect.Effect<A, E, UseCasePorts>) =>
+      Effect.flatMap(CurrentMember, (member) => Effect.provideContext(use(member), ports)),
+)
+
 const RecipesHandlers = HttpApiBuilder.group(
   Api,
   "recipes",
   Effect.fn(function* (handlers) {
     // The use cases read their ports from context: capture them once here.
-    const ports = yield* Effect.context<RecipeStore | MemberStore>()
-    const asMember = <A, E>(
-      use: (member: MemberId) => Effect.Effect<A, E, RecipeStore | MemberStore>,
-    ) => Effect.flatMap(CurrentMember, (member) => Effect.provideContext(use(member), ports))
+    const asMember = yield* memberUseCases
     return handlers
       .handle("myRecipes", ({ query }) =>
         asMember((member) => myRecipes(member, query.cursor ?? null)),
       )
+      .handle("myTags", () => asMember(tagSuggestions))
       .handle("create", ({ payload }) => asMember((member) => createDraft(member, payload)))
       .handle("get", ({ params }) => asMember((member) => viewRecipe(member, params.recipeId)))
       .handle("save", ({ params, payload }) =>
@@ -84,12 +99,45 @@ const RecipesHandlers = HttpApiBuilder.group(
           publishRecipe(member, params.recipeId, payload.baseVersion, payload.visibility),
         ),
       )
+      .handle("coverPhoto", ({ params }) =>
+        asMember((member) =>
+          coverPhotoFile(member, params.recipeId, params.photoId, params.copy),
+        ).pipe(
+          Effect.map((file) =>
+            HttpServerResponse.fromWeb(
+              new Response(file.body, {
+                headers: {
+                  "content-type": file.contentType,
+                  "content-length": String(file.size),
+                  // A photo id never changes what it shows.
+                  "cache-control": "private, max-age=31536000, immutable",
+                },
+              }),
+            ),
+          ),
+        ),
+      )
+  }),
+)
+
+const PhotosHandlers = HttpApiBuilder.group(
+  Api,
+  "photos",
+  Effect.fn(function* (handlers) {
+    const asMember = yield* memberUseCases
+    return handlers
+      .handle("requestCoverUpload", ({ payload }) =>
+        asMember((member) => requestCoverUpload(member, payload)),
+      )
+      .handle("confirmCover", ({ params }) =>
+        asMember((member) => confirmCoverPhoto(member, params.photoId)),
+      )
   }),
 )
 
 /** The whole `/api/*` HttpApi, still needing its ports. */
 export const ApiLive = HttpApiBuilder.layer(Api).pipe(
-  Layer.provide([SystemHandlers, MembersHandlers, RecipesHandlers]),
+  Layer.provide([SystemHandlers, MembersHandlers, RecipesHandlers, PhotosHandlers]),
   Layer.provide(AuthenticationLive),
   Layer.provide(HttpServer.layerServices),
 )

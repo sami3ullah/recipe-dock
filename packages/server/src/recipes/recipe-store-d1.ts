@@ -1,8 +1,8 @@
-import { and, desc, eq, isNotNull, lt, or } from "drizzle-orm"
+import { and, desc, eq, isNotNull, lt, or, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
 import type { MemberId, RecipeId } from "@recipe-dock/domain"
-import { Recipe, RecipeStore, RecipeSummary, Visibility } from "@recipe-dock/domain"
+import { Recipe, RecipeStore, RecipeSummary, Tag, Visibility } from "@recipe-dock/domain"
 
 import { Db } from "../db/db.ts"
 import { recipe as table } from "../db/schema.ts"
@@ -11,6 +11,7 @@ type Row = typeof table.$inferSelect
 
 const decodeRecipe = Schema.decodeUnknownSync(Recipe)
 const decodeSummary = Schema.decodeUnknownSync(RecipeSummary)
+const decodeTags = Schema.decodeUnknownSync(Schema.Array(Tag))
 const decodeVisibility = Schema.decodeUnknownSync(Schema.NullOr(Visibility))
 
 const yieldOf = (row: Pick<Row, "yieldCount" | "yieldNoun">) =>
@@ -29,6 +30,9 @@ const fromRow = (row: Row): Recipe =>
     ingredientSections: row.ingredientSections,
     ingredients: row.ingredients,
     steps: row.steps,
+    tips: row.tips,
+    tags: row.tags,
+    coverPhotoId: row.coverPhotoId,
     state: row.state,
     visibility: row.visibility,
     version: row.version,
@@ -50,6 +54,9 @@ const toRow = (recipe: Recipe): Row => ({
   ingredientSections: recipe.ingredientSections,
   ingredients: recipe.ingredients,
   steps: recipe.steps,
+  tips: recipe.tips,
+  tags: recipe.tags,
+  coverPhotoId: recipe.coverPhotoId,
   state: recipe.state,
   visibility: recipe.visibility,
   version: recipe.version,
@@ -109,6 +116,7 @@ export const RecipeStoreD1 = Layer.effect(
             yieldCount: table.yieldCount,
             yieldNoun: table.yieldNoun,
             totalTime: table.totalTimeMinutes,
+            coverPhotoId: table.coverPhotoId,
             state: table.state,
             visibility: table.visibility,
             updatedAt: table.updatedAt,
@@ -141,6 +149,16 @@ export const RecipeStoreD1 = Layer.effect(
             }),
           )
       },
+
+      tagsUsedBy: (ownerId) =>
+        db
+          .selectDistinct({ tag: sql<string>`tag.value` })
+          .from(sql`${table}, json_each(${table.tags}) as tag`)
+          .where(eq(table.ownerId, ownerId))
+          .pipe(
+            Effect.orDie,
+            Effect.map((rows) => decodeTags(rows.map(({ tag }) => tag))),
+          ),
 
       lastUsedVisibility: (ownerId) =>
         db

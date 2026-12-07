@@ -8,11 +8,14 @@ import * as Schema from "effect/Schema"
 
 import type { MemberId } from "./member.ts"
 import { MemberProfile } from "./member.ts"
-import { MemberStore, now, RecipeStore } from "./ports.ts"
+import { coverPhotoKey, eraseCoverPhoto, requireUploaded } from "./photos.ts"
+import type { CoverPhotoCopy } from "./photo-limits.ts"
+import { MemberStore, now, PhotoStore, RecipeStore } from "./ports.ts"
 import { failingChecks, publishCheckNames, publishChecks } from "./publish-checks.ts"
-import type { RecipeContent } from "./recipe.ts"
-import { Recipe, RecipeId, Visibility } from "./recipe.ts"
+import type { RecipeContent, Tip } from "./recipe.ts"
+import { type PhotoId, Recipe, RecipeId, Tag, Visibility } from "./recipe.ts"
 import { recipeAccess } from "./recipe-access.ts"
+import { suggestedTags } from "./recipe-tags.ts"
 
 export const PublishCheckResult = Schema.Struct({
   check: Schema.Literals(publishCheckNames),
@@ -77,6 +80,15 @@ const write = Effect.fn(function* (base: Recipe, next: Recipe) {
     : Effect.fail(new RecipeNotAvailable())
 })
 
+const withText = (tips: ReadonlyArray<Tip>) => tips.filter(({ text }) => text !== "")
+
+/** What gets stored of what the owner wrote: empty Tips are dropped. */
+const tidy = (content: RecipeContent): RecipeContent => ({
+  ...content,
+  tips: withText(content.tips),
+  steps: content.steps.map((step) => ({ ...step, tips: withText(step.tips) })),
+})
+
 const requirePassing = (content: RecipeContent) => {
   const checklist = publishChecks(content)
   return failingChecks(checklist).length === 0
@@ -90,9 +102,10 @@ export const createDraft = Effect.fn("createDraft")(function* (
   content: RecipeContent,
 ) {
   const store = yield* RecipeStore
+  if (content.coverPhotoId !== null) yield* requireUploaded(owner, content.coverPhotoId)
   const time = yield* now
   const recipe: Recipe = {
-    ...content,
+    ...tidy(content),
     id: RecipeId.make(crypto.randomUUID()),
     ownerId: owner,
     state: "draft",
@@ -122,13 +135,19 @@ export const saveRecipe = Effect.fn("saveRecipe")(function* (
   const recipe = yield* ownRecipe(member, id)
   if (recipe.version !== baseVersion) return yield* new StaleRecipe({ latest: recipe })
   if (recipe.state === "published") yield* requirePassing(content)
+  const { coverPhotoId: before } = recipe
+  const after = content.coverPhotoId
+  if (after !== null && after !== before) yield* requireUploaded(member, after)
   const time = yield* now
-  return yield* write(recipe, {
+  const saved = yield* write(recipe, {
     ...recipe,
-    ...content,
+    ...tidy(content),
     version: recipe.version + 1,
     updatedAt: time,
   })
+  // A replaced or removed Cover Photo is erased: nothing else uses it.
+  if (before !== null && before !== after) yield* eraseCoverPhoto(member, before)
+  return saved
 })
 
 /** Publishes the owner's Recipe, at `baseVersion`, if it passes every Publish Check. */
@@ -174,6 +193,31 @@ export const viewRecipe = Effect.fn("viewRecipe")(function* (viewer: MemberId, i
   return { recipe, author, suggestedVisibility }
 })
 
+/**
+ * One copy of a Recipe's Cover Photo, for whoever may see the Recipe. Its
+ * owner may also see a photo they uploaded for it but haven't saved yet.
+ */
+export const coverPhotoFile = Effect.fn("coverPhotoFile")(function* (
+  viewer: MemberId,
+  id: RecipeId,
+  photo: PhotoId,
+  copy: CoverPhotoCopy,
+) {
+  const store = yield* RecipeStore
+  const photos = yield* PhotoStore
+  const found = yield* store.find(id)
+  if (Option.isNone(found) || recipeAccess(viewer, found.value) === "notAvailable") {
+    return yield* new RecipeNotAvailable()
+  }
+  const recipe = found.value
+  if (photo !== recipe.coverPhotoId && viewer !== recipe.ownerId) {
+    return yield* new RecipeNotAvailable()
+  }
+  const file = yield* photos.read(coverPhotoKey(recipe.ownerId, photo, copy))
+  if (Option.isNone(file)) return yield* new RecipeNotAvailable()
+  return file.value
+})
+
 /** My Recipes: the Member's own Recipes, Drafts included, most recently edited first. */
 export const myRecipes = Effect.fn("myRecipes")(function* (
   member: MemberId,
@@ -181,4 +225,26 @@ export const myRecipes = Effect.fn("myRecipes")(function* (
 ) {
   const store = yield* RecipeStore
   return yield* store.listOwnedBy(member, { cursor, limit: MY_RECIPES_PAGE })
+})
+
+/**
+ * The Tags the editor offers: the short suggested list for everyone, plus
+ * the Tags this Member wrote on their own Recipes. A Member's own Tags are
+ * never suggested to anyone else.
+ */
+export const TagSuggestions = Schema.Struct({
+  suggested: Schema.Array(Tag),
+  yours: Schema.Array(Tag),
+})
+export type TagSuggestions = typeof TagSuggestions.Type
+
+const suggested: ReadonlySet<string> = new Set(suggestedTags)
+
+export const tagSuggestions = Effect.fn("tagSuggestions")(function* (member: MemberId) {
+  const store = yield* RecipeStore
+  const used = yield* store.tagsUsedBy(member)
+  return {
+    suggested: [...suggestedTags],
+    yours: used.filter((tag) => !suggested.has(tag)),
+  } satisfies TagSuggestions
 })

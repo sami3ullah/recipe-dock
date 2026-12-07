@@ -16,6 +16,7 @@ import { DbLive } from "./db/db.ts"
 import type { Env } from "./env.ts"
 import { ApiLive } from "./handlers.ts"
 import { MemberStoreD1 } from "./members/member-store-d1.ts"
+import { PhotoStoreR2 } from "./photos/photo-store-r2.ts"
 import { RecipeStoreD1 } from "./recipes/recipe-store-d1.ts"
 
 /** Ports that differ between production and tests. Clock defaults to the live clock. */
@@ -23,7 +24,9 @@ export type Ports = (env: Env) => Layer.Layer<AuthSession>
 
 type WebHandler = (request: Request) => Promise<Response>
 
+/** API responses are never cached, unless the endpoint says otherwise (Cover Photos). */
 const noStore = (response: Response) => {
+  if (response.headers.has("cache-control")) return response
   const headers = new Headers(response.headers)
   headers.set("cache-control", "private, no-store")
   return new Response(response.body, { status: response.status, headers })
@@ -42,8 +45,9 @@ export const makeWorker = (ports: Ports) => {
   const apiHandler = (env: Env): WebHandler => {
     const existing = handlers.get(env)
     if (existing !== undefined) return existing
-    const adapters = Layer.mergeAll(MemberStoreD1, RecipeStoreD1).pipe(
-      Layer.provide(DbLive(env.DB)),
+    const adapters = Layer.mergeAll(
+      Layer.mergeAll(MemberStoreD1, RecipeStoreD1).pipe(Layer.provide(DbLive(env.DB))),
+      PhotoStoreR2(env.PHOTOS, env.PHOTOS_S3),
     )
     const { handler } = HttpRouter.toWebHandler(
       ApiLive.pipe(Layer.provide([adapters, ports(env)])),

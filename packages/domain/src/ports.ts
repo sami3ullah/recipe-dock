@@ -8,7 +8,7 @@ import type {
   NotSignedIn,
   ProfileChanges,
 } from "./member.ts"
-import type { Recipe, RecipeId, RecipePage, Visibility } from "./recipe.ts"
+import type { Recipe, RecipeId, RecipePage, Tag, Visibility } from "./recipe.ts"
 
 /**
  * Who is making this request. Implemented by packages/server with Better Auth
@@ -54,10 +54,40 @@ export class RecipeStore extends Context.Service<
       ownerId: MemberId,
       page: { readonly cursor: string | null; readonly limit: number },
     ) => Effect.Effect<RecipePage>
+    /** Every Tag on the owner's own Recipes, Drafts included, each once. */
+    readonly tagsUsedBy: (ownerId: MemberId) => Effect.Effect<ReadonlyArray<Tag>>
     /** The Visibility of the owner's most recently published Recipe, if any. */
     readonly lastUsedVisibility: (ownerId: MemberId) => Effect.Effect<Visibility | null>
   }
 >()("recipe-dock/RecipeStore") {}
+
+/** Where the browser PUTs a file, and the headers it must send. */
+export interface PhotoUploadTarget {
+  readonly url: string
+  readonly headers: Readonly<Record<string, string>>
+}
+
+export interface StoredPhoto {
+  readonly contentType: string
+  readonly size: number
+}
+
+/**
+ * Photo storage. Implemented on R2: uploads go straight from the browser to
+ * R2 with presigned URLs, never through the Worker.
+ */
+export class PhotoStore extends Context.Service<
+  PhotoStore,
+  {
+    /** A presigned upload for `key` that only accepts exactly this type and size. */
+    readonly uploadTarget: (key: string, file: StoredPhoto) => Effect.Effect<PhotoUploadTarget>
+    readonly stat: (key: string) => Effect.Effect<Option.Option<StoredPhoto>>
+    readonly read: (
+      key: string,
+    ) => Effect.Effect<Option.Option<StoredPhoto & { readonly body: ReadableStream<Uint8Array> }>>
+    readonly remove: (keys: ReadonlyArray<string>) => Effect.Effect<void>
+  }
+>()("recipe-dock/PhotoStore") {}
 
 /**
  * The Clock port. Every time-based rule reads time through Effect's `Clock`

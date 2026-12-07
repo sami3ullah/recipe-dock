@@ -4,6 +4,14 @@
  */
 export interface Env {
   readonly DB: D1Database
+  /** Cover Photos (and later Import photos). Read and erased through this binding. */
+  readonly PHOTOS: R2Bucket
+  /**
+   * S3 credentials for PHOTOS as JSON (`endpoint`, `bucketName`, `region`,
+   * `accessKeyId`, `secretAccessKey`), for presigning browser uploads. Minted
+   * by Alchemy per stage; under `alchemy dev` they point at the local R2.
+   */
+  readonly PHOTOS_S3: string
   /** Alchemy stage: "prod", "dev", "pr-<n>", "local" or "test". */
   readonly STAGE: string
   readonly BETTER_AUTH_SECRET: string

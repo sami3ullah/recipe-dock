@@ -35,3 +35,9 @@ export const yieldNouns = [
   "loaves",
   "cups",
 ] as const
+
+/**
+ * Tips, Tags and Cover Photos never block publishing, so their limits hold
+ * for Drafts too: the editor can't exceed them and the API refuses more.
+ */
+export const tipLimits = { text: 200 } as const

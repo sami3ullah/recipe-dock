@@ -13,10 +13,17 @@ import {
 } from "effect/http-api"
 
 import {
+  ConfirmedPhoto,
+  CoverUpload,
+  CoverUploadRequest,
   MemberId,
   MemberNotFound,
   MemberProfile,
   NotSignedIn,
+  PhotoCopy,
+  PhotoId,
+  PhotoNotUploaded,
+  PhotoRefused,
   ProfileChanges,
   PublishChecksFailed,
   Recipe,
@@ -26,6 +33,7 @@ import {
   RecipeNotAvailable,
   RecipePage,
   StaleRecipe,
+  TagSuggestions,
   Visibility,
 } from "@recipe-dock/domain"
 
@@ -65,6 +73,8 @@ export class MembersGroup extends HttpApiGroup.make("members")
 export const RecipeNotAvailableError = RecipeNotAvailable.pipe(HttpApiSchema.status(404))
 export const StaleRecipeError = StaleRecipe.pipe(HttpApiSchema.status(409))
 export const PublishChecksFailedError = PublishChecksFailed.pipe(HttpApiSchema.status(422))
+export const PhotoRefusedError = PhotoRefused.pipe(HttpApiSchema.status(422))
+export const PhotoNotUploadedError = PhotoNotUploaded.pipe(HttpApiSchema.status(422))
 
 const recipeParams = { recipeId: RecipeId }
 
@@ -80,7 +90,14 @@ export class RecipesGroup extends HttpApiGroup.make("recipes")
       success: RecipePage,
     }),
   )
-  .add(HttpApiEndpoint.post("create", "/recipes", { payload: RecipeContent, success: Recipe }))
+  .add(HttpApiEndpoint.get("myTags", "/me/tags", { success: TagSuggestions }))
+  .add(
+    HttpApiEndpoint.post("create", "/recipes", {
+      payload: RecipeContent,
+      success: Recipe,
+      error: PhotoNotUploadedError,
+    }),
+  )
   .add(
     HttpApiEndpoint.get("get", "/recipes/:recipeId", {
       params: recipeParams,
@@ -93,7 +110,12 @@ export class RecipesGroup extends HttpApiGroup.make("recipes")
       params: recipeParams,
       payload: Schema.Struct({ baseVersion: Schema.Int, content: RecipeContent }),
       success: Recipe,
-      error: [RecipeNotAvailableError, StaleRecipeError, PublishChecksFailedError],
+      error: [
+        RecipeNotAvailableError,
+        StaleRecipeError,
+        PublishChecksFailedError,
+        PhotoNotUploadedError,
+      ],
     }),
   )
   .add(
@@ -104,10 +126,41 @@ export class RecipesGroup extends HttpApiGroup.make("recipes")
       error: [RecipeNotAvailableError, StaleRecipeError, PublishChecksFailedError],
     }),
   )
+  .add(
+    /** The image itself (a JPEG), cacheable by the browser: a photo never changes. */
+    HttpApiEndpoint.get("coverPhoto", "/recipes/:recipeId/cover/:photoId/:copy", {
+      params: { recipeId: RecipeId, photoId: PhotoId, copy: PhotoCopy },
+      success: Schema.Void,
+      error: RecipeNotAvailableError,
+    }),
+  )
+  .middleware(Authentication) {}
+
+/**
+ * Cover Photo uploads: ask for presigned upload URLs (type and size signed
+ * in), PUT both copies straight to storage, then confirm. A confirmed photo
+ * can be saved as a Recipe's `coverPhotoId`.
+ */
+export class PhotosGroup extends HttpApiGroup.make("photos")
+  .add(
+    HttpApiEndpoint.post("requestCoverUpload", "/photos/covers", {
+      payload: CoverUploadRequest,
+      success: CoverUpload,
+      error: PhotoRefusedError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("confirmCover", "/photos/covers/:photoId/confirm", {
+      params: { photoId: PhotoId },
+      success: ConfirmedPhoto,
+      error: PhotoNotUploadedError,
+    }),
+  )
   .middleware(Authentication) {}
 
 export class Api extends HttpApi.make("recipe-dock")
   .add(SystemGroup)
   .add(MembersGroup)
   .add(RecipesGroup)
+  .add(PhotosGroup)
   .prefix("/api") {}

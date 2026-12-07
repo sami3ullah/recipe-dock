@@ -33,7 +33,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>PROTOTYPE - Recipe editor (round 9)</title>
+<title>PROTOTYPE - Recipe editor (round 10)</title>
 <style>
   :root {
     --bg: #faf6f0; --surface: #fff; --sunken: #f3ede5; --line: #efe7dc; --line-strong: #e2d6c7;
@@ -801,6 +801,22 @@
   .crow2 .sec { flex: 0 0 auto; height: 56px; padding: 0 22px; border-radius: 28px; font-weight: 650; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
   body.desktop .chk .wrap, body.desktop .chk .nav { max-width: 600px; }
   @media (hover: hover) { .origbtn:hover, .hb2:hover, .fcall .okb:hover, .crow2 .sec:hover { background: var(--soft-2); } }
+
+  /* ---- round 10 ---- */
+  .tr2 { min-width: 44px; display: flex; justify-content: flex-end; }
+  .tlink { color: var(--ink-2); font-weight: 600; font-size: 15px; padding: 10px 12px; border-radius: 12px; }
+  .cl { display: flex; align-items: baseline; justify-content: space-between; }
+  .lk.sm { font-size: 13.5px; }
+  .cval { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--surface); border: 1.5px solid var(--line-strong); border-radius: 14px; padding: 14px 14px 14px 16px; font-size: 17px; font-weight: 600; line-height: 1.4; }
+  .cval .v { flex: 1; } .cval .e { color: var(--muted); display: flex; }
+  .cnote { display: flex; align-items: center; gap: 5px; }
+  .cnote svg { color: var(--ok); stroke-width: 2.6; }
+  .cintro { padding-top: 24px; }
+  .scr.chk.solo .wrap, .scr.chk.solo .nav { max-width: 560px; }
+  @media (hover: hover) { .cval:hover { border-color: var(--faint); } .tlink:hover { background: var(--sunken); } }
+  body.desktop .sheet { display: flex; flex-direction: column; max-height: 86%; padding-bottom: 0; scrollbar-width: thin; }
+  body.desktop .sheet > .btns { position: sticky; bottom: 0; background: var(--bg); padding: 14px 0 18px; margin-top: auto; box-shadow: 0 -10px 14px -10px #2a221c14; }
+  .sheet > .btns { position: sticky; bottom: -18px; background: var(--bg); padding-bottom: 6px; }
 </style>
 </head>
 <body>
@@ -809,7 +825,7 @@
 <div id="toast"></div>
 <script>
 /* ================= constants ================= */
-const VARIANTS = { I1: 'Check as you go', I2: 'Check first' };
+const VARIANTS = { I2: 'Check first', I1: 'Check as you go' };
 const MODES = { new: 'New Recipe', import: 'Import review', edit: 'Edit Published' };
 const ORIGS = { drawer: 'Original: drawer', top: 'Original: on top' };
 const DEVICES = { phone: 'Phone', desktop: 'Desktop' };
@@ -1067,7 +1083,7 @@ const qs = new URLSearchParams(location.search);
 const pick = (v, ok, d) => (ok.includes(v) ? v : d);
 const E_SCREENS = ['name', 'yield', 'time', 'ings', 'steps', 'extras', 'review'];
 const S = {
-  variant: pick(qs.get('variant'), Object.keys(VARIANTS), 'I1'),
+  variant: pick(qs.get('variant'), Object.keys(VARIANTS), 'I2'),
   mode: pick(qs.get('mode'), Object.keys(MODES), 'new'),
   orig: pick(qs.get('orig'), Object.keys(ORIGS), 'drawer'),
   device: pick(qs.get('device'), Object.keys(DEVICES), 'phone'),
@@ -1228,26 +1244,30 @@ function chkValue(r, k) {
 }
 function checker(r) {
   const c = S.checking, list = chkList(r), desk = S.device === 'desktop';
-  let body, bottom;
+  let body, bottom, right = '';
   if (c.i < 0) {
-    body = `<div class="cintro"><div class="iart">${ico.doc}</div><h1>We read your recipe</h1><p>We turned your photo into a recipe in English. Handwriting can be hard to read, so we marked ${plural(list.length, 'spot')} we weren't sure about.</p><p>We'll show you each one next to that part of your photo. It takes about a minute.</p></div>`;
+    body = `<div class="cintro"><h1>We read your recipe</h1><p>We turned your photo into a recipe in English. Handwriting can be hard to read, so we marked ${plural(list.length, 'spot')} we weren't sure about.</p><p>Next, you'll see each one beside that part of your photo. It takes about a minute.</p></div>`;
     bottom = `<div class="cbtns"><button class="next" data-a="chkStart">Check ${plural(list.length, 'spot')}</button><button class="lk" data-a="chkEnd">Skip, I'll look it over myself</button></div>`;
   } else if (c.i >= list.length) {
     const left = openFlags(r).length;
-    body = `<div class="cintro"><div class="iart ok">${ico.check}</div><h1>${left ? `${plural(left, 'spot')} left for later` : 'All checked'}</h1><p>${left ? 'You can come back to them from the review.' : 'Now read the whole recipe through once. We can misread things without marking them.'}</p></div>`;
+    body = `<div class="cintro"><h1>${left ? `${plural(left, 'spot')} left for later` : 'All checked'}</h1><p>${left ? 'They stay marked in the recipe, so you can come back to them.' : 'Next, look over the whole recipe once before you publish it.'}</p></div>`;
     S.origHi = null;
     bottom = `<div class="cbtns"><button class="next" data-a="chkEnd">Look over the whole recipe</button></div>`;
   } else {
-    const k = list[c.i], f = r.flags[k], [lab, val] = chkValue(r, k); S.origHi = f.line ?? null;
-    body = `<div class="cprog">${list.map((_, i) => `<i class="${i < c.i ? 'done' : i === c.i ? 'cur' : ''}"></i>`).join('')}</div>
+    const k = list[c.i], f = r.flags[k], [lab, val] = chkValue(r, k), open = isFlag(k); S.origHi = f.line ?? null;
+    right = open ? `<button class="tlink" data-a="chkSkip">Skip</button>` : '';
+    body = `<div class="cprog">${list.map((x, i) => `<i class="${i < c.i ? 'done' : i === c.i ? 'cur' : ''}"></i>`).join('')}</div>
       <div class="ceyebrow">${lab} · ${c.i + 1} of ${list.length}</div><h1 class="cq">${f.why === 'read' ? 'Does this match your original?' : 'Is this right?'}</h1>
-      ${f.why === 'read' ? `<div class="cblk"><div class="cl">Your original</div><div class="crop big">${cropSvg(f.line)}</div></div>` : `<div class="cblk"><div class="cl">Your original</div><div class="cnone">Doesn't say. We guessed it.</div></div>`}
-      <div class="cblk"><div class="cl">We read it as</div><div class="cval">${esc(val)}</div>${f.note ? `<div class="cnote">${esc(f.note)}</div>` : ''}</div>`;
-    bottom = `<div class="cbtns"><div class="crow2"><button class="sec" data-a="chkFix" data-key="${k}">Change it</button><button class="next" data-a="chkOk" data-key="${k}">Looks right</button></div><button class="lk" data-a="chkSkip">Skip for now</button></div>`;
+      <div class="cblk"><div class="cl"><span>Your original</span>${f.why === 'read' && !desk ? `<button class="lk sm" data-a="seeOrig" data-key="${k}">See the whole page</button>` : ''}</div>
+        ${f.why === 'read' ? `<div class="crop big">${cropSvg(f.line)}</div>` : `<div class="cnone">It doesn't say, so we made a guess.</div>`}</div>
+      <div class="cblk"><div class="cl"><span>${f.why === 'read' ? 'We read it as' : 'Our guess'}</span></div>
+        <button class="cval" data-a="chkEdit" data-key="${k}"><span class="v">${esc(val)}</span><span class="e">${ico.pen}</span></button>
+        <div class="cnote">${open ? (f.note ? esc(f.note) + ' ' : '') + 'Tap it to change.' : `${ico.checkS} Changed`}</div></div>`;
+    bottom = `<div class="cbtns"><button class="next" data-a="chkOk" data-key="${k}">${open ? 'Looks right' : 'Next'}</button></div>`;
   }
-  const top = `<div class="top"><button class="ib" data-a="chkExit" aria-label="Close">${ico.close}</button><span class="ctitle">Check your import</span>${desk ? '' : `<button class="origbtn" data-a="origBig">${ico.doc}Original</button>`}</div>`;
+  const top = `<div class="top"><button class="ib" data-a="chkExit" aria-label="Close">${ico.close}</button><span class="ctitle">Check your import</span><span class="tr2">${right}</span></div>`;
   const scroll = `<div class="scroll" data-scroll="chk"><div class="wrap ${S.anim ? 'anim-' + S.anim : ''}">${body}</div></div>`;
-  if (!desk) return `<div class="scr chk">${top}${scroll}<div class="nav">${bottom}</div></div>`;
+  if (!desk || c.i < 0 || c.i >= list.length) return `<div class="scr chk ${desk ? 'dsk solo' : ''}">${top}${scroll}<div class="nav">${bottom}</div></div>`;
   return `<div class="scr dsk chk">${top}<div class="dbody"><div class="dmain">${scroll}<div class="nav">${bottom}</div></div>${origPanel(r)}</div></div>`;
 }
 function editor() {
@@ -1274,7 +1294,7 @@ function livePreview(r) {
     <h4>Steps</h4>${steps.length ? `<ol>${steps.map(s => `<li>${esc(s.text)}</li>`).join('')}</ol>` : '<div class="none">None yet</div>'}</div></div>`;
 }
 const head = (h, p) => { const total = E_SCREENS.length - 1, rv = curId() === 'review'; return `<div class="eq"><div class="eyebrow"><span>${rv ? 'Last step' : `Step ${S.eq + 1} of ${total}`}</span></div><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div>`; };
-const flagUI = k => isFlag(k) ? fcallBody(k) : '';
+const flagUI = k => isFlag(k) && !S.checking ? fcallBody(k) : '';
 const unsureLine = () => `<span class="unsure"><span class="udot"></span>Not sure we read this right</span>`;
 /* an error shows only after Continue or Publish was pressed, right under the thing that is wrong */
 const errLine = m => m ? `<div class="err"><span>${esc(m)}</span></div>` : '';
@@ -1402,7 +1422,6 @@ function scrReview(r) {
   h += `<div class="rcard"><div class="rh"><h3>Photo, tags and tips</h3><button class="editb" data-a="eGo" data-v="extras">Edit</button></div>
     <div class="tags">${r.tags.length ? r.tags.map(t => `<span class="tchip">${esc(t)}</span>`).join('') : '<span class="none">No tags yet</span>'}</div>
     <div class="none" style="margin-top:8px">${ntips ? plural(ntips, 'tip') : 'No tips yet'}</div></div>`;
-  if (r.fromImport) h += `<div class="rcard ${E('rv:orig') ? 'badc' : ''}" data-j="rv:orig"><button class="ckrow" data-a="checkOrig"><span class="box22 ${r.checkedOrig ? 'on' : ''}">${r.checkedOrig ? ico.check : ''}</span><span class="t">It matches my original<small>${fl.length ? `Check the ${plural(fl.length, 'marked spot')} first` : 'Read it through once. We can misread things without marking them.'}</small></span></button>${E('rv:orig')}</div>`;
   const pv = S.pv || (S.pv = pvInit(r));
   if (!(S.device === 'desktop' && !r.fromImport)) h += `<div class="rcard" data-j="share"><div class="rh"><h3>Who can see it?</h3></div>${visBlock(pv)}</div>`;
   return h;
@@ -1419,7 +1438,7 @@ function visBlock(pv) {
 function ingFields(it) {
   const k = 'i:' + it.id;
   if (it.kind === 'section') return `<div class="field"><div class="flabel">Heading</div><input class="inp" data-k="secn" data-in="secname" data-id="${it.id}" value="${esc(it.name)}" placeholder="e.g. For the sauce"></div><div class="hint">Groups the ingredients below it.</div>`;
-  return (isFlag(k) ? fcallBody(k, false) : '') + `
+  return (isFlag(k) && !S.checking ? fcallBody(k, false) : '') + `
     <div class="field"><div class="flabel">Ingredient</div><input class="inp" data-k="iname" data-in="bn" data-fk="${k}" data-id="${it.id}" value="${esc(it.name)}" autocapitalize="sentences"></div>
     <div class="field">${amtControls(it.id, it.q, it.u)}</div>
     <div class="field"><div class="flabel">Note <i>optional</i></div><input class="inp" data-k="inote" data-in="bnote" data-id="${it.id}" value="${esc(it.note)}" placeholder="Finely chopped" maxlength="80"></div>
@@ -1428,7 +1447,7 @@ function ingFields(it) {
 }
 function stepFields(st) {
   const r = R(), u = usesOf(r, st), k = 't:' + st.id, over = st.text.trim().length > 250;
-  return (isFlag(k) ? fcallBody(k, false) : '') + `
+  return (isFlag(k) && !S.checking ? fcallBody(k, false) : '') + `
     <textarea class="inp ag ${over ? 'bad' : ''}" rows="3" data-k="stx" data-in="step" data-fk="${k}" data-id="${st.id}">${esc(st.text)}</textarea>
     <div class="srow">${slot('sc', st.id, 'span')}${over ? `<button class="mini" data-a="split" data-id="${st.id}">${ico.split} Split in two</button>` : ''}</div>
     <div class="field"><div class="flabel">Ingredients in this step</div><div class="tags">${r.items.filter(x => x.kind === 'ing' && x.name.trim()).map(x => `<button class="tchip ${u.includes(x.id) ? 'on' : ''}" data-a="toggleUse" data-id="${st.id}" data-ing="${x.id}">${esc(x.name)}</button>`).join('') || '<span class="none">No ingredients yet</span>'}</div></div>
@@ -1558,6 +1577,15 @@ function overlay() {
     case 'origBig':
       return `<div class="bigorig"><div class="bt"><span class="t"><b>Your original</b><small>Only you can see this. Tap to zoom.</small></span><button class="ib" data-a="origClose" aria-label="Close">${ico.close}</button></div>
         <div class="bb ${S.zoom > 1 ? 'zoomed' : ''}" data-scroll="orig" data-a="ozoom"><div class="op" style="width:${S.zoom * 100}%">${origSvg(S.origHi)}</div></div></div>`;
+    case 'fieldEd': {
+      const html = sh.k === 'yield' ? scrYield(r) : scrTime(r);
+      return wrap(shh(sh.k === 'yield' ? 'Servings' : 'Total Time') + html.replace(/^\s*<div class="eq">[\s\S]*?<\/h1><\/div>/, '') + `<div class="btns"><button class="pri" data-a="close">Done</button></div>`);
+    }
+    case 'confirmOrig': {
+      const left = openFlags(r).length;
+      if (left) return wrap(`<h2>${plural(left, 'marked spot')} still to check</h2><p>We weren't sure about ${left > 1 ? 'these' : 'this'}. It only takes a moment.</p><div class="btns"><button data-a="close">Not now</button><button class="pri" data-a="nextFlag">Check ${left > 1 ? 'them' : 'it'}</button></div>`);
+      return wrap(`<h2>Does it match your original?</h2><p>We can misread handwriting without noticing. Give the recipe one last read against your photo before it goes out.</p><div class="btns"><button data-a="origBig">See my original</button><button class="pri" data-a="confirmPub">Yes, publish</button></div>`);
+    }
     case 'intro':
       return wrap(`<div class="intro"><div class="iart">${ico.doc}</div><h2>Your recipe is ready to check</h2>
         <p>We turned your photo into a recipe in English. Handwriting can be hard to read, so please look it over before you publish.</p>
@@ -1726,7 +1754,7 @@ function openEditor(kind, id) {
 function showErrors() {
   const r = R(); S.showErr = true; S.sheet = null;
   if (curId() !== 'review') { S.eq = E_SCREENS.indexOf('review'); S.eBack = false; }
-  render(); const c = failing(r)[0]; if (c) reveal(jOf(c, r), false);
+  render(); const c = failing(r).filter(x => x.id !== 'orig')[0]; if (c) reveal(jOf(c, r), false);
 }
 
 const A = {
@@ -1775,7 +1803,9 @@ const A = {
   eGo(b) { go(() => { S.eq = E_SCREENS.indexOf(b.dataset.v); S.eBack = true; }, 'fwd'); const v = b.dataset.v; if (v === 'name') focusK('title'); },
   publish() {
     const r = R();
-    if (failing(r).length) return showErrors();
+    const fails = failing(r).filter(c => c.id !== 'orig');
+    if (fails.length) return showErrors();
+    if (r.fromImport && !r.checkedOrig) return openSheet({ t: 'confirmOrig' });
     const pv = S.pv || (S.pv = pvInit(r));
     if (pv.vis === 'group' && !pv.groups.length) { S.err.groups = 'Pick at least one group'; render(); return reveal('share', false); }
     if (S.stale) return openSheet({ t: 'stale' });
@@ -1884,11 +1914,12 @@ const A = {
     requestAnimationFrame(() => { const ob = $('[data-scroll="orig"]'); if (ob) { const svg = ob.querySelector('svg'); const y = (OTOP + f.line * OGAP) / OH * svg.getBoundingClientRect().height; ob.scrollTop = y - ob.clientHeight / 2; } });
   },
   origToggle() { S.origOpen = !S.origOpen; renderPage(); },
-  origBig() { S.zoom = 1; if (!S.checking) S.origHi = null; S.sheet = { t: 'origBig' }; renderOv(); },
+  origBig() { S.zoom = 1; if (!S.checking) S.origHi = null; S.prevSheet = S.sheet && S.sheet.t === 'confirmOrig' ? S.sheet : null; S.sheet = { t: 'origBig' }; renderOv(); },
   zoom(b, e) { e && e.stopPropagation(); S.zoom = Math.max(1, Math.min(3, S.zoom + +b.dataset.d * .5)); keep(renderAll); },
   checkOrig() { const r = R(); if (!r.checkedOrig && openFlags(r).length) { toast(`Check the ${plural(openFlags(r).length, 'marked spot')} first`); return A.nextFlag(); } r.checkedOrig = !r.checkedOrig; delete S.err.orig; changed(); keep(renderAll); },
+  confirmPub() { R().checkedOrig = true; S.sheet = null; A.publish(); },
   introGo() { S.sheet = null; A.nextFlag(); },
-  origClose() { S.sheet = null; S.zoom = 1; S.origHi = null; renderOv(); },
+  origClose() { S.sheet = S.prevSheet || null; S.prevSheet = null; S.zoom = 1; if (!S.checking) S.origHi = null; renderOv(); },
   ozoom(b, e) {
     const el = b, rect = el.getBoundingClientRect(), fx = (e.clientX - rect.left + el.scrollLeft) / el.scrollWidth, fy = (e.clientY - rect.top + el.scrollTop) / el.scrollHeight;
     S.zoom = S.zoom > 1 ? 1 : 2.2; keep(renderAll);
@@ -1897,6 +1928,7 @@ const A = {
   /* I2: check every marked spot first, one at a time */
   chkStart() { S.checking = { i: 0 }; S.sheet = null; render(); },
   chkOk(b) { const r = R(), k = b.dataset.key; r.flags[k].done = true; changed(); chkAdvance(); },
+  chkEdit(b) { const k = b.dataset.key; if (k.startsWith('i:')) openSheet({ t: 'ing', id: k.slice(2) }); else if (k.startsWith('t:')) openSheet({ t: 'step', id: k.slice(2) }); else openSheet({ t: 'fieldEd', k }); },
   chkSkip() { chkAdvance(true); },
   chkFix(b) { const k = b.dataset.key; S.checking = null; S.flagOpen = k; navTo(k, false); },
   chkEnd() { S.checking = null; go(() => { S.eq = E_SCREENS.indexOf('review'); S.eBack = false; }, 'fwd'); },

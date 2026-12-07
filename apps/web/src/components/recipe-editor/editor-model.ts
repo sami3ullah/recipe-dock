@@ -130,6 +130,7 @@ const checkProblem: Record<PublishCheck, (content: RecipeContent) => Problem> = 
   ingredients: (content) =>
     ingredientsProblem(content) ?? problem("ingredients", "Add at least one ingredient"),
   steps: (content) => stepsProblem(content) ?? problem("steps", "Add at least one step"),
+  links: () => problem("ingredients", "A linked recipe leads back to this one"),
   limits: (content) =>
     nameProblem(content) ??
     ingredientsProblem(content) ??

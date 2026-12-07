@@ -10,6 +10,7 @@ export {
   CompassIcon,
   GlobeIcon,
   HeartIcon,
+  Link2Icon,
   LockIcon,
   MinusIcon,
   PenLineIcon,

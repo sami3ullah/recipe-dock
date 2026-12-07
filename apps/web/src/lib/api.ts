@@ -110,6 +110,8 @@ export const api = {
     get: route<"recipes", "get">("GET", "/api/recipes/:recipeId"),
     save: route<"recipes", "save">("PUT", "/api/recipes/:recipeId"),
     publish: route<"recipes", "publish">("POST", "/api/recipes/:recipeId/publish"),
+    linkable: route<"recipes", "linkable">("GET", "/api/me/linkable-recipes"),
+    linksToShare: route<"recipes", "linksToShare">("GET", "/api/recipes/:recipeId/links-to-share"),
   },
   /** Better Auth owns `/api/auth/*`; these are the only calls the app makes to it. */
   auth: {
@@ -159,6 +161,20 @@ export const myRecipesQuery = infiniteQueryOptions({
   initialPageParam: null as string | null,
   getNextPageParam: (page) => page.nextCursor,
 })
+
+export type LinkedRecipe = RecipeDetail["linkedRecipes"][number]
+
+/** What "Link a recipe" offers for `query`, a page at a time. */
+export const linkableRecipesQuery = (query: string) =>
+  infiniteQueryOptions({
+    queryKey: ["recipes", "linkable", query] as const,
+    queryFn: ({ pageParam }) =>
+      api.recipes.linkable({
+        query: { q: query, ...(pageParam === null ? {} : { cursor: pageParam }) },
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+  })
 
 export const recipeQuery = (recipeId: string) =>
   queryOptions({

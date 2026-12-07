@@ -9,10 +9,10 @@ import * as Schema from "effect/Schema"
 import type { MemberId } from "./member.ts"
 import { MemberProfile } from "./member.ts"
 import { MemberStore, now, RecipeStore } from "./ports.ts"
-import { failingChecks, publishCheckNames, publishChecks } from "./publish-checks.ts"
+import { directLinks, failingChecks, publishCheckNames, publishChecks } from "./publish-checks.ts"
 import type { RecipeContent } from "./recipe.ts"
 import { Recipe, RecipeId, Visibility } from "./recipe.ts"
-import { recipeAccess } from "./recipe-access.ts"
+import { linkedRecipeAccess, reachesAudienceOf, recipeAccess } from "./recipe-access.ts"
 
 export const PublishCheckResult = Schema.Struct({
   check: Schema.Literals(publishCheckNames),
@@ -42,10 +42,29 @@ export class PublishChecksFailed extends Schema.TaggedError<PublishChecksFailed>
   { checklist: Checklist },
 ) {}
 
+/**
+ * A Linked Recipe as the viewer of the outer Recipe meets it. The title is
+ * only given with full access. A link the viewer would see as a plain
+ * Ingredient has no entry.
+ */
+export const LinkedRecipe = Schema.Struct({
+  id: RecipeId,
+  access: Schema.Literals(["full", "notShared"]),
+  title: Schema.NullOr(Schema.String),
+})
+export type LinkedRecipe = typeof LinkedRecipe.Type
+
 /** A Recipe as its reader sees it. */
 export const RecipeDetail = Schema.Struct({
+  /**
+   * The Recipe. For everyone but the owner, links that would show as plain
+   * Ingredients are removed. The owner keeps them, so that publishing or
+   * restoring the Linked Recipe brings the link back.
+   */
   recipe: Recipe,
   author: MemberProfile,
+  /** One entry per Linked Recipe the viewer sees as a link. */
+  linkedRecipes: Schema.Array(LinkedRecipe),
   /**
    * For the owner, the Visibility the publish screen preselects: the
    * Recipe's own if it was published before, else the owner's last-used
@@ -77,12 +96,31 @@ const write = Effect.fn(function* (base: Recipe, next: Recipe) {
     : Effect.fail(new RecipeNotAvailable())
 })
 
-const requirePassing = (content: RecipeContent) => {
-  const checklist = publishChecks(content)
-  return failingChecks(checklist).length === 0
-    ? Effect.void
-    : Effect.fail(new PublishChecksFailed({ checklist }))
-}
+const recipeIds = (ids: Iterable<string>) => [...ids].map((id) => RecipeId.make(id))
+
+/**
+ * The links of every Recipe reachable from `recipe`, as stored now, whoever
+ * owns them: a cycle anywhere would make "How to make" loop for someone.
+ */
+const linkGraphFrom = Effect.fn(function* (recipe: Pick<Recipe, "id" | "ingredients">) {
+  const store = yield* RecipeStore
+  const graph = new Map<string, ReadonlyArray<string>>([[recipe.id, directLinks(recipe)]])
+  let frontier = directLinks(recipe).filter((id) => !graph.has(id))
+  while (frontier.length > 0) {
+    const found = yield* store.findMany(recipeIds(frontier))
+    for (const id of frontier) graph.set(id, [])
+    for (const linked of found) graph.set(linked.id, directLinks(linked))
+    frontier = [...new Set(found.flatMap(directLinks))].filter((id) => !graph.has(id))
+  }
+  return graph
+})
+
+/** Passes when `content`, saved as Recipe `id`, passes every Publish Check. */
+const requirePassing = Effect.fn(function* (id: RecipeId, content: RecipeContent) {
+  const recipe = { ...content, id }
+  const checklist = publishChecks(recipe, yield* linkGraphFrom(recipe))
+  if (failingChecks(checklist).length > 0) yield* new PublishChecksFailed({ checklist })
+})
 
 /** Starts a Draft. A Draft may break any Publish Check. */
 export const createDraft = Effect.fn("createDraft")(function* (
@@ -121,7 +159,7 @@ export const saveRecipe = Effect.fn("saveRecipe")(function* (
 ) {
   const recipe = yield* ownRecipe(member, id)
   if (recipe.version !== baseVersion) return yield* new StaleRecipe({ latest: recipe })
-  if (recipe.state === "published") yield* requirePassing(content)
+  if (recipe.state === "published") yield* requirePassing(id, content)
   const time = yield* now
   return yield* write(recipe, {
     ...recipe,
@@ -140,7 +178,7 @@ export const publishRecipe = Effect.fn("publishRecipe")(function* (
 ) {
   const recipe = yield* ownRecipe(member, id)
   if (recipe.version !== baseVersion) return yield* new StaleRecipe({ latest: recipe })
-  yield* requirePassing(recipe)
+  yield* requirePassing(id, recipe)
   const time = yield* now
   return yield* write(recipe, {
     ...recipe,
@@ -171,7 +209,88 @@ export const viewRecipe = Effect.fn("viewRecipe")(function* (viewer: MemberId, i
     viewer === recipe.ownerId
       ? (recipe.visibility ?? (yield* store.lastUsedVisibility(viewer)) ?? "private")
       : null
-  return { recipe, author, suggestedVisibility }
+  const { linkedRecipes, shown } = yield* linksAsSeenBy(viewer, recipe)
+  return { recipe: shown, author, linkedRecipes, suggestedVisibility }
+})
+
+/** The Recipe's Linked Recipes as `viewer` meets them, and the Recipe as shown to `viewer`. */
+const linksAsSeenBy = Effect.fn(function* (viewer: MemberId, recipe: Recipe) {
+  const store = yield* RecipeStore
+  const ids = recipeIds(directLinks(recipe))
+  const found = new Map((yield* store.findMany(ids)).map((linked) => [linked.id, linked]))
+  const linkedRecipes = ids.flatMap((id): ReadonlyArray<LinkedRecipe> => {
+    const linked = found.get(id) ?? null
+    const access = linkedRecipeAccess(viewer, recipe, linked)
+    if (access === "plain") return []
+    return [{ id, access, title: access === "full" ? (linked?.title ?? null) : null }]
+  })
+  if (viewer === recipe.ownerId) return { linkedRecipes, shown: recipe }
+  const kept = new Set(linkedRecipes.map(({ id }) => id))
+  const shown: Recipe = {
+    ...recipe,
+    ingredients: recipe.ingredients.map((ingredient) =>
+      ingredient.linkedRecipeId === null || kept.has(ingredient.linkedRecipeId)
+        ? ingredient
+        : { ...ingredient, linkedRecipeId: null },
+    ),
+  }
+  return { linkedRecipes, shown }
+})
+
+/**
+ * Turns every link to Recipe `id` into a plain Ingredient, in every Recipe,
+ * for good. Called when `id` is purged. The changed Recipes keep their
+ * `updatedAt` (their owners didn't edit them) but move to a new version, so
+ * an editor open on the old version gets Load latest / Keep mine.
+ */
+export const forgetLinksTo = Effect.fn("forgetLinksTo")(function* (id: RecipeId) {
+  const store = yield* RecipeStore
+  const unlink = (recipe: Recipe): Recipe => ({
+    ...recipe,
+    version: recipe.version + 1,
+    ingredients: recipe.ingredients.map((ingredient) =>
+      ingredient.linkedRecipeId === id ? { ...ingredient, linkedRecipeId: null } : ingredient,
+    ),
+  })
+  // A Recipe saved meanwhile is read again, until no Recipe links to `id`.
+  let linking = yield* store.findLinkingTo(id)
+  while (linking.length > 0) {
+    yield* Effect.forEach(linking, (recipe) => store.update(unlink(recipe), recipe.version))
+    linking = yield* store.findLinkingTo(id)
+  }
+})
+
+/**
+ * The owner's own Linked Recipes that don't reach everyone who may open
+ * the owner's Published Recipe `id`, in Ingredient order, for the skippable
+ * "share it too?" prompt after publishing or sharing it. Other Members'
+ * Linked Recipes aren't the owner's to share.
+ */
+export const linksToShare = Effect.fn("linksToShare")(function* (member: MemberId, id: RecipeId) {
+  const store = yield* RecipeStore
+  const recipe = yield* ownRecipe(member, id)
+  if (recipe.state !== "published") return []
+  const ids = recipeIds(directLinks(recipe))
+  const found = new Map((yield* store.findMany(ids)).map((linked) => [linked.id, linked]))
+  return ids.flatMap((linkedId) => {
+    const linked = found.get(linkedId)
+    return linked !== undefined && linked.ownerId === member && !reachesAudienceOf(linked, recipe)
+      ? [linked]
+      : []
+  })
+})
+
+/**
+ * What "Link a recipe" offers: every Recipe the Member may see, including
+ * another Member's, narrowed by title.
+ */
+export const linkableRecipes = Effect.fn("linkableRecipes")(function* (
+  member: MemberId,
+  query: string,
+  cursor: string | null,
+) {
+  const store = yield* RecipeStore
+  return yield* store.listLinkable(member, { query, cursor, limit: MY_RECIPES_PAGE })
 })
 
 /** My Recipes: the Member's own Recipes, Drafts included, most recently edited first. */

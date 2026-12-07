@@ -6,6 +6,8 @@ import type { MemberId, RecipeStore } from "@recipe-dock/domain"
 import {
   AuthSession,
   createDraft,
+  linkableRecipes,
+  linksToShare,
   MemberStore,
   myRecipes,
   now,
@@ -72,6 +74,9 @@ const RecipesHandlers = HttpApiBuilder.group(
       .handle("myRecipes", ({ query }) =>
         asMember((member) => myRecipes(member, query.cursor ?? null)),
       )
+      .handle("linkable", ({ query }) =>
+        asMember((member) => linkableRecipes(member, query.q ?? "", query.cursor ?? null)),
+      )
       .handle("create", ({ payload }) => asMember((member) => createDraft(member, payload)))
       .handle("get", ({ params }) => asMember((member) => viewRecipe(member, params.recipeId)))
       .handle("save", ({ params, payload }) =>
@@ -83,6 +88,9 @@ const RecipesHandlers = HttpApiBuilder.group(
         asMember((member) =>
           publishRecipe(member, params.recipeId, payload.baseVersion, payload.visibility),
         ),
+      )
+      .handle("linksToShare", ({ params }) =>
+        asMember((member) => linksToShare(member, params.recipeId)),
       )
   }),
 )

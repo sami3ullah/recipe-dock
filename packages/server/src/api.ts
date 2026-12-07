@@ -80,6 +80,12 @@ export class RecipesGroup extends HttpApiGroup.make("recipes")
       success: RecipePage,
     }),
   )
+  .add(
+    HttpApiEndpoint.get("linkable", "/me/linkable-recipes", {
+      query: { q: Schema.optional(Schema.String), cursor: Schema.optional(Schema.String) },
+      success: RecipePage,
+    }),
+  )
   .add(HttpApiEndpoint.post("create", "/recipes", { payload: RecipeContent, success: Recipe }))
   .add(
     HttpApiEndpoint.get("get", "/recipes/:recipeId", {
@@ -102,6 +108,13 @@ export class RecipesGroup extends HttpApiGroup.make("recipes")
       payload: Schema.Struct({ baseVersion: Schema.Int, visibility: Visibility }),
       success: Recipe,
       error: [RecipeNotAvailableError, StaleRecipeError, PublishChecksFailedError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("linksToShare", "/recipes/:recipeId/links-to-share", {
+      params: recipeParams,
+      success: Schema.Array(Recipe),
+      error: RecipeNotAvailableError,
     }),
   )
   .middleware(Authentication) {}

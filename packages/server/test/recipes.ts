@@ -153,6 +153,13 @@ export interface RecipeDetailJson {
   readonly recipe: RecipeJson
   readonly author: { readonly id: string; readonly displayName: string }
   readonly suggestedVisibility: "private" | "public" | null
+  readonly linkedRecipes: ReadonlyArray<LinkedRecipeJson>
+}
+
+export interface LinkedRecipeJson {
+  readonly id: string
+  readonly access: "full" | "notShared"
+  readonly title: string | null
 }
 
 /** Writes and publishes a Recipe as `as`, returning it. */

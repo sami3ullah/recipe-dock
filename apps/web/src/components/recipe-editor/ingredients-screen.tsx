@@ -2,7 +2,7 @@ import { readIngredientLine } from "@recipe-dock/domain/ingredient-line"
 import { recipeLimits } from "@recipe-dock/domain/recipe-limits"
 import { units } from "@recipe-dock/domain/recipe-units"
 import { Button } from "@recipe-dock/ui/components/button"
-import { Trash2Icon } from "@recipe-dock/ui/components/icons"
+import { Link2Icon, Trash2Icon } from "@recipe-dock/ui/components/icons"
 import { Input } from "@recipe-dock/ui/components/input"
 import { NativeSelect, NativeSelectOption } from "@recipe-dock/ui/components/native-select"
 import { Sheet, SheetContent, SheetTitle } from "@recipe-dock/ui/components/sheet"
@@ -13,6 +13,7 @@ import type { RecipeContent } from "../../lib/api.ts"
 import { amountText, ingredientText, isUnit } from "../../lib/recipe-text.ts"
 import { newPartId } from "./editor-model.ts"
 import { Composer } from "./composer.tsx"
+import { LinkRecipeSheet } from "./link-recipe-sheet.tsx"
 import { LabelRow, Question } from "./parts.tsx"
 import type { ScreenProps } from "./question-screens.tsx"
 
@@ -172,13 +173,68 @@ const IngredientComposer = ({
   )
 }
 
+/** Titles of Linked Recipes the Member may open, by Recipe id. */
+export type LinkTitles = ReadonlyMap<string, string>
+
+/** "How to make: Garam masala", or null when the Ingredient has no link. */
+const linkText = (ingredient: Ingredient, titles: LinkTitles) =>
+  ingredient.linkedRecipeId === null
+    ? null
+    : `How to make: ${titles.get(ingredient.linkedRecipeId) ?? "a recipe you can't open now"}`
+
+/** The "Link a recipe" row, or the current link with Change and Remove. */
+const LinkRow = ({
+  ingredient,
+  titles,
+  onLink,
+  onUnlink,
+}: {
+  readonly ingredient: Ingredient
+  readonly titles: LinkTitles
+  readonly onLink: () => void
+  readonly onUnlink: () => void
+}) => {
+  const linked = linkText(ingredient, titles)
+  return linked === null ? (
+    <Button
+      type="button"
+      variant="outline"
+      size="lg"
+      className="h-12 justify-start gap-2 text-base"
+      onClick={onLink}
+    >
+      <Link2Icon />
+      Link a recipe
+    </Button>
+  ) : (
+    <div className="flex items-center justify-between gap-3 rounded-xl bg-sunken px-4 py-3">
+      <span className="flex items-center gap-2 font-medium">
+        <Link2Icon className="size-4 shrink-0" aria-hidden="true" />
+        {linked}
+      </span>
+      <span className="flex shrink-0 gap-1">
+        <Button type="button" variant="ghost" size="sm" onClick={onLink}>
+          Change
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={onUnlink}>
+          Remove
+        </Button>
+      </span>
+    </div>
+  )
+}
+
 const IngredientSheet = ({
   ingredient,
+  titles,
+  onLink,
   onChange,
   onDelete,
   onClose,
 }: {
   readonly ingredient: Ingredient | undefined
+  readonly titles: LinkTitles
+  readonly onLink: () => void
   readonly onChange: (changes: Partial<Ingredient>) => void
   readonly onDelete: () => void
   readonly onClose: () => void
@@ -253,6 +309,12 @@ const IngredientSheet = ({
               onCheckedChange={(optional: boolean) => onChange({ optional })}
             />
           </div>
+          <LinkRow
+            ingredient={ingredient}
+            titles={titles}
+            onLink={onLink}
+            onUnlink={() => onChange({ linkedRecipeId: null })}
+          />
           <Button type="button" size="lg" className="h-12 text-base" onClick={onClose}>
             Done
           </Button>
@@ -262,8 +324,21 @@ const IngredientSheet = ({
   </Sheet>
 )
 
-export const IngredientsScreen = ({ content, change, problem }: ScreenProps) => {
+export const IngredientsScreen = ({
+  content,
+  change,
+  problem,
+  recipeId,
+  linkTitles,
+  onLinkTitle,
+}: ScreenProps & {
+  /** Null until the Draft is first saved. */
+  readonly recipeId: string | null
+  readonly linkTitles: LinkTitles
+  readonly onLinkTitle: (recipeId: string, title: string) => void
+}) => {
   const [editing, setEditing] = useState<string | null>(null)
+  const [picking, setPicking] = useState(false)
   const { ingredients } = content
   const update = (id: string, changes: Partial<Ingredient>) =>
     change({ ingredients: ingredients.map((i) => (i.id === id ? { ...i, ...changes } : i)) })
@@ -294,6 +369,12 @@ export const IngredientsScreen = ({ content, change, problem }: ScreenProps) => 
                       .join(" · ")}
                   </small>
                 ) : null}
+                {ingredient.linkedRecipeId === null ? null : (
+                  <small className="flex items-center gap-1 text-sm text-brand-text">
+                    <Link2Icon className="size-3.5" aria-hidden="true" />
+                    {linkText(ingredient, linkTitles)}
+                  </small>
+                )}
               </button>
             </li>
           ))}
@@ -305,12 +386,24 @@ export const IngredientsScreen = ({ content, change, problem }: ScreenProps) => 
       />
       <IngredientSheet
         ingredient={ingredients.find(({ id }) => id === editing)}
+        titles={linkTitles}
+        onLink={() => setPicking(true)}
         onChange={(changes) => (editing === null ? undefined : update(editing, changes))}
         onDelete={() => {
           change({ ingredients: ingredients.filter(({ id }) => id !== editing) })
           setEditing(null)
         }}
         onClose={() => setEditing(null)}
+      />
+      <LinkRecipeSheet
+        open={picking}
+        currentRecipeId={recipeId}
+        onPick={(picked) => {
+          onLinkTitle(picked.id, picked.title)
+          if (editing !== null) update(editing, { linkedRecipeId: picked.id })
+          setPicking(false)
+        }}
+        onClose={() => setPicking(false)}
       />
     </>
   )

@@ -21,6 +21,14 @@
     Round 7: owner liked doodles only, wanted them more visible and more variants: ?bg=scattered (default,
     stronger), wallpaper, ring, corners, stickers, floating.
     Round 8: owner picked Scattered doodles, a touch lighter (light .42 / .38 desktop, dark .34 / .30).
+    Round 9 (ticket https://github.com/sami3ullah/recipe-dock/issues/30): Google's OAuth policy needs Privacy and
+    Terms links on the home page and copy that says what the app does and why it asks for a Google account.
+    Four placements for A6 on ?f= (Footer button in the bar):
+      quiet   - copy unchanged; one thin centred line of links after the closing button.
+      consent - "By continuing you agree to the Terms and Privacy Policy" under both Google buttons; tiny footer.
+      about   - a small "About" footer: two plain sentences (what it does, why Google) above the links.
+      plain   - plainer hero line saying what it does, a "why Google" line under the closing button, quiet links.
+    Legal notice shows only if the owner lives in Germany (issue 31); here it's always drawn so you can judge the fit.
     A  Story scroll   - one long narrative: rescue it from paper, cook it step by step, pass it on.
     B  Front door     - one screen, no scroll: the tagline, a looping drawing and the Google button.
     C  Try it         - a real mini Cook Mode of Masala chai the visitor taps through before signing in.
@@ -483,6 +491,26 @@
   .bgart .dd { width: calc(var(--w) * var(--k, .8)); opacity: .42; }
   .lp.dark .bgart .dd { opacity: .34; }
   .bgart .dd svg.d { --d-w: 2.8; }
+
+  /* round 9: Privacy and Terms placements (?f=) */
+  .A6.hasfoot .jend { padding-bottom: 40px; }
+  .legal a { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line2); cursor: pointer; }
+  .legal a:hover { color: var(--ink); }
+  .lf { padding: 8px 28px 104px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 10px; font-size: 13px; color: var(--muted); }
+  .lf .dot { opacity: .6; }
+  .agree { font-size: 12.5px; line-height: 1.5; color: var(--muted); max-width: 320px; }
+  .A6 .jhero .agree { margin-top: 14px; }
+  .about { margin: 8px 28px 0; padding: 28px 0 104px; border-top: 1px solid var(--line); display: grid; gap: 12px; font-size: 14px; line-height: 1.55; color: var(--muted); }
+  .about b { color: var(--ink); font-weight: 600; }
+  .about .lf { padding: 6px 0 0; justify-content: flex-start; }
+  .why { font-size: 13.5px; line-height: 1.5; color: var(--muted); max-width: 340px; }
+  @container (min-width: 760px) {
+    .lf { padding: 8px 56px 96px; }
+    .A6 .jhero .agree { max-width: 460px; }
+    .about { margin: 8px 56px 0; grid-template-columns: 1fr 1fr auto; gap: 32px; align-items: start; padding-bottom: 96px; }
+    .about .lf { padding: 0; flex-direction: column; gap: 6px; } .about .lf .dot { display: none; }
+    .why { max-width: 420px; }
+  }
   .bgart.wallpaper .dd { opacity: .32; } .lp.dark .bgart.wallpaper .dd { opacity: .26; }
   .bgart.wallpaper { -webkit-mask-image: radial-gradient(ellipse 52% 46% at 50% 50%, transparent 35%, #000 80%); mask-image: radial-gradient(ellipse 52% 46% at 50% 50%, transparent 35%, #000 80%); }
   .bgart.stickers .dd { opacity: 1; border-radius: 50%; background: var(--tint); padding: 12px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--tint) 45%, transparent); }
@@ -563,6 +591,7 @@
   <button id="next" aria-label="Next direction">&rarr;</button>
   <button class="th" id="th"></button>
   <button class="th" id="bgb"></button>
+  <button class="th" id="fob"></button>
 </div>
 <script>
 const D = [
@@ -857,12 +886,28 @@ function vA5() {
 }
 const ARROW = c => `<svg class="arrow ${c}" viewBox="0 0 60 56" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${
   c === 'r' ? '<path d="M6 30c14-12 32-14 46-4"/><path d="M42 18l10 8-12 5"/>' : c === 'l' ? '<path d="M54 30c-14-12-32-14-46-4"/><path d="M18 18L8 26l12 5"/>' : '<path d="M26 4c-10 16-8 34 4 46"/><path d="M20 42l10 8 6-12"/>'}</svg>`;
+/* round 9: where Privacy and Terms go (?f=) */
+const FOOTS = ['quiet', 'consent', 'about', 'plain'];
+let fo = FOOTS.find(f => f === new URLSearchParams(location.search).get('f')) || 'quiet';
+const L = { p: '<a data-act="legal">Privacy</a>', t: '<a data-act="legal">Terms</a>', n: '<a data-act="legal">Legal notice</a>' };
+const links = (lead = '') => `<nav class="lf legal">${lead}${[L.p, L.t, L.n].join('<span class="dot">·</span>')}</nav>`;
+const agree = () => `<p class="agree legal">By continuing you agree to our <a data-act="legal">Terms</a> and <a data-act="legal">Privacy Policy</a>.</p>`;
+const FOOT = {
+  quiet: { lede: 'One recipe, from a notebook page to the family table.', heroX: '', endX: '<p class="fine">Free with your Google account</p>', foot: () => links() },
+  consent: { lede: 'One recipe, from a notebook page to the family table.', heroX: agree(), endX: '<p class="fine">Free with your Google account</p>' + agree(), foot: () => links('<span>© 2026 Recipe Dock</span><span class="dot">·</span>') },
+  about: { lede: 'One recipe, from a notebook page to the family table.', heroX: '', endX: '<p class="fine">Free with your Google account</p>',
+    foot: () => `<footer class="about"><p><b>Recipe Dock</b> is a free home for your family's recipes. Snap a handwritten page or paste a recipe, cook it one step at a time, and share it with your family Group or everyone.</p>
+      <p><b>Why Google?</b> It's the only way to sign in, so there's no password to remember. We use your name, email and photo for your account, nothing else. No ads, no tracking.</p>${links()}</footer>` },
+  plain: { lede: 'Keep your family\'s recipes in one place. Snap a handwritten page, cook it step by step, share it with family.', heroX: '',
+    endX: '<p class="why">Free. Google just signs you in: we use your name, email and photo for your account, never for ads.</p>', foot: () => links() },
+};
 function vA6() {
-  const s = STOPS();
+  const s = STOPS(), F = FOOT[fo];
   const pg = ([w, h, , a]) => `<div class="pg"><div class="note"><small>${w}</small>${h}</div><div class="art">${a}</div></div>`;
-  return `<div class="page pagelite A6">${liteHdr(false)}${jHero('One recipe, from a notebook page to the family table.', bgArt())}
+  const hero = jHero(F.lede, bgArt()).replace('</section>', F.heroX + '</section>');
+  return `<div class="page pagelite A6 hasfoot">${liteHdr(false)}${hero}
   <section class="book">${pg(s[0])}${ARROW('d')}${pg(s[1])}${ARROW('d')}${pg(s[2])}${ARROW('d')}${pg(s[3])}${ARROW('r')}${ARROW('dn')}${ARROW('l')}</section>
-  ${jEnd()}</div>`;
+  <section class="jend">${drawing('plate')}<h2>Hope it tastes the way you remember.</h2>${gbtn()}${F.endX}</section>${F.foot()}</div>`;
 }
 function vA7() {
   const s = STOPS();
@@ -919,7 +964,7 @@ function bgArt() {
 /* ================= board ================= */
 const V = {
   A5: { name: 'Big years', fn: vA5, idea: 'A3\'s story with each stop led by a big serif year ("1987", "Today", "Tonight", "Next Eid"). Phone: one centred stop after another, lots of air, joined by short dashed links. Desktop: all four stops side by side on one dashed line, so the whole journey fits about one screen.' },
-  A6: { name: 'Scrapbook', fn: vA6, idea: 'A3\'s story as a family scrapbook: handwritten notes ("1987 - Nani wrote it down.") and slightly tilted pages joined by hand-drawn arrows on a paper-coloured panel. Desktop folds it into a compact 2 x 2 loop: across, down, back.' },
+  A6: { name: 'Scrapbook', fn: vA6, idea: 'A3\'s story as a family scrapbook: handwritten notes ("1987 - Nani wrote it down.") and slightly tilted pages joined by hand-drawn arrows on a paper-coloured panel. Desktop folds it into a compact 2 x 2 loop: across, down, back. <b>Round 9:</b> the Footer button flips where Privacy and Terms sit and how plainly the copy says what Recipe Dock does and why it asks for Google (quiet, consent, about, plain). Add <code>&amp;end</code> to the URL to jump both frames to the bottom.' },
   A7: { name: 'Pinned stage', fn: vA7, idea: 'A3\'s story as scrollytelling: the picture stays pinned (top of the phone, right side on desktop) and changes as you scroll through the four captions. Each stop gets one extra line. Scroll inside the frames to try it.' },
   A8: { name: 'Trail in the hero', fn: vA8, idea: 'The most compact take on A3: the whole journey is a small four-step trail with thumbnails right under the button (beside it on desktop). One screen on desktop, a short scroll on phone, no closing section.' },
   A1: { name: 'Quiet story', fn: vA1, idea: 'A with the clutter cut: the same three chapters, but each is just one big picture, a short headline and one sentence. No labels, bullet lists or trust strip. Phone: full-width art first, a full-width Google button, and a sticky Google button that slides up once you scroll past the top.' },
@@ -952,6 +997,8 @@ function render() {
   document.getElementById('lab').textContent = `${cur} · ${v.name}`;
   document.getElementById('bgb').textContent = 'Background: ' + bg;
   document.getElementById('bgb').style.display = cur === 'A6' ? '' : 'none';
+  document.getElementById('fob').textContent = 'Footer: ' + fo;
+  document.getElementById('fob').style.display = cur === 'A6' ? '' : 'none';
   document.getElementById('th').textContent = { auto: 'Theme: device', light: 'Theme: light', dark: 'Theme: dark' }[theme];
 }
 function fit() {
@@ -959,11 +1006,12 @@ function fit() {
   const s = Math.min(1, (innerWidth - 32 - 20 - 390 - 2) / 1280);
   d.style.transform = `scale(${s})`; d.parentElement.style.width = 1280 * s + 'px'; d.parentElement.style.height = 800 * s + 'px';
 }
-function push() { bg === 'scattered' ? qs.delete('bg') : qs.set('bg', bg); qs.set('v', cur); theme === 'auto' ? qs.delete('theme') : qs.set('theme', theme); history.replaceState(null, '', '?' + qs); render(); }
+function push() { fo === 'quiet' ? qs.delete('f') : qs.set('f', fo); bg === 'scattered' ? qs.delete('bg') : qs.set('bg', bg); qs.set('v', cur); theme === 'auto' ? qs.delete('theme') : qs.set('theme', theme); history.replaceState(null, '', '?' + qs); render(); }
 function step(d) { const k = KEYS.indexOf(cur); cur = KEYS[((k < 0 ? 0 : k) + d + KEYS.length) % KEYS.length]; push(); }
 document.getElementById('prev').onclick = () => step(-1);
 document.getElementById('next').onclick = () => step(1);
 document.getElementById('bgb').onclick = () => { bg = BGS[(BGS.indexOf(bg) + 1) % BGS.length]; push(); };
+document.getElementById('fob').onclick = () => { fo = FOOTS[(FOOTS.indexOf(fo) + 1) % FOOTS.length]; push(); };
 document.getElementById('th').onclick = () => { theme = { auto: 'light', light: 'dark', dark: 'auto' }[theme]; push(); };
 addEventListener('keydown', e => { if (e.target.closest('input,textarea,[contenteditable]')) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
 addEventListener('resize', () => { const solo = !!document.querySelector('.solo'); if (solo !== innerWidth < 900) render(); else fit(); });
@@ -975,6 +1023,7 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]'); if (!a) return;
   const act = a.dataset.act, lp = a.closest('.lp');
   if (act === 'google') return toast('Prototype: this would start Google sign-in');
+  if (act === 'legal') return toast('Prototype: this would open /' + a.textContent.toLowerCase().replace('privacy policy', 'privacy').replace(' ', '-'));
   const card = a.closest('.cook');
   if (card && ['next', 'back', 'again', 'y+', 'y-'].includes(act)) {
     let i = +card.dataset.i, y = +card.dataset.y;
@@ -995,6 +1044,7 @@ setInterval(() => {
   document.querySelectorAll('.rotcap').forEach(el => el.textContent = ROT[ri][1]);
 }, 3200);
 render();
+if (qs.has('end')) setTimeout(() => document.querySelectorAll('.phone, .desk').forEach(el => el.scrollTop = el.scrollHeight), 300); // ?end jumps the frames to the footer
 </script>
 </body>
 </html>

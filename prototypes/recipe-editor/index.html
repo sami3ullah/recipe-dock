@@ -33,7 +33,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>PROTOTYPE - Recipe editor (round 5)</title>
+<title>PROTOTYPE - Recipe editor (round 6)</title>
 <style>
   :root {
     --bg: #faf6f0; --surface: #fff; --sunken: #f3ede5; --line: #efe7dc; --line-strong: #e2d6c7;
@@ -573,6 +573,97 @@
   .sitem.drag .sli { box-shadow: 0 2px 6px #2a221c14, 0 18px 40px #2a221c26; transform: scale(1.02); }
   .sitem.drag .grip { cursor: grabbing; color: var(--ink-2); }
   .sitem.settle { transition: transform .18s var(--ease); }
+
+  /* ---- round 6 ---- */
+  .top { padding: 12px 8px 6px; gap: 6px; }
+  .segs { flex: 1; display: flex; gap: 5px; padding: 0 6px; }
+  .segs i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); transition: background .3s; }
+  .segs i.done { background: var(--accent); }
+  .segs i.cur { background: linear-gradient(90deg, var(--accent) 50%, var(--line) 50%); }
+  .tr { min-width: 44px; }
+  .eq { padding-top: 18px; }
+  .eyebrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .stt { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+  .stt svg { color: var(--ok); stroke-width: 2.4; }
+  .fcnt { margin: 0 0 0 auto; min-height: 0; font-size: 12.5px; font-weight: 500; }
+  .bigstep { display: flex; align-items: center; justify-content: space-between; height: auto; background: none; box-shadow: none; border-radius: 0; }
+  .bigstep .rb { width: 56px; height: 56px; border-radius: 28px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); color: var(--ink); }
+  .bigstep .rb:active { background: var(--sunken); }
+  .bigstep .rb:disabled { color: var(--line-strong); box-shadow: inset 0 0 0 1.5px var(--line); }
+  .bigstep input { flex: 1; font: 600 34px var(--serif); }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .grid3 .opt { height: 64px; padding: 0 8px; line-height: 1.2; }
+  .grid3.bad .opt:not(.on) { box-shadow: inset 0 0 0 1.5px var(--bad); }
+  /* menu */
+  .mhead { display: flex; align-items: center; gap: 10px; margin: 0 -6px 12px 2px; }
+  .mhead .t { flex: 1; min-width: 0; }
+  .mhead b { display: block; font: 600 19px var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mhead b.ph { color: var(--muted); }
+  .mhead small { display: block; color: var(--muted); font-size: 13px; }
+  .menu { box-shadow: none; border: 1.5px solid var(--line); }
+  .menu button { padding: 14px 16px; gap: 14px; min-height: 56px; }
+  .menu button:active { background: var(--sunken); }
+  .menu .ic { width: 36px; height: 36px; border-radius: 18px; background: var(--sunken); color: var(--ink-2); display: grid; place-items: center; flex: none; }
+  .menu button.red .ic { background: #b4372a12; color: var(--bad); }
+  .menu .t { flex: 1; min-width: 0; }
+  body.desktop .sheet.msheet { left: auto; right: 24px; top: 64px; transform: none; width: 340px; padding: 14px; animation: fade .15s; }
+  body.desktop .veil.v-msheet { background: transparent; }
+  /* desktop editor */
+  body.desktop .dsk .top { max-width: none; padding: 10px 20px; border-bottom: 1px solid var(--line); }
+  body.desktop .dsk .top > .ib:first-child { width: auto; padding: 0 14px 0 6px; gap: 2px; display: flex; font-weight: 600; font-size: 15px; color: var(--ink-2); }
+  body.desktop .dsk .top > .ib:first-child svg { width: 22px; height: 22px; }
+  body.desktop .dsk .segs { display: none; }
+  body.desktop .dsk .top::after { content: ""; flex: 1; order: 1; }
+  body.desktop .dsk .tr { order: 2; }
+  body.desktop .dsk .eyebrow .stt { display: none; }
+  .dbody { flex: 1; min-height: 0; display: flex; }
+  .dmain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .rail { flex: none; width: 260px; padding: 22px 14px; border-right: 1px solid var(--line); overflow-y: auto; }
+  .rail .rt { padding: 0 10px 16px; }
+  .rail .rt b { display: block; font: 600 19px/1.25 var(--serif); }
+  .rail .rt b.ph { color: var(--muted); }
+  .rail .rt .stt { margin-top: 4px; }
+  .rs { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; border-radius: 12px; text-align: left; font-size: 15px; color: var(--ink-2); }
+  .rs:hover { background: var(--sunken); }
+  .rs .n { width: 26px; height: 26px; border-radius: 13px; display: grid; place-items: center; font-size: 12.5px; font-weight: 650; box-shadow: inset 0 0 0 1.5px var(--line-strong); color: var(--muted); flex: none; }
+  .rs.ok .n { background: var(--soft); box-shadow: none; color: var(--accent); }
+  .rs.cur { background: var(--surface); box-shadow: var(--sh); color: var(--ink); font-weight: 650; }
+  .rs.cur .n { background: var(--accent); color: #fff; box-shadow: none; }
+  .lprev { flex: none; width: 380px; border-left: 1px solid var(--line); background: var(--sunken); overflow-y: auto; padding: 22px; }
+  .lh { font-size: 12.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 0 4px 12px; }
+  .lcard { background: var(--surface); border-radius: 20px; box-shadow: var(--sh); overflow: hidden; }
+  .lim { height: 150px; display: grid; place-items: center; position: relative; }
+  .lim svg.food { width: 96px; height: 96px; } .lim img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .lb { padding: 16px 18px 20px; font-size: 14px; }
+  .lb h3 { font: 600 21px/1.2 var(--serif); margin: 0; } .lb h3.ph { color: var(--muted); }
+  .lb p { color: var(--ink-2); margin: 6px 0 0; }
+  .lm { color: var(--muted); margin-top: 8px; }
+  .lb h4 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 18px 0 6px; }
+  .lb ul, .lb ol { margin: 0; padding-left: 20px; } .lb li { margin: 3px 0; line-height: 1.45; }
+  .lb .none { color: var(--faint); }
+  body.desktop .dsk .wrap, body.desktop .dsk .nav, body.desktop .dsk .composer { max-width: 640px; }
+  @media (max-width: 1100px) { .lprev { display: none; } }
+  /* desktop home */
+  .home.dsk { flex-direction: row; }
+  .side { flex: none; width: 240px; padding: 22px 14px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+  .side .brand { font: 600 21px var(--serif); padding: 0 12px 20px; color: var(--accent); }
+  .side .si { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; color: var(--ink-2); font-size: 15px; }
+  .side .si.on { background: var(--surface); box-shadow: var(--sh); color: var(--accent); font-weight: 650; }
+  .hmain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  body.desktop .home.dsk .h-top { max-width: none; margin: 0; gap: 12px; padding: 22px 40px 18px; border-bottom: 1px solid var(--line); }
+  body.desktop .home.dsk h1 { flex: 0 0 auto; margin-right: 12px; }
+  .srch { flex: 1; max-width: 420px; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line); color: var(--muted); margin-right: auto; }
+  .srch input { flex: 1; border: 0; outline: none; background: none; font-size: 15px; }
+  .hb { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border-radius: 22px; font-weight: 650; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+  .hb.pri { background: var(--accent); color: #fff; box-shadow: none; }
+  .hin { max-width: 1280px; padding: 0 40px; }
+  body.desktop .home.dsk .hsec { max-width: none; margin: 30px 0 14px; }
+  .dgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+  body.desktop .home.dsk .drow { margin: 0; width: 100%; max-width: none; }
+  body.desktop .home.dsk .pgrid { max-width: none; padding: 0; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+  body.desktop .home.dsk .pcard .pim { height: 150px; }
+  body.desktop .home.dsk .delrow, body.desktop .home.dsk .deld { max-width: 560px; margin-left: 0; }
+  body.desktop .home.dsk .importing { margin-left: 0; margin-right: 0; }
 </style>
 </head>
 <body>
@@ -595,7 +686,8 @@ const UNIT_ALIAS = {};
  ['bunch', 'bunch bunches'], ['sprig', 'sprig sprigs'], ['handful', 'handful handfuls']]
   .forEach(([u, a]) => a.split(' ').forEach(w => (UNIT_ALIAS[w] = u)));
 UNIT_ALIAS['fl oz'] = 'fl oz';
-const HOURS = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 24];
+const TIMES = [[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1 to 2 hours'], [150, 'Over 2 hours']];
+const timeBucket = v => !v ? null : v <= 15 ? 15 : v <= 30 ? 30 : v <= 45 ? 45 : v <= 60 ? 60 : v <= 120 ? 90 : 150;
 const MINS = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
 const AMTS = [.25, .5, .75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30, 40, 50, 60, 75, 80, 100, 120, 125, 150, 175, 200, 250, 300, 350, 400, 450, 500, 600, 700, 750, 800, 900, 1000];
 const FRACS = [[0, ''], [.25, '.25'], [.5, '.5'], [.75, '.75']];
@@ -616,7 +708,7 @@ const sv = (d, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24">${d}</svg
 const ico = {
   back: sv('<path d="M15 18l-6-6 6-6"/>', 'lg'), close: sv('<path d="M6 6l12 12M18 6L6 18"/>'), closeS: sv('<path d="M7 7l10 10M17 7L7 17"/>', 'xs'),
   alert: sv('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.8v5M12 16.2v.1"/>', 'sm'), more: sv('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>'),
-  check: sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 'xs'), plus: sv('<path d="M12 5v14M5 12h14"/>', 'sm'), plusB: sv('<path d="M12 5v14M5 12h14"/>', 'lg'),
+  check: sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 'xs'), checkS: sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 'xs'), plus: sv('<path d="M12 5v14M5 12h14"/>', 'sm'), plusB: sv('<path d="M12 5v14M5 12h14"/>', 'lg'),
   cam: sv('<path d="M4 8.5h3l1.8-2.5h6.4L17 8.5h3V19H4z"/><circle cx="12" cy="13.3" r="3.3"/>'), camS: sv('<path d="M4 8.5h3l1.8-2.5h6.4L17 8.5h3V19H4z"/><circle cx="12" cy="13.3" r="3.3"/>', 'sm'),
   flag: sv('<path d="M5 21V4h11l-2 4 2 4H5"/>', 'sm'), clock: sv('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', 'sm'), bowl: sv('<path d="M3.5 11h17a8.5 8.5 0 0 1-17 0zM9 7.5c0-1.6 1.6-1.6 1.6-3.5M13.5 7.5c0-1.6 1.6-1.6 1.6-3.5"/>', 'sm'),
   bulb: sv('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z"/>', 'sm'), warn: sv('<path d="M12 3.5L2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.1"/>', 'sm'),
@@ -751,7 +843,7 @@ const usesOf = (R, st) => (st.uses ?? autoUses(R, st)).filter(id => R.items.some
 const ingById = (R, id) => R.items.find(i => i.id === id);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const nounFor = (n, w) => n === 1 ? (SING[w] || w.replace(/s$/, '')) : w;
-function timeText(v) { if (!v) return ''; if (v < 60) return v + ' min'; const h = Math.floor(v / 60), m = v % 60; return h + ' h' + (m ? ' ' + m + ' min' : ''); }
+function timeText(v) { const b = timeBucket(v); return b ? TIMES.find(t => t[0] === b)[1] : ''; }
 const yieldText = r => r.yieldN ? `${r.yieldN} ${nounFor(r.yieldN, r.yieldNoun)}` : '';
 
 /* ================= recipes ================= */
@@ -770,7 +862,7 @@ function publishedSandwich() {
   Object.assign(R, { title: 'Creamy Chicken Mayo Sandwiches', desc: "Ammi's lunchbox sandwiches, soft and creamy.", yieldN: 4, yieldNoun: 'sandwiches', time: 60,
     tags: ['sandwich', 'lunchbox'], cover: { art: 'sandwich', h1: '#fbf0c8', h2: '#e9cf86' }, status: 'published', vis: 'group', groups: ['Khan family'], likes: 12, comments: 3 });
   R.items = [ing(300, 'g', 'Chicken breast'), ing(3, 'tbsp', 'Mayonnaise'), ing(1.75, 'tbsp', 'Thick plain yogurt'), ing(1.5, 'tsp', 'Lemon juice'),
-    ing(.25, 'tsp', 'Black pepper'), ing(.125, 'tsp', 'Garlic powder', { optional: true }), ing(null, '', 'Salt', { note: 'to taste' }),
+    ing(.25, 'tsp', 'Black pepper'), ing(.25, 'tsp', 'Garlic powder', { optional: true }), ing(null, '', 'Salt', { note: 'to taste' }),
     ing(8, 'slice', 'Soft white bread'), ing([1.5, 2], 'tbsp', 'Celery', { note: 'finely diced', optional: true })];
   R.steps = [
     stp('Put the chicken in a saucepan with water and a little salt, and bring it to the boil, about 5 minutes.'),
@@ -852,7 +944,7 @@ const R = () => S.recipes.find(r => r.id === S.cur);
 const curId = () => E_SCREENS[S.eq];
 function resetNav() {
   const r = R();
-  S.flagOpen = null; S.pv = null; S.comp = ''; S.cq = '1'; S.cu = ''; S.compS = ''; S.eBack = false; S.nounOther = false; S.hrsMore = false; S.allIngs = false; S.allSteps = false; S.err = {}; S.showErr = false; S.inl = null; S.tagEdit = false;
+  S.flagOpen = null; S.pv = null; S.comp = ''; S.cq = '1'; S.cu = ''; S.compS = ''; S.eBack = false; S.nounOther = false; S.allIngs = false; S.allSteps = false; S.err = {}; S.showErr = false; S.inl = null; S.tagEdit = false;
   S.eq = r && (r.fromImport || r.status === 'published') ? E_SCREENS.indexOf('review') : 0;
 }
 function setupMode() {
@@ -936,7 +1028,7 @@ function focusK(k, atEnd = true) {
   });
 }
 const SLOTS = {
-  stt: () => sttInner(), tr: () => trInner(), nav: () => navInner(), eprog: () => eprogInner(),
+  stt: () => sttInner(), lp: () => livePreview(R()), rtt: () => { const r = R(); return `<b class="${r.title ? '' : 'ph'}">${esc(r.title) || 'Untitled recipe'}</b>`; }, tr: () => trInner(), nav: () => navInner(), eprog: () => eprogInner(),
   tcnt: () => cntInner(R().title.trim().length, 80, 60), dcnt: () => cntInner(R().desc.length, 200, 150), sc: id => stepCountInner(id),
 };
 function soft() { $$('[data-slot]').forEach(e => { const [n, arg] = e.dataset.slot.split('|'); const h = SLOTS[n]; if (h) { const v = h(arg); if (e.innerHTML !== v) e.innerHTML = v; } }); }
@@ -945,13 +1037,13 @@ const cntInner = (n, max, from) => n > from ? `<span class="${n > max ? 'over' :
 
 /* ================= editor shell ================= */
 function topbar(r) {
-  return `<div class="top"><button class="ib" data-a="home" aria-label="Close">${ico.close}</button>
-    <div class="mid"><div class="ttl">${esc(editorTitle(r))}</div>${slot('stt', null, 'div', 'stt')}</div>${slot('tr', null, 'div', 'tr')}</div>`;
+  return `<div class="top"><button class="ib" data-a="home" aria-label="Close">${S.device === 'desktop' ? `${ico.back}<span>My Recipes</span>` : ico.close}</button>
+    ${slot('eprog', null, 'div', 'segs')}${slot('tr', null, 'div', 'tr')}</div>`;
 }
 function sttInner() {
   const r = R();
-  if (r.status === 'published') return `Published · ${esc(visLabel(r))}${r.dirty ? ' · unsaved changes' : ''}`;
-  return `<span class="savedot ${S.saving ? 'on' : ''}"></span>Draft · ${S.saving ? 'saving' : 'saved'}`;
+  if (r.status === 'published') return r.dirty ? `<span class="savedot on"></span>Unsaved changes` : `${ico.checkS}Published`;
+  return S.saving ? `<span class="savedot on"></span>Saving` : `${ico.checkS}Draft saved`;
 }
 function trInner() {
   const r = R(), n = r.fromImport ? openFlags(r).length : 0;
@@ -959,7 +1051,7 @@ function trInner() {
 }
 function visLabel(r) { return r.vis === 'private' ? 'Private' : r.vis === 'public' ? 'Public' : r.groups.join(', ') || 'Group'; }
 function editorTitle(r) { return r.status === 'published' ? 'Edit recipe' : r.fromImport ? 'Review import' : 'New recipe'; }
-function eprogInner() { const total = E_SCREENS.length - 1; return `<span>${S.eq + 1} of ${total}</span><div class="bar"><i style="width:${(S.eq + 1) / total * 100}%"></i></div>`; }
+function eprogInner() { const total = E_SCREENS.length - 1; return [...Array(total)].map((_, i) => `<i class="${i < S.eq ? 'done' : i === S.eq ? 'cur' : ''}"></i>`).join(''); }
 function navInner() {
   const r = R(), id = curId();
   const backA = S.eBack ? 'eReview' : 'ePrev';
@@ -986,11 +1078,24 @@ function editor() {
   const r = R(), id = curId();
   const body = { name: scrName, yield: scrYield, time: scrTime, ings: scrIngs, steps: scrSteps, extras: scrExtras, review: scrReview }[id](r);
   const scroll = `<div class="scroll" data-scroll="ed"><div class="wrap ${S.anim ? 'anim-' + S.anim : ''}">${body}</div></div>`;
-  const top = topbar(r) + (id === 'review' ? '' : slot('eprog', null, 'div', 'eprog'));
+  const top = topbar(r);
   const bottom = id === 'ings' ? composerIngs() : id === 'steps' ? composerSteps() : slot('nav', null, 'div', 'nav');
-  return `<div class="scr ${r.fromImport ? 'withorig' : ''}">${wrapOrig(r, top, scroll, bottom)}</div>`;
+  if (S.device !== 'desktop') return `<div class="scr ${r.fromImport ? 'withorig' : ''}">${wrapOrig(r, top, scroll, bottom)}</div>`;
+  return `<div class="scr dsk ${r.fromImport ? 'withorig' : ''}">${top}<div class="dbody">${rail(r)}<div class="dmain">${wrapOrig(r, '', scroll, bottom)}</div>${r.fromImport || id === 'review' ? '' : `<aside class="lprev"><div class="lh">Preview</div>${slot('lp', null)}</aside>`}</div></div>`;
 }
-const head = (h, p) => `<div class="eq"><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div>`;
+const RAIL = { name: 'Name', yield: 'Servings', time: 'Time', ings: 'Ingredients', steps: 'Steps', extras: 'Photo and tags', review: 'Review and publish' };
+function rail(r) {
+  return `<nav class="rail"><div class="rt">${slot('rtt', null)}${slot('stt', null, 'span', 'stt')}</div>
+    ${E_SCREENS.map((id, i) => { const ok = id !== 'review' && !gate(r, id), cur = i === S.eq; return `<button class="rs ${cur ? 'cur' : ''} ${ok ? 'ok' : ''}" data-a="eGo" data-v="${id}"><span class="n">${ok && !cur ? ico.check : i + 1}</span>${RAIL[id]}</button>`; }).join('')}</nav>`;
+}
+function livePreview(r) {
+  const { ings, steps } = liveOf(r), meta = [yieldText(r), timeText(r.time)].filter(Boolean).join(' · ');
+  return `<div class="lcard"><div class="lim" style="${coverBg(r.cover)}">${coverInner(r.cover)}</div><div class="lb">
+    <h3 class="${r.title ? '' : 'ph'}">${esc(r.title) || 'Untitled recipe'}</h3>${r.desc ? `<p>${esc(r.desc)}</p>` : ''}${meta ? `<div class="lm">${esc(meta)}</div>` : ''}
+    <h4>Ingredients</h4>${ings.length ? `<ul>${ings.map(i => `<li>${esc([amount(i), i.name].filter(Boolean).join(' '))}</li>`).join('')}</ul>` : '<div class="none">None yet</div>'}
+    <h4>Steps</h4>${steps.length ? `<ol>${steps.map(s => `<li>${esc(s.text)}</li>`).join('')}</ol>` : '<div class="none">None yet</div>'}</div></div>`;
+}
+const head = (h, p) => { const total = E_SCREENS.length - 1, rv = curId() === 'review'; return `<div class="eq"><div class="eyebrow"><span>${rv ? 'Last step' : `Step ${S.eq + 1} of ${total}`}</span>${slot('stt', null, 'span', 'stt')}</div><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div>`; };
 const flagUI = k => isFlag(k) ? (S.flagOpen === k ? fcallBody(k) : `<div style="margin-top:14px"><button class="ftag" style="font-size:13px;padding:6px 12px" data-a="flagToggle" data-key="${k}">${ico.flag} The import guessed this. Check it</button></div>`) : '';
 /* an error shows only after Continue or Publish was pressed, right under the thing that is wrong */
 const errLine = m => m ? `<div class="err"><span>${esc(m)}</span></div>` : '';
@@ -1018,30 +1123,27 @@ function amtControls(ctx, q, u, auto = {}) {
 /* ---- screens ---- */
 function scrName(r) {
   return head('Name and describe it') + `
-    <div class="field" data-j="title"><div class="flabel">Recipe name</div>
+    <div class="field" data-j="title"><div class="flabel">Recipe name${slot('tcnt', null, 'span', 'fcnt')}</div>
       <input class="inp lg ${errOf('title') ? 'bad' : ''}" data-k="title" data-in="title" value="${esc(r.title)}" placeholder="Chicken mayo sandwiches" maxlength="120" enterkeyhint="next" autocapitalize="sentences">
-      ${errLine(errOf('title'))}${slot('tcnt', null, 'div', 'fcnt')}</div>
-    <div class="field" data-j="desc"><div class="flabel">Description <i>optional</i></div>
+      ${errLine(errOf('title'))}</div>
+    <div class="field" data-j="desc"><div class="flabel">Description <i>optional</i>${slot('dcnt', null, 'span', 'fcnt')}</div>
       <textarea class="inp ag ${errOf('desc') ? 'bad' : ''}" rows="3" data-k="desc" data-in="desc" maxlength="260" placeholder="Where it comes from, how it tastes, when you make it">${esc(r.desc)}</textarea>
-      ${errLine(errOf('desc'))}${slot('dcnt', null, 'div', 'fcnt')}</div>`;
+      ${errLine(errOf('desc'))}</div>`;
 }
 function scrYield(r) {
   const n = r.yieldN || 1, other = S.nounOther || !NOUNS.includes(r.yieldNoun);
   return head('How many servings or pieces does it make?') + `
     <div class="${isFlag('yield') ? 'flgp' : ''}" data-j="yield">
-      <div class="field"><div class="flabel">How many</div><div class="bigstep"><button data-a="yd" data-d="-1" ${n <= 1 ? 'disabled' : ''} aria-label="Fewer">${ico.minus}</button>
-        <input inputmode="numeric" data-k="yieldN" data-in="yieldN" data-fk="yield" value="${r.yieldN ?? ''}" aria-label="How many"><button data-a="yd" data-d="1" aria-label="More">${ico.plusM}</button></div></div>
+      <div class="field"><div class="flabel">How many</div><div class="bigstep"><button class="rb" data-a="yd" data-d="-1" ${n <= 1 ? 'disabled' : ''} aria-label="Fewer">${ico.minus}</button>
+        <input inputmode="numeric" data-k="yieldN" data-in="yieldN" data-fk="yield" value="${r.yieldN ?? ''}" aria-label="How many"><button class="rb" data-a="yd" data-d="1" aria-label="More">${ico.plusM}</button></div></div>
       <div class="field"><div class="flabel">Of what</div><div class="opts">${NOUNS.map(w => `<button class="opt ${!other && r.yieldNoun === w ? 'on' : ''}" data-a="noun" data-v="${w}">${nounFor(n, w)}</button>`).join('')}<button class="opt ${other ? 'on' : ''}" data-a="noun" data-v="__other">Something else</button></div></div></div>
     ${other ? `<div class="field"><div class="flabel">What are you counting?</div><input class="inp ${errOf('yield') ? 'bad' : ''}" data-k="ynoun" data-in="yieldNoun" data-fk="yield" value="${esc(NOUNS.includes(r.yieldNoun) ? '' : r.yieldNoun)}" placeholder="Parathas, bowls, cookies" maxlength="30"></div>` : ''}
     ${errLine(errOf('yield'))}${flagUI('yield')}`;
 }
 function scrTime(r) {
-  const t = r.time || 0, h = Math.floor(t / 60), m = t % 60, more = S.hrsMore || !HOURS.includes(h), bad = errOf('time') ? 'bad' : '';
+  const b = timeBucket(r.time);
   return head('How long does it take?') + `
-    <div class="${isFlag('time') ? 'flgp' : ''}" data-j="time">
-      <div class="field"><div class="flabel">Hours</div><div class="grid6 ${bad}">${HOURS.map(v => `<button class="opt ${!more && v === h ? 'on' : ''}" data-a="hrs" data-v="${v}">${v}</button>`).join('')}<button class="opt ${more ? 'on' : ''}" data-a="hrs" data-v="more">More</button></div>
-        ${more ? `<input class="inp hrsin" inputmode="numeric" data-k="hrsin" data-in="hrsin" data-fk="time" value="${h || ''}" placeholder="Hours" aria-label="Hours">` : ''}</div>
-      <div class="field"><div class="flabel">Minutes</div><div class="grid6 ${bad}">${MINS.map(v => `<button class="opt ${v === m ? 'on' : ''}" data-a="mins" data-v="${v}">${v}</button>`).join('')}</div></div></div>
+    <div class="field ${isFlag('time') ? 'flgp' : ''}" data-j="time"><div class="grid3 ${errOf('time') ? 'bad' : ''}">${TIMES.map(([v, l]) => `<button class="opt ${b === v ? 'on' : ''}" data-a="time" data-v="${v}">${l}</button>`).join('')}</div></div>
     ${errLine(errOf('time'))}${flagUI('time')}`;
 }
 function ingSub(it) { return [it.note ? esc(it.note) : '', it.optional ? 'optional' : '', it.link ? '↗ ' + esc(it.link) : ''].filter(Boolean).join(' · '); }
@@ -1240,7 +1342,7 @@ function stepCountInner(id) {
 function overlay() {
   const sh = S.sheet; if (!sh) return '';
   const r = R(), an = S.sheetNew ? 'in' : '';
-  const wrap = inner => `<div class="veil ${an}" data-a="close"></div><div class="sheet ${an}" data-scroll="sheet">${inner}</div>`;
+  const wrap = (inner, cls = '') => `<div class="veil ${an} ${cls ? 'v-' + cls : ''}" data-a="close"></div><div class="sheet ${an} ${cls}" data-scroll="sheet">${inner}</div>`;
   const shh = t => `<div class="shh"><h2>${t}</h2><button class="ib" data-a="close" aria-label="Close">${ico.close}</button></div>`;
   switch (sh.t) {
     case 'ing': {
@@ -1256,9 +1358,10 @@ function overlay() {
       return wrap(shh('Who can see it?') + visBlock(S.pv) + `<div class="btns"><button data-a="close">Cancel</button><button class="pri" data-a="applyVis">Save</button></div>`);
     case 'menu': {
       const pub = r.status === 'published';
-      return wrap(`<div class="menu">${pub ? `<button data-a="changeVis"><span class="ic">${ico.people}</span>Change who can see it</button><button data-a="unpub"><span class="ic">${ico.restore}</span><span>Unpublish<small>Back to a Draft you can rework freely</small></span></button>` : ''}
-        ${r.fromImport ? `<button data-a="origBig"><span class="ic">${ico.doc}</span>View the original</button>` : ''}
-        <button class="red" data-a="del"><span class="ic">${ico.trash}</span>Delete ${pub ? 'recipe' : 'draft'}</button></div><div class="btns"><button data-a="close">Close</button></div>`);
+      const row = (a, ic, t, d, cls = '') => `<button class="${cls}" data-a="${a}"><span class="ic">${ic}</span><span class="t">${t}${d ? `<small>${d}</small>` : ''}</span></button>`;
+      return wrap(`<div class="mhead"><span class="t"><b class="${r.title ? '' : 'ph'}">${esc(r.title) || 'Untitled recipe'}</b><small>${pub ? 'Published · ' + esc(visLabel(r)) : r.fromImport ? 'Draft from an import' : 'Draft'}</small></span><button class="ib" data-a="close" aria-label="Close">${ico.close}</button></div>
+        <div class="menu">${pub ? row('changeVis', ico.people, 'Change who can see it') + row('unpub', ico.restore, 'Unpublish', 'Back to a Draft you can rework') : ''}
+        ${r.fromImport ? row('origBig', ico.doc, 'View the original') : ''}${row('del', ico.trash, 'Delete ' + (pub ? 'recipe' : 'draft'), '', 'red')}</div>`, 'msheet');
     }
     case 'unpub':
       return wrap(`<h2>Unpublish this recipe?</h2><p>It's hidden from everyone. Its ${r.likes} Likes, ${r.comments} Comments and Favorites come back when you publish again.</p>
@@ -1299,16 +1402,20 @@ function home() {
   };
   const pcard = r => `<button class="pcard" data-a="open" data-id="${r.id}"><span class="pim" style="${coverBg(r.cover)};display:grid">${coverInner(r.cover)}</span><span class="pt" style="display:block"><b>${esc(r.title)}</b>
     <small>${r.vis === 'private' ? ico.lockS : r.vis === 'public' ? ico.globeS : ico.peopleS}${esc(visLabel(r))} · ${ico.heartS}${r.likes}</small></span></button>`;
-  let h = `<div class="scr home"><div class="h-top"><h1>My Recipes</h1><button class="ib" aria-label="Search">${ico.search}</button></div><div class="scroll" data-scroll="home">
-    <div class="tiles"><button class="tile pri" data-a="newRecipe"><span class="ti">${ico.pen}</span><span><b>Write a recipe</b><small>Step by step, in a few minutes</small></span></button>
-    <button class="tile" data-a="importSheet"><span class="ti">${ico.cam}</span><span><b>Import</b><small>From a photo or pasted text</small></span></button></div>`;
+  const desk = S.device === 'desktop';
+  const tabs = [[ico.book, 'My Recipes', 1], [ico.globe, 'Public Feed'], [ico.people, 'Groups'], [ico.heart, 'Favorites']];
+  let h = desk ? `<div class="scr home dsk"><nav class="side"><div class="brand">Recipe Dock</div>${tabs.map(([i, l, on]) => `<div class="si ${on ? 'on' : ''}">${i}${l}</div>`).join('')}</nav><div class="hmain"><div class="h-top"><h1>My Recipes</h1><label class="srch">${ico.search}<input placeholder="Search your recipes"></label><button class="hb" data-a="importSheet">${ico.cam}Import</button><button class="hb pri" data-a="newRecipe">${ico.pen}Write a recipe</button></div><div class="scroll" data-scroll="home"><div class="hin">`
+    : `<div class="scr home"><div class="h-top"><h1>My Recipes</h1><button class="ib" aria-label="Search">${ico.search}</button></div><div class="scroll" data-scroll="home">
+    ${desk ? '' : `<div class="tiles"><button class="tile pri" data-a="newRecipe"><span class="ti">${ico.pen}</span><span><b>Write a recipe</b><small>Step by step, in a few minutes</small></span></button>
+    <button class="tile" data-a="importSheet"><span class="ti">${ico.cam}</span><span><b>Import</b><small>From a photo or pasted text</small></span></button></div>`}`;
   if (S.importing) h += `<div class="importing"><span class="sp"></span><span><b>Reading your recipe…</b><small>Usually under a minute. You can close the app.</small></span></div>`;
-  if (drafts.length) h += `<div class="hsec"><h4>Drafts</h4><span>${drafts.length}</span></div>` + drafts.map(drow).join('');
+  if (drafts.length) h += `<div class="hsec"><h4>Drafts</h4><span>${drafts.length}</span></div>` + `<div class="dgrid">${drafts.map(drow).join('')}</div>`;
   if (pubs.length) h += `<div class="hsec"><h4>Published</h4><span>${pubs.length}</span></div><div class="pgrid">${pubs.map(pcard).join('')}</div>`;
   if (S.deleted.length) {
     h += `<button class="delrow" data-a="toggleDel">${ico.trash}<span>Recently deleted</span><span class="bub">${S.deleted.length}</span><span class="sp"></span>${S.showDeleted ? ico.chevU : ico.chevD}</button>`;
     if (S.showDeleted) h += S.deleted.map((d, i) => `<div class="deld">${`<span class="thumb" style="${coverBg(d.R.cover)}">${coverInner(d.R.cover)}</span>`}<span class="t">${esc(d.R.title) || 'Untitled recipe'}<small>Deleted forever in ${d.days} days · <button class="link" style="color:var(--bad);font-size:12.5px" data-a="purge" data-i="${i}">Delete now</button></small></span><button class="rs" data-a="restore" data-i="${i}">Restore</button></div>`).join('');
   }
+  if (desk) return h + `<div style="height:32px"></div></div></div></div></div>`;
   h += `<div style="height:24px"></div></div><div class="tabbar"><div class="on">${ico.book}My Recipes</div><div>${ico.globe}Public Feed</div><div>${ico.people}Groups</div><div>${ico.heart}Favorites</div></div></div>`;
   return h;
 }
@@ -1340,7 +1447,6 @@ const I = {
   step(el) { R().steps.find(s => s.id === el.dataset.id).text = el.value.replace(/\n/g, ' '); },
   bn(el) { ingById(R(), el.dataset.id).name = el.value; },
   bnote(el) { ingById(R(), el.dataset.id).note = el.value; },
-  hrsin(el) { const r = R(), v = parseInt(el.value, 10); r.time = Math.min(99, isNaN(v) ? 0 : v) * 60 + (r.time || 0) % 60; },
   secname(el) { ingById(R(), el.dataset.id).name = el.value; },
   awhole(el) { const it = ingById(R(), el.dataset.ctx), w = parseInt(el.value, 10), f = splitQ(it.q).f, q = (isNaN(w) ? 0 : w) + f; it.q = q < 1e-6 ? null : q; it.q2 = null; },
   tip(el) { tipList(el.dataset.owner).find(x => x.id === el.dataset.id).text = el.value.replace(/\n/g, ' '); },
@@ -1511,8 +1617,7 @@ const A = {
   staleLoad() { S.stale = false; S.sheet = null; R().dirty = false; render(); toast('Loaded the latest version'); },
   staleKeep() { S.stale = false; S.sheet = null; R().dirty = false; render(); toast('Saved your version'); },
   noun(b) { const r = R(), v = b.dataset.v; if (v === '__other') { S.nounOther = true; if (NOUNS.includes(r.yieldNoun)) r.yieldNoun = ''; changed(); renderPage(); focusK('ynoun'); return; } S.nounOther = false; r.yieldNoun = v; delete S.err.yield; resolveF('yield'); changed(); renderPage(); },
-  hrs(b) { const r = R(), v = b.dataset.v, m = (r.time || 0) % 60; if (v === 'more') { S.hrsMore = true; renderPage(); focusK('hrsin'); return; } S.hrsMore = false; r.time = +v * 60 + m; delete S.err.time; resolveF('time'); changed(); renderPage(); },
-  mins(b) { const r = R(); r.time = Math.floor((r.time || 0) / 60) * 60 + +b.dataset.v; delete S.err.time; resolveF('time'); changed(); renderPage(); },
+  time(b) { const r = R(); r.time = +b.dataset.v; delete S.err.time; resolveF('time'); changed(); renderPage(); },
   yd(b) { const r = R(); r.yieldN = Math.max(1, Math.min(99, (r.yieldN || 1) + +b.dataset.d)); delete S.err.yield; resolveF('yield'); changed(); renderPage(); },
   tag(b) { const r = R(); if (!r.tags.includes(b.dataset.v) && r.tags.length < 10) r.tags.push(b.dataset.v); changed(); renderPage(); },
   tagNew() { S.tagEdit = true; renderPage(); focusK('tagin'); },

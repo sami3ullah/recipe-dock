@@ -33,7 +33,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>PROTOTYPE - Recipe editor (round 7)</title>
+<title>PROTOTYPE - Recipe editor (round 8)</title>
 <style>
   :root {
     --bg: #faf6f0; --surface: #fff; --sunken: #f3ede5; --line: #efe7dc; --line-strong: #e2d6c7;
@@ -695,6 +695,36 @@
   .dd .acts { display: flex; align-items: center; gap: 2px; }
   .rsb { border-radius: 99px; padding: 7px 13px; font-weight: 650; font-size: 13.5px; box-shadow: inset 0 0 0 1.5px var(--line-strong); white-space: nowrap; }
   .dside .none { color: var(--muted); font-size: 14px; padding: 8px 0; }
+
+  /* ---- round 8 ---- */
+  .scr > .top, .home .h-top { transition: box-shadow .2s; background: var(--bg); }
+  .scr.scrolled > .top, .scr.scrolled .h-top { box-shadow: 0 1px 0 var(--line), 0 8px 18px -8px #2a221c1f; }
+  .side .sp { flex: 1; }
+  .side .si { width: 100%; text-align: left; white-space: nowrap; }
+  .side .si .bub { margin-left: auto; background: var(--sunken); border-radius: 99px; padding: 0 8px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  .hin { display: block; max-width: 1160px; margin: 0 auto; }
+  .dgrid { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+  body.desktop .home.dsk .pgrid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  body.desktop .home.dsk .h-top { padding-left: max(40px, calc((100% - 1160px) / 2 + 40px)); padding-right: max(40px, calc((100% - 1160px) / 2 + 40px)); }
+  .dnote { color: var(--muted); margin: 26px 0 16px; }
+  .dlist { background: var(--surface); border-radius: 20px; box-shadow: var(--sh); padding: 0 18px; max-width: 760px; }
+  .dlist .dd:first-child { border-top: 0; }
+  .dlist .dd { padding: 14px 0; }
+  .dempty { color: var(--muted); padding: 30px 0; }
+  body.desktop .sheet.msheet { background: var(--surface); border: 1px solid var(--line); box-shadow: 0 2px 6px #2a221c14, 0 24px 60px -10px #2a221c40; border-radius: 20px; padding: 14px 10px 10px; }
+  body.desktop .sheet.msheet .mhead { margin: 0 0 8px 8px; }
+  body.desktop .sheet.msheet .menu { margin: 0; }
+  body.desktop .sheet.msheet .menu .ic { background: var(--bg); }
+  @media (hover: hover) {
+    .menu button:hover, .side .si:not(.on):hover, .rs:not(.cur):hover, .setrow:hover, .irow:hover, .ihead:hover, .vrow:hover, .grow:hover, .delrow:hover { background: var(--sunken); }
+    .menu button.red:hover { background: #b4372a0f; }
+    .opt:not(.on):hover, .rb:not(:disabled):hover, .hb:not(.pri):hover, .rsb:hover, .tchip:not(.on):hover, .mini:hover, .back:hover { background: var(--soft-2); box-shadow: inset 0 0 0 1.5px var(--faint); }
+    .ib:hover, .del.s:hover { background: var(--sunken); }
+    .del:not(.s):hover { background: #b4372a22; }
+    .drow:hover, .pcard:hover, .tile:not(.pri):hover, .sli:hover { box-shadow: var(--sh), 0 0 0 1.5px var(--line-strong); }
+    .next:hover, .hb.pri:hover, .tile.pri:hover, .btns > button.pri:hover, .donebtn:hover { filter: brightness(1.08); }
+    .editb:hover, .link:hover, .lbtn:hover { text-decoration: underline; text-underline-offset: 3px; }
+  }
 </style>
 </head>
 <body>
@@ -1047,8 +1077,10 @@ function keep(fn) {
 const pageHtml = () => S.screen === 'home' ? home() : editor();
 function ovHtml() { const h = overlay(); S.sheetNew = false; return h; }
 function renderAll() { $('#page').innerHTML = pageHtml(); $('#ov').innerHTML = ovHtml(); autogrow(); updComp(); }
-function render() { keep(renderAll); S.anim = null; S.newId = null; bar(); }
-function renderPage() { keep(() => { $('#page').innerHTML = pageHtml(); updComp(); }); S.anim = null; S.newId = null; }
+function render() { keep(renderAll); S.anim = null; S.newId = null; bar(); syncScrolled(); }
+function renderPage() { keep(() => { $('#page').innerHTML = pageHtml(); updComp(); }); S.anim = null; S.newId = null; syncScrolled(); }
+function syncScrolled() { $$('#page .scr').forEach(sc => { const el = sc.querySelector('.scroll'); sc.classList.toggle('scrolled', !!el && el.scrollTop > 2); }); }
+document.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('scroll')) syncScrolled(); }, true);
 function renderOv() { keep(() => { $('#ov').innerHTML = ovHtml(); }); }
 function autogrow(root = document) { $$('textarea.ag', root).forEach(t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }); }
 function focusK(k, atEnd = true) {
@@ -1168,7 +1200,7 @@ function scrYield(r) {
     <div class="${isFlag('yield') ? 'flgp' : ''}" data-j="yield">
       <div class="field"><div class="flabel">How many</div><div class="bigstep"><button class="rb" data-a="yd" data-d="-1" ${n <= 1 ? 'disabled' : ''} aria-label="Fewer">${ico.minus}</button>
         <input inputmode="numeric" data-k="yieldN" data-in="yieldN" data-fk="yield" value="${r.yieldN ?? ''}" aria-label="How many"><button class="rb" data-a="yd" data-d="1" aria-label="More">${ico.plusM}</button></div></div>
-      <div class="field"><div class="flabel">Of what</div><div class="opts">${NOUNS.map(w => `<button class="opt ${!other && r.yieldNoun === w ? 'on' : ''}" data-a="noun" data-v="${w}">${nounFor(n, w)}</button>`).join('')}<button class="opt ${other ? 'on' : ''}" data-a="noun" data-v="__other">Something else</button></div></div></div>
+      <div class="field"><div class="flabel">Of what</div><div class="opts">${NOUNS.map(w => `<button class="opt ${!other && r.yieldNoun === w ? 'on' : ''}" data-a="noun" data-v="${w}">${w}</button>`).join('')}<button class="opt ${other ? 'on' : ''}" data-a="noun" data-v="__other">Something else</button></div></div></div>
     ${other ? `<div class="field"><div class="flabel">What are you counting?</div><input class="inp ${errOf('yield') ? 'bad' : ''}" data-k="ynoun" data-in="yieldNoun" data-fk="yield" value="${esc(NOUNS.includes(r.yieldNoun) ? '' : r.yieldNoun)}" placeholder="Parathas, bowls, cookies" maxlength="30"></div>` : ''}
     ${errLine(errOf('yield'))}${flagUI('yield')}`;
 }
@@ -1436,18 +1468,22 @@ function home() {
     <small>${r.vis === 'private' ? ico.lockS : r.vis === 'public' ? ico.globeS : ico.peopleS}${esc(visLabel(r))} · ${ico.heartS}${r.likes}</small></span></button>`;
   const desk = S.device === 'desktop';
   const tabs = [[ico.book, 'My Recipes', 1], [ico.globe, 'Public Feed'], [ico.people, 'Groups'], [ico.heart, 'Favorites']];
-  let h = desk ? `<div class="scr home dsk"><nav class="side"><div class="brand">Recipe Dock</div>${tabs.map(([i, l, on]) => `<div class="si ${on ? 'on' : ''}">${i}${l}</div>`).join('')}</nav><div class="hmain"><div class="h-top"><h1>My Recipes</h1><label class="srch">${ico.search}<input placeholder="Search your recipes"></label><button class="hb" data-a="importSheet">${ico.cam}Import</button><button class="hb pri" data-a="newRecipe">${ico.pen}Write a recipe</button></div><div class="scroll" data-scroll="home"><div class="hin"><div class="hcol">`
+  const dv = desk && S.homeView === 'deleted';
+  const side = `<nav class="side"><div class="brand">Recipe Dock</div>${tabs.map(([i, l, on]) => `<button class="si ${on && !dv ? 'on' : ''}" ${on ? 'data-a="homeMain"' : ''}>${i}${l}</button>`).join('')}
+    <div class="sp"></div><button class="si ${dv ? 'on' : ''}" data-a="homeDeleted">${ico.trash}Recently deleted${S.deleted.length ? `<span class="bub">${S.deleted.length}</span>` : ''}</button></nav>`;
+  if (dv) {
+    const rows = S.deleted.map((d, i) => `<div class="dd"><span class="thumb" style="${coverBg(d.R.cover)}">${coverInner(d.R.cover)}</span><span class="t"><b>${esc(d.R.title) || 'Untitled recipe'}</b><small>Gone for good in ${d.days} days</small></span><span class="acts"><button class="rsb" data-a="restore" data-i="${i}">Restore</button><button class="del s" data-a="purge" data-i="${i}" aria-label="Delete now">${ico.trash}</button></span></div>`).join('');
+    return `<div class="scr home dsk">${side}<div class="hmain"><div class="h-top"><h1>Recently deleted</h1></div><div class="scroll" data-scroll="home"><div class="hin">
+      <p class="dnote">Deleted recipes stay here for 30 days. Restore one to bring it back to your Drafts.</p>${rows ? `<div class="dlist">${rows}</div>` : '<div class="dempty">Nothing here.</div>'}</div></div></div></div>`;
+  }
+  let h = desk ? `<div class="scr home dsk">${side}<div class="hmain"><div class="h-top"><h1>My Recipes</h1><label class="srch">${ico.search}<input placeholder="Search your recipes"></label><button class="hb" data-a="importSheet">${ico.cam}Import</button><button class="hb pri" data-a="newRecipe">${ico.pen}Write a recipe</button></div><div class="scroll" data-scroll="home"><div class="hin">`
     : `<div class="scr home"><div class="h-top"><h1>My Recipes</h1><button class="ib" aria-label="Search">${ico.search}</button></div><div class="scroll" data-scroll="home">
     ${desk ? '' : `<div class="tiles"><button class="tile pri" data-a="newRecipe"><span class="ti">${ico.pen}</span><span><b>Write a recipe</b><small>Step by step, in a few minutes</small></span></button>
     <button class="tile" data-a="importSheet"><span class="ti">${ico.cam}</span><span><b>Import</b><small>From a photo or pasted text</small></span></button></div>`}`;
   if (S.importing) h += `<div class="importing"><span class="sp"></span><span><b>Reading your recipe…</b><small>Usually under a minute. You can close the app.</small></span></div>`;
   if (drafts.length) h += `<div class="hsec"><h4>Drafts</h4><span>${drafts.length}</span></div>` + `<div class="dgrid">${drafts.map(drow).join('')}</div>`;
   if (pubs.length) h += `<div class="hsec"><h4>Published</h4><span>${pubs.length}</span></div><div class="pgrid">${pubs.map(pcard).join('')}</div>`;
-  if (desk) {
-    h += `</div><aside class="dside"><div class="dsh">${ico.trash}<b>Recently deleted</b><span>${S.deleted.length}</span></div>`;
-    h += S.deleted.length ? S.deleted.map((d, i) => `<div class="dd"><span class="thumb" style="${coverBg(d.R.cover)}">${coverInner(d.R.cover)}</span><span class="t"><b>${esc(d.R.title) || 'Untitled recipe'}</b><small>Gone for good in ${d.days} days</small></span><span class="acts"><button class="rsb" data-a="restore" data-i="${i}">Restore</button><button class="del s" data-a="purge" data-i="${i}" aria-label="Delete now">${ico.trash}</button></span></div>`).join('') : '<div class="none">Nothing here. Deleted recipes stay for 30 days.</div>';
-    return h + `</aside></div><div style="height:32px"></div></div></div></div>`;
-  }
+  if (desk) return h + `<div style="height:32px"></div></div></div></div></div>`;
   if (S.deleted.length) {
     h += `<button class="delrow" data-a="toggleDel">${ico.trash}<span>Recently deleted</span><span class="bub">${S.deleted.length}</span><span class="sp"></span>${S.showDeleted ? ico.chevU : ico.chevD}</button>`;
     if (S.showDeleted) h += S.deleted.map((d, i) => `<div class="deld">${`<span class="thumb" style="${coverBg(d.R.cover)}">${coverInner(d.R.cover)}</span>`}<span class="t">${esc(d.R.title) || 'Untitled recipe'}<small>Deleted forever in ${d.days} days · <button class="link" style="color:var(--bad);font-size:12.5px" data-a="purge" data-i="${i}">Delete now</button></small></span><button class="rsb" data-a="restore" data-i="${i}">Restore</button></div>`).join('');
@@ -1586,6 +1622,8 @@ const A = {
     S.sheet = null; S.importing = true; render();
     setTimeout(() => { S.importing = null; const n = importedSandwich(); S.recipes.unshift(n); render(); toast('Your recipe is ready: Chicken Mayo Sandwiches', 'Open', () => A.open({ dataset: { id: n.id } })); }, 3500);
   },
+  homeDeleted() { S.homeView = 'deleted'; render(); },
+  homeMain() { S.homeView = null; render(); },
   toggleDel() { S.showDeleted = !S.showDeleted; render(); },
   restore(b) { const d = S.deleted.splice(+b.dataset.i, 1)[0]; S.recipes.push(d.R); render(); toast('Restored to your Drafts'); },
   purge(b) { S.deleted.splice(+b.dataset.i, 1); render(); toast('Deleted forever'); },

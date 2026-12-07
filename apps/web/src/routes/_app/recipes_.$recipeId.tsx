@@ -6,6 +6,8 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 
 import { PageTitle } from "../../components/app-shell.tsx"
+import { Comments } from "../../components/engagement/comments.tsx"
+import { EngagementBar } from "../../components/engagement/engagement-bar.tsx"
 import { MemberLink } from "../../components/member-link.tsx"
 import { RecipeNotLoaded } from "../../components/recipe-not-available.tsx"
 import { type Recipe, recipeQuery } from "../../lib/api.ts"
@@ -115,6 +117,10 @@ const RecipeOverview = () => {
         ) : null}
       </header>
 
+      {recipe.state === "published" ? (
+        <EngagementBar recipeId={recipe.id} isOwner={isOwner} />
+      ) : null}
+
       {recipe.ingredients.length === 0 ? null : <Ingredients recipe={recipe} />}
 
       {recipe.steps.length === 0 ? null : (
@@ -137,6 +143,8 @@ const RecipeOverview = () => {
           </ol>
         </section>
       )}
+
+      {recipe.state === "published" ? <Comments recipeId={recipe.id} /> : null}
     </article>
   )
 }

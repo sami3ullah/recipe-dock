@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // For web-standard types (Request, Headers) only. The domain runs in the
+    // Worker and the browser, and touches no runtime APIs of either.
+    "lib": ["es2024", "dom"]
+  },
+  "include": ["src"]
+}

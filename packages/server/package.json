@@ -1,0 +1,35 @@
+{
+  "name": "@recipe-dock/server",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./api": "./src/api.ts",
+    "./env": "./src/env.ts",
+    "./worker": "./src/worker.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "auth:schema": "auth generate --config ./auth.cli.ts --output ./src/db/auth-schema.ts -y"
+  },
+  "dependencies": {
+    "@better-auth/drizzle-adapter": "1.7.30",
+    "@effect/sql-d1": "catalog:",
+    "@recipe-dock/domain": "workspace:*",
+    "better-auth": "catalog:",
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "catalog:",
+    "@cloudflare/workers-types": "catalog:",
+    "@types/node": "24.19.4",
+    "auth": "1.7.30",
+    "drizzle-kit": "1.0.0-rc.5",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

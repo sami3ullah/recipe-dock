@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.alchemy/
+.wrangler/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.tanstack/
+test-results/
+playwright-report/
+.auth/

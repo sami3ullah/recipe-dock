@@ -1,0 +1,109 @@
+/**
+ * The browser's one way to reach the server. Endpoint paths and wire types
+ * come from the HttpApi contract through `import type`, so no Effect code
+ * reaches the browser bundle and a wrong path fails `tsc`.
+ *
+ * Add an endpoint: add it to the contract in packages/server/src/api.ts, then
+ * one `route<"group", "endpoint">(method, path)` line below.
+ */
+import type { Api } from "@recipe-dock/server/api"
+import { queryOptions } from "@tanstack/react-query"
+import type { Schema } from "effect"
+import type { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+
+type Groups<A> = A extends HttpApi.HttpApi<infer _Id, infer G> ? G : never
+type Endpoint<G extends string, E extends string> = HttpApiEndpoint.WithIdentifier<
+  HttpApiGroup.Endpoints<HttpApiGroup.WithIdentifier<Groups<typeof Api>, G>>,
+  E
+>
+// Endpoint schemas are stored wrapped; unwrap them to get the JSON wire types.
+type Wire<S> =
+  S extends Schema.toCodecJson<infer I>
+    ? I["Encoded"]
+    : S extends Schema.toCodecStringTree<infer I>
+      ? I["Encoded"]
+      : never
+
+export type Success<G extends string, E extends string> = Wire<Endpoint<G, E>["~Success"]>
+
+interface Req<G extends string, E extends string> {
+  readonly params?: Wire<Endpoint<G, E>["~Params"]>
+  readonly query?: Wire<Endpoint<G, E>["~Query"]>
+  readonly payload?: Wire<Endpoint<G, E>["~Payload"]>
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly body: unknown,
+  ) {
+    super(`API ${status}`)
+  }
+}
+
+export const isNotSignedIn = (error: unknown) => error instanceof ApiError && error.status === 401
+
+const send = async (method: string, url: string, payload?: unknown): Promise<unknown> => {
+  const res = await fetch(url, {
+    method,
+    credentials: "same-origin",
+    ...(payload === undefined
+      ? {}
+      : { headers: { "content-type": "application/json" }, body: JSON.stringify(payload) }),
+  })
+  const body: unknown = res.status === 204 ? undefined : await res.json().catch(() => undefined)
+  if (!res.ok) throw new ApiError(res.status, body)
+  return body
+}
+
+const searchOf = (query: object) => {
+  const entries = Object.entries(query).filter(
+    (entry): entry is [string, string] => typeof entry[1] === "string",
+  )
+  return entries.length === 0 ? "" : `?${new URLSearchParams(entries).toString()}`
+}
+
+const route =
+  <G extends string, E extends string>(
+    method: Endpoint<G, E>["method"],
+    path: Endpoint<G, E>["path"],
+  ) =>
+  async (req: Req<G, E> = {}): Promise<Success<G, E>> => {
+    const params: Record<string, unknown> = req.params ?? {}
+    let url = path.replace(/:(\w+)/g, (_, key: string) => encodeURIComponent(String(params[key])))
+    if (typeof req.query === "object" && req.query !== null) url += searchOf(req.query)
+    // The network boundary: the server encodes this body from the same schema.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    return (await send(method, url, req.payload)) as Success<G, E>
+  }
+
+export const api = {
+  members: {
+    me: route<"members", "me">("GET", "/api/me"),
+  },
+  /** Better Auth owns `/api/auth/*`; these are the only calls the app makes to it. */
+  auth: {
+    signInWithGoogle: async (returnTo: string) => {
+      const body = await send("POST", "/api/auth/sign-in/social", {
+        provider: "google",
+        callbackURL: returnTo,
+        errorCallbackURL: "/sign-in?error=google",
+      })
+      if (typeof body !== "object" || body === null || !("url" in body)) {
+        throw new ApiError(500, body)
+      }
+      window.location.assign(String(body.url))
+    },
+    /** Ends the Member's sessions on every device, then clears this device's cookie. */
+    signOut: async () => {
+      await send("POST", "/api/auth/revoke-sessions", {})
+      await send("POST", "/api/auth/sign-out", {})
+    },
+  },
+}
+
+export const meQuery = queryOptions({
+  queryKey: ["me"] as const,
+  queryFn: () => api.members.me(),
+  staleTime: 60_000,
+})

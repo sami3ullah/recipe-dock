@@ -9,8 +9,7 @@ const cookieFrom = (res: Response) =>
     .map((c) => c.split(";")[0])
     .join("; ")
 
-const signIn = async (call: ReturnType<typeof setup>["call"]) => {
-  const sub = crypto.randomUUID()
+const signIn = async (call: ReturnType<typeof setup>["call"], sub = crypto.randomUUID()) => {
   const res = await call("/api/auth/test/sign-in", {
     method: "POST",
     headers: {
@@ -46,6 +45,23 @@ describe("Sessions (real Better Auth sessions in D1)", () => {
 
     const res = await call("/api/me", { headers: { cookie } })
     expect(res.status).toBe(401)
+  })
+
+  it("signing out on one device ends the Member's sessions on every device", async () => {
+    const { call } = setup({ sessions: "real" })
+    const sub = crypto.randomUUID()
+    const tablet = await signIn(call, sub)
+    const phone = await signIn(call, sub)
+
+    const revoke = await call("/api/auth/revoke-sessions", {
+      method: "POST",
+      headers: { cookie: tablet, origin: "http://localhost", "content-type": "application/json" },
+      body: "{}",
+    })
+    expect(revoke.status).toBe(200)
+
+    expect((await call("/api/me", { headers: { cookie: phone } })).status).toBe(401)
+    expect((await call("/api/me", { headers: { cookie: tablet } })).status).toBe(401)
   })
 
   it("API responses are never cached", async () => {

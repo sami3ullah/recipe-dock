@@ -14,6 +14,7 @@ import { AuthSessionLive } from "./auth/auth-session-live.ts"
 import { getAuth } from "./auth/auth.ts"
 import { DbLive } from "./db/db.ts"
 import type { Env } from "./env.ts"
+import { GroupStoreD1 } from "./groups/group-store-d1.ts"
 import { ApiLive } from "./handlers.ts"
 import { MemberStoreD1 } from "./members/member-store-d1.ts"
 import { RecipeStoreD1 } from "./recipes/recipe-store-d1.ts"
@@ -42,7 +43,7 @@ export const makeWorker = (ports: Ports) => {
   const apiHandler = (env: Env): WebHandler => {
     const existing = handlers.get(env)
     if (existing !== undefined) return existing
-    const adapters = Layer.mergeAll(MemberStoreD1, RecipeStoreD1).pipe(
+    const adapters = Layer.mergeAll(MemberStoreD1, RecipeStoreD1, GroupStoreD1).pipe(
       Layer.provide(DbLive(env.DB)),
     )
     const { handler } = HttpRouter.toWebHandler(

@@ -44,11 +44,14 @@ export interface RecipeContentJson {
   readonly steps: ReadonlyArray<StepJson>
 }
 
+export type VisibilityJson = "private" | "group" | "public"
+
 export interface RecipeJson extends RecipeContentJson {
   readonly id: string
   readonly ownerId: string
   readonly state: "draft" | "published"
-  readonly visibility: "private" | "public" | null
+  readonly visibility: VisibilityJson | null
+  readonly groupIds: ReadonlyArray<string>
   readonly version: number
   readonly createdAt: number
   readonly updatedAt: number
@@ -119,17 +122,22 @@ export const createDraft = async (
   return res.json<RecipeJson>()
 }
 
-/** Asks to publish `recipe` at its version, as `as`. */
+/** Asks to publish `recipe` at its version, as `as`, shared to `groupIds` if given. */
 export const publish = (
   { call }: Api,
   as: string,
   recipe: Pick<RecipeJson, "id" | "version">,
-  visibility: "private" | "public" = "private",
+  visibility: VisibilityJson = "private",
+  groupIds?: ReadonlyArray<string>,
 ) =>
   call(`/api/recipes/${recipe.id}/publish`, {
     as,
     method: "POST",
-    ...json({ baseVersion: recipe.version, visibility }),
+    ...json({
+      baseVersion: recipe.version,
+      visibility,
+      ...(groupIds === undefined ? {} : { groupIds }),
+    }),
   })
 
 /** Saves `content` over `recipe` at its version, as `as`. */
@@ -152,18 +160,20 @@ export const open = ({ call }: Api, as: string | undefined, id: string) =>
 export interface RecipeDetailJson {
   readonly recipe: RecipeJson
   readonly author: { readonly id: string; readonly displayName: string }
-  readonly suggestedVisibility: "private" | "public" | null
+  readonly suggestedVisibility: VisibilityJson | null
+  readonly suggestedGroupIds: ReadonlyArray<string> | null
 }
 
 /** Writes and publishes a Recipe as `as`, returning it. */
 export const createPublished = async (
   api: Api,
   as: string,
-  visibility: "private" | "public" = "private",
+  visibility: VisibilityJson = "private",
   content: RecipeContentJson = publishableRecipe(),
+  groupIds?: ReadonlyArray<string>,
 ): Promise<RecipeJson> => {
   const draft = await createDraft(api, as, content)
-  const res = await publish(api, as, draft, visibility)
+  const res = await publish(api, as, draft, visibility, groupIds)
   if (!res.ok) throw new Error(`publish failed: ${res.status} ${await res.text()}`)
   return res.json<RecipeJson>()
 }

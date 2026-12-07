@@ -26,6 +26,8 @@ export const recipe = sqliteTable(
     steps: text("steps", { mode: "json" }).notNull(),
     state: text("state").notNull(),
     visibility: text("visibility"),
+    /** The Groups it is shared to, as a JSON array; `group_recipe` indexes it. */
+    groupIds: text("group_ids", { mode: "json" }).notNull().default([]),
     version: integer("version").notNull(),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),

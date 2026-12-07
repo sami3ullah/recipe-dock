@@ -8,7 +8,44 @@ export {
   NotSignedIn,
   ProfileChanges,
 } from "./member.ts"
-export { AuthSession, MemberStore, now, RecipeStore } from "./ports.ts"
+export {
+  Group,
+  GroupChanges,
+  GroupDescription,
+  GroupDetail,
+  GroupId,
+  GroupInvite,
+  GroupLimitReached,
+  GroupMember,
+  GroupName,
+  GroupNameMismatch,
+  GroupNotAvailable,
+  GroupSummary,
+  InviteNotValid,
+  Membership,
+  NewGroup,
+  NotGroupAdmin,
+  NotInGroup,
+} from "./group.ts"
+export { type GroupLimit, groupLimits } from "./group-limits.ts"
+export {
+  createGroup,
+  deleteGroup,
+  groupRecipes,
+  joinGroup,
+  leaveGroup,
+  makeAdmin,
+  myGroups,
+  removeGroupRecipe,
+  removeMember,
+  resetInvite,
+  SharedRecipe,
+  SharedRecipePage,
+  updateGroup,
+  viewGroup,
+  viewInvite,
+} from "./groups.ts"
+export { AuthSession, GroupStore, MemberStore, now, RecipeStore } from "./ports.ts"
 export {
   failingChecks,
   type PublishCheck,
@@ -16,6 +53,7 @@ export {
   publishChecks,
 } from "./publish-checks.ts"
 export {
+  GroupIds,
   Ingredient,
   IngredientSection,
   PartId,
@@ -26,6 +64,7 @@ export {
   RecipePage,
   RecipeState,
   RecipeSummary,
+  Sharing,
   Step,
   StepIngredient,
   TotalTime,
@@ -34,7 +73,15 @@ export {
   Yield,
 } from "./recipe.ts"
 export { type IngredientLine, readIngredientLine } from "./ingredient-line.ts"
-export { isOwner, type RecipeAccess, recipeAccess } from "./recipe-access.ts"
+export {
+  type AccessedRecipe,
+  canChangeSharing,
+  isOwner,
+  type RecipeAccess,
+  recipeAccess,
+  sharingProblem,
+  withoutGroups,
+} from "./recipe-access.ts"
 export { recipeLimits, storageLimits, yieldLimits, yieldNouns } from "./recipe-limits.ts"
 export { totalTimeLabel, totalTimePresets } from "./recipe-total-time.ts"
 export { unitLabel, units } from "./recipe-units.ts"
@@ -42,6 +89,7 @@ export {
   Checklist,
   createDraft,
   myRecipes,
+  NoAccessToRecipe,
   PublishChecksFailed,
   publishRecipe,
   RecipeDetail,

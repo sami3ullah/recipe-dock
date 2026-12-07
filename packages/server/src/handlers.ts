@@ -2,15 +2,28 @@ import { Effect, Layer } from "effect"
 import { HttpServer, HttpServerRequest } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 
-import type { MemberId, RecipeStore } from "@recipe-dock/domain"
+import type { GroupStore, MemberId, RecipeStore } from "@recipe-dock/domain"
 import {
   AuthSession,
   createDraft,
+  createGroup,
+  deleteGroup,
+  groupRecipes,
+  joinGroup,
+  leaveGroup,
+  makeAdmin,
   MemberStore,
+  myGroups,
   myRecipes,
   now,
   publishRecipe,
+  removeGroupRecipe,
+  removeMember,
+  resetInvite,
   saveRecipe,
+  updateGroup,
+  viewGroup,
+  viewInvite,
   viewRecipe,
 } from "@recipe-dock/domain"
 
@@ -59,15 +72,24 @@ const MembersHandlers = HttpApiBuilder.group(
   }),
 )
 
+/** The stores the use cases read from context. */
+type Stores = RecipeStore | MemberStore | GroupStore
+
+/**
+ * Captures the stores once, so a handler can run a use case as the signed-in
+ * Member: `asMember((member) => useCase(member, ...))`.
+ */
+const memberRunner = Effect.gen(function* () {
+  const ports = yield* Effect.context<Stores>()
+  return <A, E>(use: (member: MemberId) => Effect.Effect<A, E, Stores>) =>
+    Effect.flatMap(CurrentMember, (member) => Effect.provideContext(use(member), ports))
+})
+
 const RecipesHandlers = HttpApiBuilder.group(
   Api,
   "recipes",
   Effect.fn(function* (handlers) {
-    // The use cases read their ports from context: capture them once here.
-    const ports = yield* Effect.context<RecipeStore | MemberStore>()
-    const asMember = <A, E>(
-      use: (member: MemberId) => Effect.Effect<A, E, RecipeStore | MemberStore>,
-    ) => Effect.flatMap(CurrentMember, (member) => Effect.provideContext(use(member), ports))
+    const asMember = yield* memberRunner
     return handlers
       .handle("myRecipes", ({ query }) =>
         asMember((member) => myRecipes(member, query.cursor ?? null)),
@@ -81,15 +103,73 @@ const RecipesHandlers = HttpApiBuilder.group(
       )
       .handle("publish", ({ params, payload }) =>
         asMember((member) =>
-          publishRecipe(member, params.recipeId, payload.baseVersion, payload.visibility),
+          publishRecipe(
+            member,
+            params.recipeId,
+            payload.baseVersion,
+            payload.visibility,
+            payload.groupIds,
+          ),
         ),
       )
   }),
 )
 
+const GroupsHandlers = HttpApiBuilder.group(
+  Api,
+  "groups",
+  Effect.fn(function* (handlers) {
+    const asMember = yield* memberRunner
+    return handlers
+      .handle("myGroups", () => asMember((member) => myGroups(member)))
+      .handle("create", ({ payload }) => asMember((member) => createGroup(member, payload)))
+      .handle("get", ({ params }) => asMember((member) => viewGroup(member, params.groupId)))
+      .handle("recipes", ({ params, query }) =>
+        asMember((member) => groupRecipes(member, params.groupId, query.cursor ?? null)),
+      )
+      .handle("update", ({ params, payload }) =>
+        asMember((member) => updateGroup(member, params.groupId, payload)),
+      )
+      .handle("delete", ({ params, payload }) =>
+        asMember((member) => deleteGroup(member, params.groupId, payload.name)),
+      )
+      .handle("leave", ({ params }) => asMember((member) => leaveGroup(member, params.groupId)))
+      .handle("removeMember", ({ params, payload }) =>
+        asMember((member) => removeMember(member, params.groupId, params.memberId, payload)),
+      )
+      .handle("makeAdmin", ({ params }) =>
+        asMember((member) => makeAdmin(member, params.groupId, params.memberId)),
+      )
+      .handle("resetInvite", ({ params }) =>
+        asMember((member) => resetInvite(member, params.groupId)),
+      )
+      .handle("removeRecipe", ({ params }) =>
+        asMember((member) => removeGroupRecipe(member, params.groupId, params.recipeId)),
+      )
+      .handle("join", ({ params }) => asMember((member) => joinGroup(member, params.inviteToken)))
+  }),
+)
+
+const InvitesHandlers = HttpApiBuilder.group(
+  Api,
+  "invites",
+  Effect.fn(function* (handlers) {
+    const ports = yield* Effect.context<Stores>()
+    return handlers.handle("get", ({ params }) =>
+      Effect.provideContext(viewInvite(params.inviteToken), ports),
+    )
+  }),
+)
+
 /** The whole `/api/*` HttpApi, still needing its ports. */
 export const ApiLive = HttpApiBuilder.layer(Api).pipe(
-  Layer.provide([SystemHandlers, MembersHandlers, RecipesHandlers]),
+  Layer.provide([
+    SystemHandlers,
+    MembersHandlers,
+    RecipesHandlers,
+    GroupsHandlers,
+    InvitesHandlers,
+  ]),
   Layer.provide(AuthenticationLive),
   Layer.provide(HttpServer.layerServices),
 )

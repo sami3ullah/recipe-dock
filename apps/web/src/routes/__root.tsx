@@ -1,3 +1,5 @@
+import { fontPreloads } from "@recipe-dock/ui/fonts"
+import { ThemeRoot } from "@recipe-dock/ui/theme"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from "@tanstack/react-router"
 import type { ReactNode } from "react"
@@ -5,13 +7,18 @@ import type { ReactNode } from "react"
 import type { RouterContext } from "../router.tsx"
 import appCss from "../styles/app.css?url"
 
+/**
+ * The document. `ThemeRoot` applies the saved light or dark choice to
+ * `<html data-color-scheme>` before the first paint, hence
+ * `suppressHydrationWarning`.
+ */
 const RootDocument = ({ children }: { readonly children: ReactNode }) => (
-  <html lang="en" data-color-scheme="system">
+  <html lang="en" data-color-scheme="system" suppressHydrationWarning>
     <head>
       <HeadContent />
     </head>
     <body className="min-h-dvh antialiased">
-      {children}
+      <ThemeRoot>{children}</ThemeRoot>
       <Scripts />
     </body>
   </html>
@@ -35,7 +42,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { name: "theme-color", content: "#17120F", media: "(prefers-color-scheme: dark)" },
       { title: "Recipe Dock" },
     ],
-    links: [{ rel: "stylesheet", href: appCss }],
+    links: [{ rel: "stylesheet", href: appCss }, ...fontPreloads],
   }),
   shellComponent: RootDocument,
   component: Root,

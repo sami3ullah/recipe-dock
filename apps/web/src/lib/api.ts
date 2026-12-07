@@ -43,6 +43,10 @@ export class ApiError extends Error {
 
 export const isNotSignedIn = (error: unknown) => error instanceof ApiError && error.status === 401
 
+export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404
+
+export const isRefused = (error: unknown) => error instanceof ApiError && error.status === 400
+
 const send = async (method: string, url: string, payload?: unknown): Promise<unknown> => {
   const res = await fetch(url, {
     method,
@@ -80,6 +84,8 @@ const route =
 export const api = {
   members: {
     me: route<"members", "me">("GET", "/api/me"),
+    updateMe: route<"members", "updateMe">("PATCH", "/api/me"),
+    profile: route<"members", "profile">("GET", "/api/members/:memberId"),
   },
   /** Better Auth owns `/api/auth/*`; these are the only calls the app makes to it. */
   auth: {
@@ -107,3 +113,10 @@ export const meQuery = queryOptions({
   queryFn: () => api.members.me(),
   staleTime: 60_000,
 })
+
+export const memberProfileQuery = (memberId: string) =>
+  queryOptions({
+    queryKey: ["members", memberId] as const,
+    queryFn: () => api.members.profile({ params: { memberId } }),
+    staleTime: 60_000,
+  })

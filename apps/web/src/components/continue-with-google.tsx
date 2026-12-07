@@ -1,13 +1,17 @@
-import { Button } from "@recipe-dock/ui/components/button"
+import { GoogleButton } from "@recipe-dock/ui/components/google-button"
 
 import { api } from "../lib/api.ts"
 
-export const ContinueWithGoogle = ({ returnTo = "/recipes" }: { readonly returnTo?: string }) => (
-  <Button
-    size="lg"
-    className="h-12 px-6 text-base"
+/** The only way in. No fine print under it, on any sign-in surface. */
+export const ContinueWithGoogle = ({
+  returnTo = "/recipes",
+  className,
+}: {
+  readonly returnTo?: string
+  readonly className?: string
+}) => (
+  <GoogleButton
+    {...(className === undefined ? {} : { className })}
     onClick={() => api.auth.signInWithGoogle(returnTo)}
-  >
-    Continue with Google
-  </Button>
+  />
 )

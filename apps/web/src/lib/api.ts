@@ -113,6 +113,19 @@ export const api = {
     linkable: route<"recipes", "linkable">("GET", "/api/me/linkable-recipes"),
     linksToShare: route<"recipes", "linksToShare">("GET", "/api/recipes/:recipeId/links-to-share"),
   },
+  engagement: {
+    get: route<"engagement", "engagement">("GET", "/api/recipes/:recipeId/engagement"),
+    like: route<"engagement", "like">("PUT", "/api/recipes/:recipeId/like"),
+    unlike: route<"engagement", "unlike">("DELETE", "/api/recipes/:recipeId/like"),
+    likers: route<"engagement", "likers">("GET", "/api/recipes/:recipeId/likers"),
+    favorite: route<"engagement", "favorite">("PUT", "/api/recipes/:recipeId/favorite"),
+    unfavorite: route<"engagement", "unfavorite">("DELETE", "/api/recipes/:recipeId/favorite"),
+    myFavorites: route<"engagement", "myFavorites">("GET", "/api/me/favorites"),
+    comments: route<"engagement", "comments">("GET", "/api/recipes/:recipeId/comments"),
+    comment: route<"engagement", "comment">("POST", "/api/recipes/:recipeId/comments"),
+    editComment: route<"engagement", "editComment">("PATCH", "/api/comments/:commentId"),
+    deleteComment: route<"engagement", "deleteComment">("DELETE", "/api/comments/:commentId"),
+  },
   /** Better Auth owns `/api/auth/*`; these are the only calls the app makes to it. */
   auth: {
     signInWithGoogle: async (returnTo: string) => {
@@ -181,3 +194,33 @@ export const recipeQuery = (recipeId: string) =>
     queryKey: ["recipes", "detail", recipeId] as const,
     queryFn: () => api.recipes.get({ params: { recipeId } }),
   })
+
+export type Engagement = Success<"engagement", "engagement">
+export type CommentView = Success<"engagement", "comments">[number]
+
+export const engagementQuery = (recipeId: string) =>
+  queryOptions({
+    queryKey: ["recipes", "engagement", recipeId] as const,
+    queryFn: () => api.engagement.get({ params: { recipeId } }),
+  })
+
+export const commentsQuery = (recipeId: string) =>
+  queryOptions({
+    queryKey: ["recipes", "comments", recipeId] as const,
+    queryFn: () => api.engagement.comments({ params: { recipeId } }),
+  })
+
+export const likersQuery = (recipeId: string) =>
+  queryOptions({
+    queryKey: ["recipes", "likers", recipeId] as const,
+    queryFn: () => api.engagement.likers({ params: { recipeId } }),
+  })
+
+/** The Favorites tab, a page at a time, most recently favorited first. */
+export const favoritesQuery = infiniteQueryOptions({
+  queryKey: ["recipes", "favorites"] as const,
+  queryFn: ({ pageParam }) =>
+    api.engagement.myFavorites(pageParam === null ? {} : { query: { cursor: pageParam } }),
+  initialPageParam: null as string | null,
+  getNextPageParam: (page) => page.nextCursor,
+})

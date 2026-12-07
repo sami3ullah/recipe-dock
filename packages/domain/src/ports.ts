@@ -8,6 +8,7 @@ import type {
   NotSignedIn,
   ProfileChanges,
 } from "./member.ts"
+import type { Comment, CommentId } from "./comment.ts"
 import type { Recipe, RecipeId, RecipePage, Visibility } from "./recipe.ts"
 
 /**
@@ -71,6 +72,51 @@ export class RecipeStore extends Context.Service<
     readonly lastUsedVisibility: (ownerId: MemberId) => Effect.Effect<Visibility | null>
   }
 >()("recipe-dock/RecipeStore") {}
+
+/** A Recipe's engagement as one Member sees it (see `engagement.ts`). */
+export interface EngagementCounts {
+  readonly likeCount: number
+  readonly liked: boolean
+  readonly favorited: boolean
+  readonly commentCount: number
+}
+
+/**
+ * Reads and writes Likes, Favorites and Comments. Implemented with Drizzle on
+ * D1. It never decides who may engage: the use cases in `engagement.ts` and
+ * `comments.ts` do, through `recipeAccess`.
+ */
+export class EngagementStore extends Context.Service<
+  EngagementStore,
+  {
+    /** Counts over every Member, plus `member`'s own Like and Favorite. */
+    readonly engagement: (member: MemberId, recipe: RecipeId) => Effect.Effect<EngagementCounts>
+    /** Idempotent: a second Like keeps the first. */
+    readonly like: (member: MemberId, recipe: RecipeId, at: number) => Effect.Effect<void>
+    readonly unlike: (member: MemberId, recipe: RecipeId) => Effect.Effect<void>
+    /** Everyone who liked the Recipe, most recent Like first. */
+    readonly likers: (recipe: RecipeId) => Effect.Effect<ReadonlyArray<MemberId>>
+    /** Idempotent: a second Favorite keeps the first one's time. */
+    readonly favorite: (member: MemberId, recipe: RecipeId, at: number) => Effect.Effect<void>
+    readonly unfavorite: (member: MemberId, recipe: RecipeId) => Effect.Effect<void>
+    /** The Member's Favorites, most recently favorited first, whether or not they can still see them. */
+    readonly favoritesOf: (
+      member: MemberId,
+      page: { readonly cursor: string | null; readonly limit: number },
+    ) => Effect.Effect<{
+      readonly recipeIds: ReadonlyArray<RecipeId>
+      readonly nextCursor: string | null
+    }>
+    readonly insertComment: (comment: Comment) => Effect.Effect<void>
+    readonly findComment: (id: CommentId) => Effect.Effect<Option.Option<Comment>>
+    /** Replaces the stored Comment (an edit or a soft delete). */
+    readonly updateComment: (comment: Comment) => Effect.Effect<void>
+    /** Every Comment on the Recipe, deleted ones included, oldest first. */
+    readonly commentsOn: (recipe: RecipeId) => Effect.Effect<ReadonlyArray<Comment>>
+    /** How many Comments the Member has posted since `since`, deleted ones included. */
+    readonly commentsPostedSince: (author: MemberId, since: number) => Effect.Effect<number>
+  }
+>()("recipe-dock/EngagementStore") {}
 
 /**
  * The Clock port. Every time-based rule reads time through Effect's `Clock`

@@ -6,6 +6,8 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 
 import { PageTitle } from "../../components/app-shell.tsx"
+import { Comments } from "../../components/engagement/comments.tsx"
+import { EngagementBar } from "../../components/engagement/engagement-bar.tsx"
 import { useLinkedRecipeSheet } from "../../components/linked-recipe-sheet.tsx"
 import { MemberLink } from "../../components/member-link.tsx"
 import { RecipeBody } from "../../components/recipe-body.tsx"
@@ -70,8 +72,14 @@ const RecipeOverview = () => {
         ) : null}
       </header>
 
+      {recipe.state === "published" ? (
+        <EngagementBar recipeId={recipe.id} isOwner={isOwner} />
+      ) : null}
+
       <RecipeBody recipe={recipe} links={linkedRecipes} onHowToMake={howToMake.open} />
       {howToMake.sheet}
+
+      {recipe.state === "published" ? <Comments recipeId={recipe.id} /> : null}
     </article>
   )
 }

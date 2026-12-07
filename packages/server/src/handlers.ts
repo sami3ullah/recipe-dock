@@ -17,6 +17,7 @@ import {
 } from "@recipe-dock/domain"
 
 import { Api, Authentication, CurrentMember } from "./api.ts"
+import { EngagementHandlers } from "./engagement/engagement-handlers.ts"
 
 const AuthenticationLive = Layer.effect(
   Authentication,
@@ -97,7 +98,7 @@ const RecipesHandlers = HttpApiBuilder.group(
 
 /** The whole `/api/*` HttpApi, still needing its ports. */
 export const ApiLive = HttpApiBuilder.layer(Api).pipe(
-  Layer.provide([SystemHandlers, MembersHandlers, RecipesHandlers]),
+  Layer.provide([SystemHandlers, MembersHandlers, RecipesHandlers, EngagementHandlers]),
   Layer.provide(AuthenticationLive),
   Layer.provide(HttpServer.layerServices),
 )

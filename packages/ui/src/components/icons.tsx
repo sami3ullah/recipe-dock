@@ -15,6 +15,7 @@ export {
   MinusIcon,
   PenLineIcon,
   PlusIcon,
+  ThumbsUpIcon,
   Trash2Icon,
   UsersIcon,
   UtensilsIcon,

@@ -20,6 +20,7 @@
     doodles (faint technique drawings round the edges, default), notebook (ruled lines, margin, punch holes), glow.
     Round 7: owner liked doodles only, wanted them more visible and more variants: ?bg=scattered (default,
     stronger), wallpaper, ring, corners, stickers, floating.
+    Round 8: owner picked Scattered doodles, a touch lighter (light .42 / .38 desktop, dark .34 / .30).
     A  Story scroll   - one long narrative: rescue it from paper, cook it step by step, pass it on.
     B  Front door     - one screen, no scroll: the tagline, a looping drawing and the Google button.
     C  Try it         - a real mini Cook Mode of Masala chai the visitor taps through before signing in.
@@ -479,8 +480,8 @@
   }
 
   /* round 7: doodle backgrounds only, more visible; six arrangements */
-  .bgart .dd { width: calc(var(--w) * var(--k, .8)); opacity: .5; }
-  .lp.dark .bgart .dd { opacity: .4; }
+  .bgart .dd { width: calc(var(--w) * var(--k, .8)); opacity: .42; }
+  .lp.dark .bgart .dd { opacity: .34; }
   .bgart .dd svg.d { --d-w: 2.8; }
   .bgart.wallpaper .dd { opacity: .32; } .lp.dark .bgart.wallpaper .dd { opacity: .26; }
   .bgart.wallpaper { -webkit-mask-image: radial-gradient(ellipse 52% 46% at 50% 50%, transparent 35%, #000 80%); mask-image: radial-gradient(ellipse 52% 46% at 50% 50%, transparent 35%, #000 80%); }
@@ -490,7 +491,7 @@
   .bgart.floating .dd { top: auto !important; bottom: -90px; animation: floatup var(--t, 14s) linear infinite; animation-delay: var(--dl, 0s); opacity: 0; }
   @keyframes floatup { 0% { transform: translate(-50%, 0) rotate(var(--r)); opacity: 0; } 12% { opacity: .5; } 80% { opacity: .42; } 100% { transform: translate(-50%, calc(-1 * var(--fh, 800px))) rotate(calc(var(--r) + 25deg)); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .bgart.floating .dd { animation: none; opacity: .3; bottom: auto; top: var(--y) !important; } }
-  @container (min-width: 760px) { .bgart .dd { --k: 1; opacity: .46; } .lp.dark .bgart .dd { opacity: .36; } .bgart.wallpaper .dd { opacity: .3; } .lp.dark .bgart.wallpaper .dd { opacity: .24; } .bgart.stickers .dd { opacity: 1; padding: 16px; } }
+  @container (min-width: 760px) { .bgart .dd { --k: 1; opacity: .38; } .lp.dark .bgart .dd { opacity: .3; } .bgart.wallpaper .dd { opacity: .3; } .lp.dark .bgart.wallpaper .dd { opacity: .24; } .bgart.stickers .dd { opacity: 1; padding: 16px; } }
 
   /* ---------- drawings ---------- */
   svg.d { overflow: visible; fill: none; stroke: currentColor; stroke-width: var(--d-w, 2.2); stroke-linecap: round; stroke-linejoin: round; }

@@ -1,0 +1,176 @@
+import { and, asc, count, desc, eq, gt, lt, or, sql } from "drizzle-orm"
+import { Effect, Layer, Option, Schema } from "effect"
+
+import { Comment, EngagementStore, MemberId, RecipeId } from "@recipe-dock/domain"
+
+import { Db } from "../db/db.ts"
+import { comment, recipe, recipeFavorite, recipeLike } from "../db/schema.ts"
+
+const decodeComment = Schema.decodeUnknownSync(Comment)
+
+/** An opaque list position: a time and an id to break ties. */
+const encodeCursor = (at: number, id: string) => `${at}.${id}`
+
+const decodeCursor = (cursor: string | null) => {
+  const match = cursor === null ? null : /^(\d+)\.(.+)$/.exec(cursor)
+  return match === null ? null : { at: Number(match[1]), id: String(match[2]) }
+}
+
+export const EngagementStoreD1 = Layer.effect(
+  EngagementStore,
+  Effect.gen(function* () {
+    const db = yield* Db
+
+    return EngagementStore.of({
+      // One round trip: every count is a subquery on the Recipe row.
+      engagement: (member, recipeId) =>
+        db
+          .select({
+            likeCount:
+              sql<number>`(select count(*) from ${recipeLike} where ${recipeLike.recipeId} = ${recipeId})`.mapWith(
+                Number,
+              ),
+            liked:
+              sql<number>`exists (select 1 from ${recipeLike} where ${recipeLike.recipeId} = ${recipeId} and ${recipeLike.memberId} = ${member})`.mapWith(
+                Number,
+              ),
+            favorited:
+              sql<number>`exists (select 1 from ${recipeFavorite} where ${recipeFavorite.recipeId} = ${recipeId} and ${recipeFavorite.memberId} = ${member})`.mapWith(
+                Number,
+              ),
+            commentCount:
+              sql<number>`(select count(*) from ${comment} where ${comment.recipeId} = ${recipeId} and ${comment.deletedAt} is null)`.mapWith(
+                Number,
+              ),
+          })
+          .from(recipe)
+          .where(eq(recipe.id, recipeId))
+          .pipe(
+            Effect.orDie,
+            Effect.map(([row]) => ({
+              likeCount: row?.likeCount ?? 0,
+              liked: row?.liked === 1,
+              favorited: row?.favorited === 1,
+              commentCount: row?.commentCount ?? 0,
+            })),
+          ),
+
+      insertComment: (row) => db.insert(comment).values(row).pipe(Effect.orDie, Effect.asVoid),
+
+      findComment: (id) =>
+        db
+          .select()
+          .from(comment)
+          .where(eq(comment.id, id))
+          .pipe(
+            Effect.orDie,
+            Effect.map(([row]) =>
+              row === undefined ? Option.none() : Option.some(decodeComment(row)),
+            ),
+          ),
+
+      updateComment: (row) =>
+        db
+          .update(comment)
+          .set({ text: row.text, editedAt: row.editedAt, deletedAt: row.deletedAt })
+          .where(eq(comment.id, row.id))
+          .pipe(Effect.orDie, Effect.asVoid),
+
+      commentsOn: (recipeId) =>
+        db
+          .select()
+          .from(comment)
+          .where(eq(comment.recipeId, recipeId))
+          // rowid keeps Comments posted in the same millisecond in posting order.
+          .orderBy(asc(comment.createdAt), sql`rowid`)
+          .pipe(
+            Effect.orDie,
+            Effect.map((rows) => rows.map((row) => decodeComment(row))),
+          ),
+
+      commentsPostedSince: (author, since) =>
+        db
+          .select({ n: count() })
+          .from(comment)
+          .where(and(eq(comment.authorId, author), gt(comment.createdAt, since)))
+          .pipe(
+            Effect.orDie,
+            Effect.map(([row]) => row?.n ?? 0),
+          ),
+
+      like: (member, recipeId, at) =>
+        db
+          .insert(recipeLike)
+          .values({ recipeId, memberId: member, likedAt: at })
+          .onConflictDoNothing()
+          .pipe(Effect.orDie, Effect.asVoid),
+
+      unlike: (member, recipeId) =>
+        db
+          .delete(recipeLike)
+          .where(and(eq(recipeLike.recipeId, recipeId), eq(recipeLike.memberId, member)))
+          .pipe(Effect.orDie, Effect.asVoid),
+
+      likers: (recipeId) =>
+        db
+          .select({ memberId: recipeLike.memberId })
+          .from(recipeLike)
+          .where(eq(recipeLike.recipeId, recipeId))
+          .orderBy(desc(recipeLike.likedAt), desc(recipeLike.memberId))
+          .pipe(
+            Effect.orDie,
+            Effect.map((rows) => rows.map(({ memberId }) => MemberId.make(memberId))),
+          ),
+
+      favorite: (member, recipeId, at) =>
+        db
+          .insert(recipeFavorite)
+          .values({ memberId: member, recipeId, favoritedAt: at })
+          .onConflictDoNothing()
+          .pipe(Effect.orDie, Effect.asVoid),
+
+      unfavorite: (member, recipeId) =>
+        db
+          .delete(recipeFavorite)
+          .where(and(eq(recipeFavorite.memberId, member), eq(recipeFavorite.recipeId, recipeId)))
+          .pipe(Effect.orDie, Effect.asVoid),
+
+      favoritesOf: (member, { cursor, limit }) => {
+        const after = decodeCursor(cursor)
+        return db
+          .select({ recipeId: recipeFavorite.recipeId, favoritedAt: recipeFavorite.favoritedAt })
+          .from(recipeFavorite)
+          .where(
+            and(
+              eq(recipeFavorite.memberId, member),
+              after === null
+                ? undefined
+                : or(
+                    lt(recipeFavorite.favoritedAt, after.at),
+                    and(
+                      eq(recipeFavorite.favoritedAt, after.at),
+                      lt(recipeFavorite.recipeId, after.id),
+                    ),
+                  ),
+            ),
+          )
+          .orderBy(desc(recipeFavorite.favoritedAt), desc(recipeFavorite.recipeId))
+          .limit(limit + 1)
+          .pipe(
+            Effect.orDie,
+            Effect.map((rows) => {
+              const page = rows.slice(0, limit)
+              const last = page.at(-1)
+              return {
+                recipeIds: page.map(({ recipeId }) => RecipeId.make(recipeId)),
+                nextCursor:
+                  rows.length > limit && last !== undefined
+                    ? encodeCursor(last.favoritedAt, last.recipeId)
+                    : null,
+              }
+            }),
+          )
+      },
+    })
+  }),
+)

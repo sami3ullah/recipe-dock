@@ -1,0 +1,116 @@
+@layer ui-sdk;
+@import "@ui-sdk/core/layer.css";
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource/dm-serif-display/latin-400.css";
+@import "@fontsource-variable/figtree/wght.css";
+
+@source "../";
+
+/* Dark = explicit Dark, or System while the device is dark. */
+@custom-variant dark {
+  &:where([data-color-scheme="dark"], [data-color-scheme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where([data-color-scheme="system"], [data-color-scheme="system"] *) {
+      @slot;
+    }
+  }
+}
+
+/* Hearth palette */
+:root {
+  color-scheme: light;
+  --background: #fbf7f1;
+  --foreground: #2a221c;
+  --card: #ffffff;
+  --card-foreground: #2a221c;
+  --popover: #ffffff;
+  --popover-foreground: #2a221c;
+  --primary: #c2491d;
+  --primary-foreground: #ffffff;
+  --secondary: #f3ece3;
+  --secondary-foreground: #2a221c;
+  --muted: #f3ece3;
+  /* Darkened from #85766A so body text passes WCAG AA on cream, white and sunken. */
+  --muted-foreground: #6f6156;
+  --accent: #fbe7d9;
+  --accent-foreground: #2a221c;
+  --destructive: #c9372c;
+  --border: #ece3d8;
+  --input: #dccfc0;
+  --ring: #c2491d;
+  --radius: 0.75rem;
+  --brand-text: #b5431a;
+  --ember: #e8833a;
+  --blush: #fbe7d9;
+  --sunken: #f3ece3;
+  --line-strong: #dccfc0;
+
+  @variant dark {
+    color-scheme: dark;
+    --background: #17120f;
+    --foreground: #fbf3ea;
+    --card: #231b16;
+    --card-foreground: #fbf3ea;
+    --popover: #231b16;
+    --popover-foreground: #fbf3ea;
+    --primary: #ee9152;
+    --primary-foreground: #17120f;
+    --secondary: #231b16;
+    --secondary-foreground: #fbf3ea;
+    --muted: #231b16;
+    --muted-foreground: #b3a393;
+    --accent: #2e231c;
+    --accent-foreground: #fbf3ea;
+    --destructive: #e5534b;
+    --border: #33281f;
+    --input: #3d3027;
+    --ring: #ee9152;
+    --brand-text: #ee9152;
+    --sunken: #231b16;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand-text: var(--brand-text);
+  --color-ember: var(--ember);
+  --color-blush: var(--blush);
+  --color-sunken: var(--sunken);
+  --color-line-strong: var(--line-strong);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "DM Serif Display", ui-serif, Georgia, serif;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-foreground;
+  }
+}

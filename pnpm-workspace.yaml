@@ -21,6 +21,21 @@ allowBuilds:
 overrides:
   "@cloudflare/workers-types": "catalog:"
 
+peerDependencyRules:
+  allowedVersions:
+    # Used by Alchemy's runtime tooling; capnp-es only needs TS for codegen we never run.
+    capnp-es>typescript: 7.0.2
+    # Alchemy pulls unenv one release candidate ahead of the preset's exact peer.
+    "@cloudflare/unenv-preset>unenv": 2.0.0-rc.25
+    # Alchemy beta.88 peers effect ~4.2.0; its @distilled.cloud deps still say ~4.1.7.
+    "@distilled.cloud/acme>effect": 4.2.1
+    "@distilled.cloud/aws>effect": 4.2.1
+    "@distilled.cloud/aws4signer>effect": 4.2.1
+    "@distilled.cloud/cloudflare>effect": 4.2.1
+    "@distilled.cloud/core>effect": 4.2.1
+    "@distilled.cloud/iceberg>effect": 4.2.1
+    "@distilled.cloud/s3>effect": 4.2.1
+
 catalog:
   "@cloudflare/vitest-plugin": 1.10.4
   "@cloudflare/workers-types": 5.20261205.1

@@ -24,6 +24,8 @@
     // Workers bindings (D1Database, R2Bucket, ...) are declared as classes but
     // constructed by the runtime, so this rule flags every binding.
     "typescript/no-unsafe-class-instance-assignment": "off",
+    // React 19's automatic JSX runtime needs no React in scope.
+    "react/react-in-jsx-scope": "off",
     "no-restricted-imports": [
       "error",
       {

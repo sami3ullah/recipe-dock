@@ -1,0 +1,596 @@
+<!doctype html>
+<!--
+  PROTOTYPE - THROWAWAY. Never merge into main.
+  Question: What should Recipe Dock look and sound like? Ticket: https://github.com/sami3ullah/recipe-dock/issues/27
+  Plan: four identity directions on one page, switchable with ?v=A|B|C|D (arrows in the bottom bar or the
+  arrow keys). Each direction sets five things: palette (with light and dark Cook Mode), type pairing,
+  logo, words (tone of voice) and the drawing style. "Mix" in the bottom bar takes any one of those from
+  another direction (?palette= ?type= ?logo= ?tone= ?draw=), so "A's colours with C's type" is one click.
+  Each direction is applied to the same real screens: Sign in, My Recipes, Recipe Overview, Cook Mode dark,
+  Cook Mode light. Below them: the words for key moments, and the proposed 15 Cook Mode technique drawings
+  with the Step words that pick each one (type a Step into the box to test the picker).
+  Starting point: the shared look of the Cook Mode and editor prototypes (cream, white cards, serif headings,
+  one warm orange accent, line icons) is direction A, tidied up.
+  Fonts come from Google Fonts for speed of trying; the product would self-host the chosen pair.
+  Double-click to open. Works offline except the web fonts.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PROTOTYPE - Recipe Dock visual identity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Caveat:wght@500;700&family=DM+Serif+Display&family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght,SOFT@9..144,500..700,50..100&family=Inter:wght@400;500;600;700&family=Source+Sans+3:wght@400;500;600;700&family=Young+Serif&display=swap" />
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: #d9d4cc; color: #222; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; padding-bottom: 120px; }
+  button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+  svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  svg.i.sm { width: 15px; height: 15px; }
+
+  /* ---------- board (prototype chrome, not part of the design) ---------- */
+  .board { max-width: 1960px; margin: 0 auto; padding: 28px 28px 0; }
+  .vhead { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 4px; }
+  .vhead h1 { margin: 0; font: 700 26px/1.2 system-ui, sans-serif; }
+  .vhead .key { font: 700 13px system-ui; background: #222; color: #fff; padding: 3px 9px; border-radius: 99px; }
+  .videa { margin: 0 0 22px; color: #555; max-width: 880px; }
+  .sec { font: 700 12px system-ui; letter-spacing: .12em; text-transform: uppercase; color: #6b655d; margin: 34px 0 12px; }
+
+  /* ---------- brand panel ---------- */
+  .brand { display: grid; grid-template-columns: minmax(300px, 1.2fr) minmax(260px, 1fr) minmax(300px, 1.3fr); gap: 18px; }
+  @media (max-width: 1100px) { .brand { grid-template-columns: 1fr; } }
+  .panel { background: var(--bg); color: var(--ink); border-radius: 22px; padding: 26px; font-family: var(--body); box-shadow: 0 1px 0 #0000000d; }
+  .panel h3 { margin: 0 0 14px; font: 600 12px var(--body); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .lockup { display: flex; align-items: center; gap: 14px; margin: 6px 0 22px; }
+  .lockup .mark { width: 64px; height: 64px; flex: none; }
+  .icons { display: flex; align-items: flex-end; gap: 18px; padding: 18px; border-radius: 16px; background: var(--night); }
+  .appicon { border-radius: 22%; overflow: hidden; box-shadow: 0 6px 18px #0005; }
+  .icons small { display: block; color: var(--night-muted); font-size: 11px; text-align: center; margin-top: 6px; font-family: var(--body); }
+  .lockup.dark { background: var(--night); border-radius: 16px; padding: 16px 18px; margin: 14px 0 0; }
+  .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .sw { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); font-size: 11px; background: var(--surface); }
+  .sw i { display: block; height: 46px; }
+  .sw span { display: block; padding: 6px 8px 7px; line-height: 1.25; }
+  .sw b { display: block; font-weight: 600; }
+  .sw code { color: var(--muted); font-size: 10.5px; }
+  .specimen .big { font-family: var(--head); font-weight: var(--head-w); font-size: 40px; line-height: 1.05; letter-spacing: var(--head-ls); margin: 0 0 8px; }
+  .specimen .mid { font-family: var(--head); font-weight: var(--head-w); font-size: 22px; line-height: 1.2; letter-spacing: var(--head-ls); margin: 0 0 12px; }
+  .specimen p { margin: 0 0 10px; }
+  .specimen .names { color: var(--muted); font-size: 13px; margin-top: 14px; }
+  .tone3 { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .tone3 span { padding: 5px 12px; border-radius: 99px; background: var(--tint); color: var(--accent-text); font-weight: 600; font-size: 13px; }
+
+  /* ---------- phone frames ---------- */
+  .screens { display: flex; gap: 22px; overflow-x: auto; padding: 4px 2px 18px; }
+  .frame { flex: none; width: 360px; }
+  .frame > small { display: block; font: 600 12px system-ui; color: #6b655d; margin: 0 0 8px 6px; }
+  .phone { position: relative; width: 360px; height: 760px; border-radius: 40px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--body);
+           box-shadow: 0 0 0 9px #1b1917, 0 18px 40px #0004; margin: 9px; }
+  .phone.night { background: var(--night); color: var(--night-ink); }
+  .sbar { height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 13px; font-weight: 600; }
+  .h { font-family: var(--head); font-weight: var(--head-w); letter-spacing: var(--head-ls); }
+  .muted { color: var(--muted); } .night .muted { color: var(--night-muted); }
+  .acc { color: var(--accent-text); }
+  .hand { font-family: var(--hand, inherit); }
+
+  /* sign in */
+  .signin { position: absolute; inset: 40px 0 0; display: flex; flex-direction: column; padding: 0 28px 40px; }
+  .signin .art { flex: 1; display: flex; align-items: center; justify-content: center; }
+  .signin .art svg { width: 240px; }
+  .signin h2 { margin: 0 0 10px; font-size: 32px; line-height: 1.1; }
+  .signin p { margin: 0 0 26px; }
+  .gbtn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 54px; border-radius: var(--r-btn); background: var(--ink); color: var(--bg); font-weight: 600; font-size: 16px; }
+  .gbtn .g { width: 22px; height: 22px; border-radius: 50%; background: #fff; display: grid; place-items: center; font: 700 14px Arial, sans-serif; color: #4285f4; }
+  .fine { text-align: center; font-size: 12px; margin-top: 14px; }
+
+  /* home */
+  .top { display: flex; align-items: center; gap: 8px; padding: 6px 20px 10px; }
+  .top .ttl { flex: 1; font-size: 28px; line-height: 1.1; }
+  .ib { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); position: relative; }
+  .ib .dot { position: absolute; top: 9px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
+  .chips { display: flex; gap: 8px; padding: 0 20px 14px; overflow: hidden; }
+  .chip { flex: none; padding: 7px 13px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; font-weight: 500; }
+  .chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 20px; }
+  .card { background: var(--surface); border-radius: var(--r-card); overflow: hidden; border: 1px solid var(--line); }
+  .tile { height: 112px; display: grid; place-items: center; position: relative; }
+  .tile svg { width: 112px; }
+  .card .ct { padding: 9px 11px 11px; }
+  .card .cn { font-size: 15.5px; line-height: 1.2; margin-bottom: 4px; }
+  .card .cm { font-size: 12px; }
+  .badge { position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 99px; background: var(--surface); color: var(--muted); }
+  .tabs { position: absolute; left: 0; right: 0; bottom: 0; height: 78px; padding: 8px 10px 22px; display: flex; background: var(--surface); border-top: 1px solid var(--line); }
+  .tabs div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 500; color: var(--muted); }
+  .tabs .on { color: var(--accent-text); font-weight: 700; }
+  .fab { position: absolute; right: 20px; bottom: 96px; height: 54px; padding: 0 20px 0 16px; border-radius: 27px; background: var(--accent); color: var(--on-accent); display: flex; align-items: center; gap: 8px; font-weight: 600; box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 40%, transparent); }
+  .toast { position: absolute; left: 14px; right: 14px; top: 46px; background: var(--ink); color: var(--bg); border-radius: 16px; padding: 12px 14px; display: flex; gap: 10px; font-size: 13.5px; line-height: 1.35; box-shadow: 0 10px 24px #0003; z-index: 2; }
+  .toast .ti { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; flex: none; }
+
+  /* overview */
+  .cover { height: 230px; display: grid; place-items: center; position: relative; }
+  .cover svg.d { width: 190px; }
+  .cover .back { position: absolute; top: 10px; left: 16px; } .cover .more { position: absolute; top: 10px; right: 16px; }
+  .ov { padding: 18px 20px 0; }
+  .ov h2 { margin: 0 0 4px; font-size: 27px; line-height: 1.12; }
+  .by { font-size: 13px; margin-bottom: 14px; }
+  .meta { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+  .stepper { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line-strong); border-radius: 99px; padding: 3px; font-size: 13.5px; font-weight: 600; }
+  .stepper b { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--sunken); color: var(--muted); font-weight: 600; }
+  .stepper span { padding: 0 8px; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); }
+  .tip { display: flex; gap: 10px; padding: 11px 13px; border-radius: 14px; background: var(--tint); color: var(--ink); font-size: 13.5px; line-height: 1.4; margin-bottom: 16px; }
+  .tip .bulb { color: var(--accent-text); }
+  .tip .hand { font-size: var(--hand-size, inherit); line-height: 1.2; }
+  .ingh { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 8px; }
+  .ingh .h { font-size: 19px; }
+  .ing { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+  .box { width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--line-strong); flex: none; display: grid; place-items: center; }
+  .ing.on .box { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .ing.on .nm { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-strong); }
+  .startcard { position: absolute; left: 14px; right: 14px; bottom: 18px; height: 72px; border-radius: 22px; background: var(--night); color: var(--night-ink); display: flex; align-items: center; gap: 14px; padding: 0 12px 0 14px; box-shadow: 0 12px 26px #0004; }
+  .startcard .bd { width: 48px; height: 48px; border-radius: 15px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
+  .startcard .tx { flex: 1; line-height: 1.2; } .startcard .tx b { display: block; font-size: 16.5px; } .startcard .tx small { color: var(--night-muted); font-size: 12.5px; }
+  .startcard .go { width: 42px; height: 42px; border-radius: 50%; background: #ffffff14; display: grid; place-items: center; }
+
+  /* cook mode */
+  .ctop { display: flex; align-items: center; gap: 12px; padding: 4px 16px 0; }
+  .prog { flex: 1; display: flex; gap: 4px; } .prog i { flex: 1; height: 4px; border-radius: 2px; background: var(--c-line); } .prog i.on { background: var(--c-acc); }
+  .cib { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; background: var(--c-chip); position: relative; }
+  .cib .n { position: absolute; top: -3px; right: -3px; min-width: 19px; height: 19px; border-radius: 10px; background: var(--c-acc-solid); color: var(--on-accent); font-size: 11px; font-weight: 700; display: grid; place-items: center; padding: 0 4px; }
+  .tbtn { position: absolute; right: 16px; top: 98px; display: flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 99px; font-size: 13.5px; font-weight: 600; background: color-mix(in srgb, var(--c-acc) 16%, transparent); color: var(--c-acc); }
+  .cscene { position: absolute; left: 50%; top: 128px; width: 220px; transform: translateX(-50%); color: var(--c-draw); }
+  .cstep { position: absolute; left: 0; right: 0; top: 330px; padding: 0 26px; }
+  .cstep .lbl { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--c-acc); margin-bottom: 10px; }
+  .cstep .tx { font-size: 27px; line-height: 1.28; }
+  .cstep .warn { margin-top: 16px; display: flex; gap: 9px; font-size: 14px; line-height: 1.4; padding: 10px 12px; border-radius: 12px; background: var(--c-chip); }
+  .cstep .warn svg { color: var(--c-warn); margin-top: 1px; }
+  .cnext { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 26px 34px; border-top: 1px solid var(--c-line); opacity: .5; font-size: 17px; line-height: 1.35; }
+  .cnext small { display: block; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px; }
+  .cook-dark { --c-line: var(--night-line); --c-acc: var(--night-acc); --c-acc-solid: var(--accent); --c-chip: #ffffff12; --c-draw: var(--draw-dark); --c-warn: var(--night-acc); }
+  .cook-light { background: var(--bg); color: var(--ink); --c-line: var(--line); --c-acc: var(--accent-text); --c-acc-solid: var(--accent); --c-chip: var(--sunken); --c-draw: var(--draw-light); --c-warn: var(--accent-text); }
+
+  /* words table */
+  .words { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--bg); color: var(--ink); border-radius: 22px; overflow: hidden; font-family: var(--body); }
+  .words td { padding: 12px 18px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .words td:first-child { width: 230px; color: var(--muted); font-size: 13px; font-weight: 600; }
+  .words tr:last-child td { border-bottom: 0; }
+
+  /* drawings */
+  .draw-wrap { background: var(--night); color: var(--night-ink); border-radius: 22px; padding: 22px; font-family: var(--body); }
+  .tryrow { display: flex; gap: 14px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
+  .tryrow input { flex: 1; min-width: 280px; height: 46px; border-radius: 12px; border: 1px solid var(--night-line); background: #ffffff10; color: inherit; font: inherit; font-size: 15px; padding: 0 14px; }
+  .tryrow .res { min-width: 160px; color: var(--night-acc); font-weight: 600; }
+  .dgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .dcell { border-radius: 16px; background: var(--night-2); padding: 14px 14px 12px; color: var(--draw-dark); transition: box-shadow .2s; }
+  .dcell.hit { box-shadow: 0 0 0 2px var(--night-acc); }
+  .dcell svg { width: 100%; height: 120px; }
+  .dcell b { display: block; color: var(--night-ink); font-size: 14px; margin-top: 4px; }
+  .dcell small { color: var(--night-muted); font-size: 12px; line-height: 1.35; display: block; }
+  .dcell.light { background: var(--bg); color: var(--draw-light); }
+  .dlight { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-top: 14px; }
+  .dlight .dcell { padding: 8px; } .dlight svg { height: 72px; }
+
+  /* ---------- drawings: shared animation ---------- */
+  svg.d { overflow: visible; fill: none; stroke: currentColor; stroke-width: var(--d-w, 2.6); stroke-linecap: round; stroke-linejoin: round; }
+  svg.d .b { fill: var(--d-fill, none); }
+  svg.d .soft { opacity: .45; } svg.d .fillw { fill: currentColor; stroke: none; }
+  .steam { stroke-dasharray: 60; animation: steam 2.8s ease-in-out infinite; } .d2 { animation-delay: -.9s !important; } .d3 { animation-delay: -1.8s !important; }
+  @keyframes steam { 0% { stroke-dashoffset: 60; opacity: 0; transform: translateY(6px); } 40% { opacity: 1; } 100% { stroke-dashoffset: -60; opacity: 0; transform: translateY(-10px); } }
+  .fl { transform-box: fill-box; transform-origin: 50% 100%; opacity: .7; animation: flick 2.4s ease-in-out infinite alternate; }
+  @keyframes flick { to { transform: scaleY(.85); } }
+  .sizzle { transform-box: fill-box; animation: sizzle 1.2s ease-out infinite; }
+  @keyframes sizzle { 0% { transform: translate(0, 0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(var(--sx, 0), -22px); opacity: 0; } }
+  .chop { transform-box: view-box; transform-origin: 168px 50px; animation: chop .9s cubic-bezier(.5, 0, .5, 1) infinite; }
+  @keyframes chop { 0%, 100% { transform: rotate(-14deg); } 45%, 55% { transform: rotate(0); } }
+  .piece { transform-box: fill-box; animation: slide 1.8s ease-out infinite; }
+  @keyframes slide { 0% { transform: translateX(0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateX(-46px); opacity: 0; } }
+  .whisk { transform-box: view-box; transform-origin: 104px 30px; animation: whisk 1.4s ease-in-out infinite; }
+  @keyframes whisk { 0%, 100% { transform: rotate(-16deg); } 50% { transform: rotate(16deg); } }
+  .swirl { stroke-dasharray: 30 200; animation: swirl 1.6s linear infinite; }
+  @keyframes swirl { to { stroke-dashoffset: -230; } }
+  .heat { animation: heat 1.8s ease-in-out infinite; }
+  @keyframes heat { 0% { transform: translateY(8px); opacity: 0; } 50% { opacity: 1; } 100% { transform: translateY(-8px); opacity: 0; } }
+  .ovglow { animation: ovglow 2.4s ease-in-out infinite; } @keyframes ovglow { 50% { opacity: .35; } 0%, 100% { opacity: .12; } }
+  .drop { transform-box: fill-box; animation: drop 1.6s ease-in infinite; }
+  @keyframes drop { 0% { transform: translateY(-50px); opacity: 0; } 15%, 85% { opacity: 1; } 100% { transform: translateY(0); opacity: 0; } }
+  .drip { transform-box: fill-box; animation: drip 1.3s ease-in infinite; }
+  @keyframes drip { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(26px); opacity: 0; } }
+  .glass { transform-box: view-box; transform-origin: 100px 75px; animation: flip 5s ease-in-out infinite; }
+  @keyframes flip { 0%, 80% { transform: rotate(0); } 95%, 100% { transform: rotate(180deg); } }
+  .sand { stroke-dasharray: 4 6; animation: sand .6s linear infinite; } @keyframes sand { to { stroke-dashoffset: -10; } }
+  .snow { transform-box: fill-box; transform-origin: center; animation: spin 6s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+  .roll { transform-box: view-box; animation: roll 2.2s ease-in-out infinite; } @keyframes roll { 0%, 100% { transform: translateX(-22px); } 50% { transform: translateX(22px); } }
+  .shake { transform-box: view-box; transform-origin: 100px 130px; animation: shake .25s linear infinite; } @keyframes shake { 0%, 100% { transform: rotate(-.8deg); } 50% { transform: rotate(.8deg); } }
+  .stream { stroke-dasharray: 8 8; animation: flow .5s linear infinite; } @keyframes flow { to { stroke-dashoffset: -16; } }
+  .rub { transform-box: view-box; animation: rub 1s ease-in-out infinite; } @keyframes rub { 0%, 100% { transform: translateY(-14px); } 50% { transform: translateY(14px); } }
+  .twinkle { transform-box: fill-box; transform-origin: center; animation: tw 2s ease-in-out infinite; } @keyframes tw { 0%, 100% { transform: scale(.4); opacity: 0; } 50% { transform: scale(1); opacity: 1; } }
+  .bob { transform-box: view-box; animation: bobv 2.6s ease-in-out infinite; } @keyframes bobv { 50% { transform: translateY(-4px); } }
+  @media (prefers-reduced-motion: reduce) { svg.d * { animation: none !important; } }
+
+  /* ---------- floating switcher (prototype only) ---------- */
+  .sw-bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 99px; background: #111; color: #fff; box-shadow: 0 10px 30px #0006; font: 600 14px system-ui, sans-serif; }
+  .sw-bar button { height: 40px; min-width: 40px; border-radius: 20px; display: grid; place-items: center; padding: 0 12px; }
+  .sw-bar button:hover { background: #ffffff1a; }
+  .sw-bar .lab { padding: 0 14px; min-width: 220px; text-align: center; }
+  .sw-bar .mixb { background: #ffffff1a; }
+  .mix { position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 50; background: #111; color: #fff; border-radius: 18px; padding: 14px 16px; display: none; gap: 10px; font: 13px system-ui; box-shadow: 0 10px 30px #0006; }
+  .mix.open { display: grid; grid-template-columns: auto auto; align-items: center; }
+  .mix select { background: #222; color: #fff; border: 1px solid #444; border-radius: 8px; padding: 6px 8px; font: inherit; }
+  .mix .rst { grid-column: span 2; margin-top: 4px; padding: 8px; border-radius: 10px; background: #ffffff1a; }
+</style>
+</head>
+<body>
+<div class="board" id="board"></div>
+<div class="mix" id="mix"></div>
+<div class="sw-bar">
+  <button id="prev" aria-label="Previous direction">&larr;</button>
+  <div class="lab" id="lab"></div>
+  <button id="next" aria-label="Next direction">&rarr;</button>
+  <button class="mixb" id="mixb">Mix</button>
+</div>
+<script>
+/* ================= the four directions ================= */
+const KEYS = ['A', 'B', 'C', 'D'];
+const DIRS = {
+  A: { name: 'Hearth', idea: 'Today\'s look, made deliberate. Warm cream and terracotta, a soft characterful serif, friendly plain words. Feels like a well-loved kitchen, not a magazine.' },
+  B: { name: 'Family notebook', idea: 'Leans into rescued family recipes. Paper tones, fountain-pen ink blue with a mustard highlight, an old-style serif plus a handwritten touch for Tips and the author\'s voice. Gentle, personal words.' },
+  C: { name: 'Fresh market', idea: 'Calm and modern. Near-white with herb green and a saffron second colour for Timers, one confident grotesque, line-and-tint drawings. Short, clear, practical words.' },
+  D: { name: 'Supper club', idea: 'Bold and editorial. Peach cream with deep aubergine ink and a tomato accent, a high-contrast display serif, heavy-line drawings. Playful, a little cheeky.' },
+};
+
+const PALETTES = {
+  A: { bg: '#FBF7F1', surface: '#FFFFFF', sunken: '#F3ECE3', line: '#ECE3D8', 'line-strong': '#DCCFC0', ink: '#2A221C', muted: '#85766A',
+       accent: '#C2491D', 'accent-text': '#B5431A', 'on-accent': '#FFFFFF', tint: '#FBE7D9', second: '#E8833A',
+       night: '#17120F', 'night-2': '#231B16', 'night-line': '#FFFFFF1A', 'night-ink': '#FBF3EA', 'night-muted': '#B3A393', 'night-acc': '#EE9152',
+       'draw-dark': '#E8833A', 'draw-light': '#C2491D', tiles: ['#FBE3D2', '#F6E9D7', '#F3DCCB', '#F7E6DA'],
+       names: { bg: 'Cream', accent: 'Terracotta', second: 'Ember', ink: 'Espresso', night: 'Hearth night', tint: 'Blush' } },
+  B: { bg: '#F5EFE1', surface: '#FFFCF5', sunken: '#EDE4D0', line: '#E2D7BF', 'line-strong': '#CFC2A5', ink: '#1E2A3A', muted: '#6E6A5E',
+       accent: '#2D5A8C', 'accent-text': '#2D5A8C', 'on-accent': '#FFFFFF', tint: '#F6E7B8', second: '#D9A520',
+       night: '#121821', 'night-2': '#1B2330', 'night-line': '#FFFFFF1A', 'night-ink': '#F3EEE2', 'night-muted': '#9AA3B0', 'night-acc': '#F2C94C',
+       'draw-dark': '#F2C94C', 'draw-light': '#2D5A8C', tiles: ['#E9E0CB', '#DFE7EF', '#F1E4BE', '#E6DDD0'],
+       names: { bg: 'Old paper', accent: 'Fountain ink', second: 'Mustard', ink: 'Navy', night: 'Ink night', tint: 'Highlighter' } },
+  C: { bg: '#F6F7F3', surface: '#FFFFFF', sunken: '#ECEFE7', line: '#E1E5DA', 'line-strong': '#CAD1C2', ink: '#1B2420', muted: '#66706A',
+       accent: '#2F6B4F', 'accent-text': '#2F6B4F', 'on-accent': '#FFFFFF', tint: '#DDEDE3', second: '#E9A23B',
+       night: '#0F1512', 'night-2': '#18201C', 'night-line': '#FFFFFF17', 'night-ink': '#EEF3EF', 'night-muted': '#93A098', 'night-acc': '#8FD3A8',
+       'draw-dark': '#8FD3A8', 'draw-light': '#2F6B4F', tiles: ['#DDEDE3', '#F6EBD5', '#E6EEE0', '#F1F0E6'],
+       names: { bg: 'Linen', accent: 'Herb', second: 'Saffron', ink: 'Forest ink', night: 'Garden night', tint: 'Mint' } },
+  D: { bg: '#FFF4E6', surface: '#FFFDF9', sunken: '#F7E6D0', line: '#EED9BE', 'line-strong': '#DDC3A3', ink: '#2B1620', muted: '#7A5E66',
+       accent: '#E4572E', 'accent-text': '#C2401A', 'on-accent': '#FFFFFF', tint: '#FCDCCD', second: '#F2B134',
+       night: '#1E0F16', 'night-2': '#2C1820', 'night-line': '#FFFFFF1A', 'night-ink': '#FFF1E3', 'night-muted': '#C2A2AA', 'night-acc': '#FF8A5B',
+       'draw-dark': '#FF8A5B', 'draw-light': '#E4572E', tiles: ['#FCDCCD', '#F9E7C6', '#F3D5D9', '#FBE3D0'],
+       names: { bg: 'Peach cream', accent: 'Tomato', second: 'Marigold', ink: 'Aubergine', night: 'Late night', tint: 'Blush' } },
+};
+
+const TYPES = {
+  A: { head: '"Fraunces", Georgia, serif', 'head-w': 600, 'head-ls': '-0.01em', body: '"Inter", system-ui, sans-serif', hand: '', label: 'Fraunces (soft) + Inter' },
+  B: { head: '"Young Serif", Georgia, serif', 'head-w': 400, 'head-ls': '0', body: '"Source Sans 3", system-ui, sans-serif', hand: '"Caveat", cursive', 'hand-size': '19px', label: 'Young Serif + Source Sans 3, Caveat for handwritten touches' },
+  C: { head: '"Bricolage Grotesque", system-ui, sans-serif', 'head-w': 700, 'head-ls': '-0.02em', body: '"Inter", system-ui, sans-serif', hand: '', label: 'Bricolage Grotesque + Inter' },
+  D: { head: '"DM Serif Display", Georgia, serif', 'head-w': 400, 'head-ls': '-0.005em', body: '"Figtree", system-ui, sans-serif', hand: '', label: 'DM Serif Display + Figtree' },
+};
+const SHAPES = { A: { card: '18px', btn: '16px' }, B: { card: '10px', btn: '12px' }, C: { card: '20px', btn: '99px' }, D: { card: '14px', btn: '14px' } };
+
+const TONES = {
+  A: { three: ['Warm', 'Plain', 'Encouraging'],
+       tagline: 'Your family\'s recipes, kept warm.', signinSub: 'Keep the recipes you love, cook them step by step, and share them with the people you cook for.',
+       home: 'My Recipes', empty: 'Nothing here yet. Add a recipe you love, or take a photo of an old one and we\'ll type it up.',
+       importDone: '<b>Nani\'s Chicken Karahi is ready to check.</b> We marked 3 spots we weren\'t sure about.',
+       publishErr: 'Add at least one step so others can cook it.', start: 'Start cooking', startSub: '9 steps · about 45 min',
+       cookDone: 'All done. Enjoy your Chicken Karahi!', offline: 'You\'re offline. Your recent recipes still work.',
+       del: 'Delete this recipe? You can bring it back from Recently deleted for 30 days.', teaser: 'Sign in to see the full recipe.',
+       timerHint: 'Keep Recipe Dock open - the screen stays on and the timer will ring.', next: 'Next', warn: 'Don\'t let the garlic go brown, it turns bitter.',
+       tip: 'Nani always used the karahi she got at her wedding. Any heavy pan works.', importBtn: 'Add recipe', notShared: 'This recipe isn\'t shared with you.' },
+  B: { three: ['Personal', 'Gentle', 'Nostalgic'],
+       tagline: 'Every recipe has a story. Keep it.', signinSub: 'A home for the recipes you grew up with, the ones you\'re still perfecting, and the ones you\'ll pass on.',
+       home: 'My Recipes', empty: 'Your notebook is empty. Start with a dish someone taught you.',
+       importDone: '<b>We\'ve copied out Nani\'s Chicken Karahi.</b> Have a look at 3 spots where the handwriting was hard to read.',
+       publishErr: 'A recipe needs at least one step before you can share it.', start: 'Let\'s cook', startSub: '9 steps · about 45 min',
+       cookDone: 'That\'s it. Hope it tastes the way you remember.', offline: 'No connection right now. Your recent recipes are right here.',
+       del: 'Move this recipe to Recently deleted? It stays there for 30 days in case you change your mind.', teaser: 'Sign in to read the whole recipe.',
+       timerHint: 'Keep Recipe Dock open and we\'ll ring when it\'s time.', next: 'Then', warn: 'Don\'t let the garlic go brown, it turns bitter.',
+       tip: 'Nani always used the karahi she got at her wedding. Any heavy pan works.', importBtn: 'Add recipe', notShared: 'This one hasn\'t been shared with you.' },
+  C: { three: ['Clear', 'Short', 'Practical'],
+       tagline: 'Recipes, ready when you are.', signinSub: 'Save, cook and share recipes. Import from a photo in seconds.',
+       home: 'Recipes', empty: 'No recipes yet. Add one or import a photo.',
+       importDone: '<b>Import ready: Chicken Karahi.</b> 3 items to check.',
+       publishErr: 'Add a step to publish.', start: 'Start', startSub: '9 steps · 45 min',
+       cookDone: 'Done. 9 steps finished.', offline: 'Offline. Your 20 most recent recipes are available.',
+       del: 'Delete recipe? You can restore it for 30 days.', teaser: 'Sign in to view this recipe.',
+       timerHint: 'Keep this screen open for the alarm.', next: 'Next', warn: 'Keep the garlic pale. Browned garlic tastes bitter.',
+       tip: 'A heavy pan or wok works if you have no karahi.', importBtn: 'New', notShared: 'Not shared with you.' },
+  D: { three: ['Playful', 'Bold', 'Confident'],
+       tagline: 'Cook it. Keep it. Pass it on.', signinSub: 'The recipes worth keeping, from Nani\'s scribbles to your Friday night showstopper.',
+       home: 'My Recipes', empty: 'Your shelf is looking bare. Got a dish you could make with your eyes closed? Start there.',
+       importDone: '<b>Fresh off the page: Chicken Karahi.</b> 3 bits were a puzzle. Can you take a look?',
+       publishErr: 'Almost! It just needs one step.', start: 'Let\'s go', startSub: '9 steps · about 45 min',
+       cookDone: 'Nailed it. Time to eat.', offline: 'Offline, but no panic: your recent recipes are saved.',
+       del: 'Bin this recipe? You\'ve got 30 days to change your mind.', teaser: 'Sign in for the good part.',
+       timerHint: 'Leave Recipe Dock open and we\'ll shout when it\'s ready.', next: 'Up next', warn: 'Garlic goes bitter if it browns. Keep it golden.',
+       tip: 'Nani swears by her wedding karahi. Any heavy pan will do.', importBtn: 'Add', notShared: 'This one\'s not shared with you.' },
+};
+const DRAWS = { A: { w: 2.6, fill: 'none', filter: false, label: 'Single-weight line, one colour' },
+                B: { w: 2.4, fill: 'none', filter: true, label: 'Pencil line (slightly wobbly), one colour' },
+                C: { w: 2.2, fill: 'tint', filter: false, label: 'Line with a soft tint fill' },
+                D: { w: 4.2, fill: 'none', filter: false, label: 'Heavy marker line' } };
+
+/* ================= logos ================= */
+function logoMark(k, p, size = 64, onDark = false) {
+  const a = p.accent, w = '#fff';
+  if (k === 'A') return `<svg class="mark" width="${size}" height="${size}" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="${a}"/>
+      <path d="M14 33h36c0 10-8 17-18 17S14 43 14 33z" fill="${w}"/><path d="M24 54h16" stroke="${w}" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M27 26c-4-4 4-7 0-12M37 26c-4-4 4-7 0-12" fill="none" stroke="${w}" stroke-width="3.5" stroke-linecap="round"/></svg>`;
+  if (k === 'B') return `<svg class="mark" width="${size}" height="${size}" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${onDark ? p.second : p.tint}"/>
+      <path d="M15 12h26l9 9v31H15z" fill="#FFFCF5" stroke="${p.accent}" stroke-width="3" stroke-linejoin="round"/><path d="M41 12v9h9" fill="none" stroke="${p.accent}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M21 30h22M21 37h22M21 44h13" stroke="${p.accent}" stroke-width="2.6" stroke-linecap="round" opacity=".55"/>
+      <path d="M26 24c-2-3-6-1-4 2l4 3 4-3c2-3-2-5-4-2z" fill="${p.second}"/></svg>`;
+  if (k === 'C') return `<svg class="mark" width="${size}" height="${size}" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="${a}"/>
+      <circle cx="28" cy="36" r="11" fill="none" stroke="${w}" stroke-width="5"/><path d="M39 14v33" stroke="${w}" stroke-width="5" stroke-linecap="round"/>
+      <path d="M39 14c8 0 12 5 12 10-7 0-12-4-12-10z" fill="${p.second}"/></svg>`;
+  return `<svg class="mark" width="${size}" height="${size}" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="${a}"/>
+      <circle cx="32" cy="32" r="25" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="2 3.2"/>
+      <text x="32" y="41" text-anchor="middle" font-family="DM Serif Display, Georgia, serif" font-size="27" fill="#fff">rd</text></svg>`;
+}
+function wordmark(k, p, t, onDark = false) {
+  const ink = onDark ? p['night-ink'] : p.ink, acc = onDark ? p['night-acc'] : p['accent-text'];
+  if (k === 'A') return `<span style="font:600 30px/1 Fraunces, Georgia, serif;font-variation-settings:'SOFT' 100;color:${ink};letter-spacing:-.01em">Recipe <span style="color:${acc}">Dock</span></span>`;
+  if (k === 'B') return `<span style="display:inline-block;color:${ink};font:400 30px/1 'Young Serif', Georgia, serif">recipe dock<svg width="150" height="10" viewBox="0 0 150 10" style="display:block;margin-top:4px"><path d="M2 7c40-6 90-6 146-2" fill="none" stroke="${onDark ? p.second : p.accent}" stroke-width="2.4" stroke-linecap="round"/></svg></span>`;
+  if (k === 'C') return `<span style="font:800 30px/1 'Bricolage Grotesque', system-ui, sans-serif;letter-spacing:-.03em;color:${ink}">recipe<span style="color:${acc}">dock</span></span>`;
+  return `<span style="display:inline-block;font:400 25px/.95 'DM Serif Display', Georgia, serif;letter-spacing:.06em;color:${ink}">RECIPE<br><span style="color:${acc}">DOCK</span></span>`;
+}
+
+/* ================= technique drawings (viewBox 200 x 150) ================= */
+const D = [
+  { key: 'pot', name: 'Boil / simmer', words: 'boil, simmer, poach, blanch, saucepan (also the fallback)', re: /boil|simmer|poach|blanch|saucepan|stock pot/,
+    svg: `<path class="b" d="M48 72h104v34a18 18 0 01-18 18H66a18 18 0 01-18-18z"/><path d="M40 72h120"/><path class="soft" d="M48 84H34M152 84h14"/>
+      <path class="steam" d="M80 60c-8-9 8-15 0-26"/><path class="steam d2" d="M100 58c-8-9 8-15 0-28"/><path class="steam d3" d="M120 60c-8-9 8-15 0-26"/>
+      <path class="fl" d="M86 140c-1-6 5-8 5-14 4 5 5 9 4 14"/><path class="fl d2" d="M98 140c-1-7 6-10 6-17 4 6 6 11 4 17"/><path class="fl d3" d="M112 140c-1-6 5-8 5-14 4 5 5 9 4 14"/>` },
+  { key: 'pan', name: 'Fry / brown', words: 'fry, sauté, sear, brown, bhuna, tadka, temper', re: /fry|saut[eé]|sear|brown|bhuna|tadka|temper/,
+    svg: `<ellipse class="b" cx="88" cy="98" rx="58" ry="15"/><path d="M146 95l46-10"/><path class="soft" d="M30 98c0 16 26 26 58 26s58-10 58-26"/>
+      <ellipse class="soft" cx="72" cy="96" rx="12" ry="4"/><ellipse class="soft" cx="100" cy="99" rx="12" ry="4"/><ellipse class="soft" cx="88" cy="92" rx="10" ry="3"/>
+      <circle class="sizzle fillw" cx="66" cy="84" r="2.5" style="--sx:-8px"/><circle class="sizzle d2 fillw" cx="92" cy="80" r="2.5"/><circle class="sizzle d3 fillw" cx="112" cy="84" r="2.5" style="--sx:8px"/>
+      <path class="steam" d="M76 70c-6-8 6-12 0-22"/><path class="steam d2" d="M104 68c-6-8 6-12 0-22"/>` },
+  { key: 'knife', name: 'Chop / slice', words: 'chop, slice, dice, cut, mince, shred', re: /chop|slice|dice|\bcut|mince|shred|julienne/,
+    svg: `<rect class="b" x="24" y="104" width="152" height="16" rx="7"/><g class="chop"><path class="b" d="M58 100l96-48h10v8l-102 44z"/><path d="M164 56l26-14"/></g>
+      <rect class="piece fillw soft" x="48" y="96" width="8" height="8" rx="2"/><rect class="piece d2 fillw soft" x="48" y="96" width="8" height="8" rx="2"/><rect class="piece d3 fillw soft" x="48" y="96" width="8" height="8" rx="2"/>` },
+  { key: 'bowl', name: 'Mix / whisk', words: 'mix, stir, whisk, beat, combine, fold, coat', re: /mix|stir|whisk|beat|combine|fold|coat/,
+    svg: `<path class="b" d="M34 78h132c0 30-30 48-66 48S34 108 34 78z"/><path class="soft" d="M74 132h52"/>
+      <path class="swirl soft" d="M70 90c10 8 50 8 60 0M78 100c10 6 34 6 44 0"/>
+      <g class="whisk"><path d="M104 30l-8 50"/><path d="M96 80c-10-6-8-22 2-30M96 80c10-4 12-20 6-30M96 80c-4-8 0-22 6-28"/></g>` },
+  { key: 'oven', name: 'Bake / roast', words: 'bake, roast, preheat, oven', re: /bake|roast|preheat|oven/,
+    svg: `<rect class="b" x="42" y="26" width="116" height="104" rx="12"/><rect x="56" y="54" width="88" height="60" rx="8"/><rect class="ovglow fillw" x="58" y="56" width="84" height="56" rx="7"/>
+      <circle class="soft" cx="64" cy="40" r="4"/><circle class="soft" cx="80" cy="40" r="4"/><path class="soft" d="M120 40h24"/>
+      <path class="heat" d="M76 104c-5-6 5-10 0-18"/><path class="heat d2" d="M100 104c-5-6 5-10 0-18"/><path class="heat d3" d="M124 104c-5-6 5-10 0-18"/>` },
+  { key: 'grill', name: 'Grill / toast', words: 'grill, broil, toast, char, barbecue, tandoor', re: /grill|broil|toast|char\b|charred|barbecue|bbq|tandoor/,
+    svg: `<rect class="b" x="34" y="58" width="132" height="44" rx="8"/><path d="M50 70h100M50 80h100M50 90h100"/><path class="soft" d="M62 102l-10 34M138 102l10 34"/>
+      <path class="fl" d="M84 136c-2-8 6-10 6-18 5 6 7 11 5 18"/><path class="fl d2" d="M98 136c-2-9 7-13 7-22 5 8 8 14 5 22"/><path class="fl d3" d="M114 136c-2-8 6-10 6-18 5 6 7 11 5 18"/>
+      <path class="steam" d="M82 46c-6-8 6-12 0-22"/><path class="steam d2" d="M118 46c-6-8 6-12 0-22"/>` },
+  { key: 'blend', name: 'Blend / grind', words: 'blend, purée, grind, process, paste', re: /blend|pur[eé]e|grind|food processor|to a paste/,
+    svg: `<g class="shake"><path class="b" d="M68 22h64l-9 76H77z"/><path class="soft" d="M66 22h68"/><rect class="b" x="70" y="98" width="60" height="32" rx="7"/><circle cx="100" cy="114" r="5"/>
+      <path class="swirl" d="M84 72c8 9 24 9 32 0M88 52c6 6 18 6 24 0"/></g>` },
+  { key: 'pour', name: 'Pour', words: 'pour, add the water / milk / stock / cream, deglaze', re: /pour|add (the |in )?(water|milk|stock|cream|broth)|deglaze/,
+    svg: `<g transform="rotate(34 66 56)"><path class="b" d="M44 26h44l-4 48a10 10 0 01-10 9H58a10 10 0 01-10-9z"/><path d="M88 36c12 0 12 22 0 22"/><path d="M44 26l-8-6"/></g>
+      <path class="stream" d="M72 82c4 12 8 22 26 34"/><path class="b" d="M70 112h100c0 18-22 30-50 30s-50-12-50-30z"/><path class="swirl soft" d="M96 120c10 4 28 4 40 0"/>` },
+  { key: 'drain', name: 'Drain / rinse', words: 'drain, strain, rinse, wash, soak', re: /drain|strain|rinse|wash|soak/,
+    svg: `<path class="b" d="M44 54h112c0 34-24 54-56 54S44 88 44 54z"/><path d="M36 54h128"/><path d="M44 62c-12 0-12 12 0 12M156 62c12 0 12 12 0 12"/>
+      ${[[76, 72], [100, 74], [124, 72], [88, 88], [112, 88], [100, 100]].map(([x, y]) => `<circle class="fillw soft" cx="${x}" cy="${y}" r="2.6"/>`).join('')}
+      <circle class="drip fillw" cx="88" cy="114" r="2.6"/><circle class="drip d2 fillw" cx="100" cy="116" r="2.6"/><circle class="drip d3 fillw" cx="112" cy="114" r="2.6"/>` },
+  { key: 'grate', name: 'Grate / peel', words: 'grate, peel, zest', re: /grat(e|ed)|peel|zest/,
+    svg: `<path class="b" d="M74 26h44l14 104H60z"/><path d="M84 26c0-12 24-12 24 0"/>
+      ${[48, 64, 80, 96, 112].map(y => `<path class="soft" d="M${80 - (y - 40) / 8} ${y}h6M${92} ${y}h6M${104 + (y - 40) / 8} ${y}h6"/>`).join('')}
+      <rect class="rub b" x="132" y="64" width="34" height="24" rx="4"/>
+      <path class="piece fillw soft" d="M40 132c4-3 8-3 12 0"/><path class="piece d2" d="M150 132c4-3 8-3 12 0"/>` },
+  { key: 'roll', name: 'Knead / roll', words: 'knead, roll out, dough, shape, stretch', re: /knead|roll (it )?out|\broll\b|dough|shape|stretch/,
+    svg: `<path class="b" d="M30 114c0-12 30-18 70-18s70 6 70 18-30 18-70 18-70-6-70-18z"/>
+      <g class="roll"><rect class="b" x="58" y="74" width="84" height="20" rx="10"/><path d="M58 84H36M142 84h22"/></g>` },
+  { key: 'wait', name: 'Rest / marinate', words: 'rest, wait, marinate, proof, rise, leave, cool', re: /\brest|wait|marinat|proof|\brise|leave (it|to)|cool/,
+    svg: `<g class="glass"><path d="M72 26h56M72 124h56"/><path class="b" d="M78 26c0 34 44 36 44 49s-44 15-44 49M122 26c0 34-44 36-44 49s44 15 44 49"/>
+      <path class="sand" d="M100 76v38"/><path class="soft fillw" d="M86 118c4-8 24-8 28 0z"/></g>` },
+  { key: 'fridge', name: 'Chill / freeze', words: 'chill, refrigerate, fridge, freeze', re: /chill|refrigerat|fridge|freez/,
+    svg: `<rect class="b" x="62" y="18" width="70" height="118" rx="10"/><path d="M62 58h70"/><path d="M74 32v14M74 70v22"/>
+      <g class="snow"><path d="M158 30v32M144 38l28 16M144 54l28-16"/><path class="soft" d="M152 32l6 5 6-5M152 60l6-5 6 5"/></g>` },
+  { key: 'sprinkle', name: 'Season / garnish', words: 'sprinkle, season, garnish, top with, scatter, spread', re: /sprinkle|season|garnish|top with|scatter|spread|dust/,
+    svg: `<ellipse class="b" cx="100" cy="112" rx="72" ry="18"/><ellipse class="soft" cx="100" cy="112" rx="58" ry="12"/>
+      ${[60, 78, 92, 108, 122, 140, 70, 130].map((x, k) => `<circle class="drop fillw" cx="${x}" cy="${104 + (k % 3) * 4}" r="${2 + (k % 2)}" style="animation-delay:${(-k * .21).toFixed(2)}s"/>`).join('')}` },
+  { key: 'plate', name: 'Serve', words: 'serve, plate, enjoy (the last Step)', re: /serve|plate|enjoy/,
+    svg: `<g class="bob"><ellipse class="b" cx="100" cy="112" rx="70" ry="18"/><ellipse class="soft" cx="100" cy="110" rx="48" ry="11"/>
+      <path class="b" d="M74 106c0-16 12-26 26-26s26 10 26 26"/></g><path class="soft" d="M20 96v34M14 96v12a6 6 0 0012 0V96M180 96v34M180 96c6 4 8 12 0 18"/>
+      <path class="steam" d="M90 70c-6-8 6-12 0-22"/><path class="steam d2" d="M110 70c-6-8 6-12 0-22"/>
+      <path class="twinkle" d="M150 50v12M144 56h12"/><path class="twinkle d2" d="M52 44v10M47 49h10"/>` },
+];
+const ORDER = ['oven', 'grill', 'pan', 'blend', 'knife', 'grate', 'roll', 'drain', 'pour', 'fridge', 'wait', 'bowl', 'sprinkle', 'plate', 'pot'];
+const byKey = Object.fromEntries(D.map(d => [d.key, d]));
+function pick(text) { const t = text.toLowerCase(); return ORDER.find(k => byKey[k].re.test(t)) || 'pot'; }
+function drawing(key, cls = '') {
+  return `<svg class="d ${cls}" viewBox="0 0 200 150"><g ${S.dr.filter ? 'filter="url(#pencil)"' : ''}>${byKey[key].svg}</g></svg>`;
+}
+
+/* ================= icons ================= */
+const ICONS = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 21h4"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', book: '<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3.3-6 6.5-6s6 2 6.5 6"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14c2 .7 3.3 2.6 3.5 6"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>', heart: '<path d="M12 20s-8-5-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 9c0 6-8 11-8 11z"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>', basket: '<path d="M3 10h18l-2 10H5z"/><path d="M8 10l4-6 4 6"/>', bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', play: '<path d="M8 5l11 7-11 7z"/>', chev: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>',
+  dots: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>', check: '<path d="M5 12l5 5 9-10"/>',
+  warn: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/>', camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+};
+const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24">${ICONS[n]}</svg>`;
+
+/* ================= state ================= */
+const qs = new URLSearchParams(location.search);
+const S = {};
+function load() {
+  const v = KEYS.includes(qs.get('v')) ? qs.get('v') : 'A';
+  S.v = v;
+  for (const ax of ['palette', 'type', 'logo', 'tone', 'draw']) S[ax] = KEYS.includes(qs.get(ax)) ? qs.get(ax) : v;
+  S.p = PALETTES[S.palette]; S.t = TYPES[S.type]; S.tn = TONES[S.tone]; S.dr = DRAWS[S.draw]; S.sh = SHAPES[S.type];
+}
+function applyVars() {
+  const r = document.documentElement.style;
+  for (const [k, val] of Object.entries(S.p)) if (typeof val === 'string') r.setProperty('--' + k, val);
+  for (const [k, val] of Object.entries(S.t)) if (k !== 'label') r.setProperty('--' + k, val || 'inherit');
+  r.setProperty('--r-card', S.sh.card); r.setProperty('--r-btn', S.sh.btn);
+  r.setProperty('--d-w', S.dr.w);
+  r.setProperty('--d-fill', S.dr.fill === 'tint' ? 'color-mix(in srgb, currentColor 18%, transparent)' : 'none');
+}
+
+/* ================= screens ================= */
+const sbar = (night) => `<div class="sbar" style="${night ? '' : ''}"><span>9:41</span><span>● ● ▮</span></div>`;
+const RECIPES = [
+  { n: 'Nani\'s Chicken Karahi', m: '45 min · 4 servings', d: 'pan', badge: 'Draft' },
+  { n: 'Lemon Drizzle Cake', m: '1 hour · 8 slices', d: 'oven' },
+  { n: 'Masala Chai', m: '15 min · 2 cups', d: 'pot' },
+  { n: 'Garlic Naan', m: '1 to 2 hours · 6 naans', d: 'roll' },
+  { n: 'Mint Raita', m: '15 min · 4 servings', d: 'bowl' },
+  { n: 'Chapli Kebab', m: '30 min · 8 kebabs', d: 'grill' },
+];
+
+function scrSignin() {
+  const p = S.p;
+  return `<div class="phone">${sbar()}<div class="signin">
+    <div class="art" style="color:${p['draw-light']}">${drawing('plate')}</div>
+    <div class="lockup" style="margin:0 0 18px">${logoMark(S.logo, PALETTES[S.palette], 48)}${wordmark(S.logo, p, S.t)}</div>
+    <h2 class="h">${S.tn.tagline}</h2>
+    <p class="muted">${S.tn.signinSub}</p>
+    <button class="gbtn"><span class="g">G</span>Continue with Google</button>
+    <div class="fine muted">16 or older · No tracking cookies</div>
+  </div></div>`;
+}
+function scrHome() {
+  const p = S.p;
+  return `<div class="phone">${sbar()}
+    <div class="toast"><span class="ti">${ic('camera', 'sm')}</span><span>${S.tn.importDone}</span></div>
+    <div style="height:76px"></div>
+    <div class="top"><div class="ttl h">${S.tn.home}</div><div class="ib">${ic('search')}</div><div class="ib">${ic('bell')}<i class="dot"></i></div></div>
+    <div class="chips"><span class="chip on">All</span><span class="chip">15 min</span><span class="chip">30 min</span><span class="chip">1 h</span><span class="chip">1-2 h</span></div>
+    <div class="grid">${RECIPES.map((r, k) => `<div class="card"><div class="tile" style="background:${p.tiles[k % 4]};color:${p['draw-light']}">${drawing(r.d)}${r.badge ? `<span class="badge">${r.badge}</span>` : ''}</div>
+      <div class="ct"><div class="cn h">${r.n}</div><div class="cm muted">${r.m}</div></div></div>`).join('')}</div>
+    <div class="fab">${ic('plus')}${S.tn.importBtn}</div>
+    <div class="tabs"><div class="on">${ic('book')}My Recipes</div><div>${ic('users')}Groups</div><div>${ic('globe')}Public</div><div>${ic('heart')}Favorites</div></div>
+  </div>`;
+}
+function scrOverview() {
+  const p = S.p;
+  const ings = [['500 g', 'chicken, on the bone', 1], ['3 tbsp', 'ghee or oil', 1], ['6 cloves', 'garlic, crushed', 0], ['1 thumb', 'ginger, grated', 0]];
+  return `<div class="phone">${sbar()}
+    <div class="cover" style="background:${p.tiles[0]};color:${p['draw-light']}"><span class="ib back">${ic('back')}</span><span class="ib more">${ic('dots')}</span>${drawing('pan')}</div>
+    <div class="ov">
+      <h2 class="h">Nani's Chicken Karahi</h2>
+      <div class="by muted">by Amna · shared with <span class="acc" style="font-weight:600">Family</span></div>
+      <div class="meta"><span class="stepper"><b>-</b><span>4 servings</span><b>+</b></span><span class="pill">${ic('clock', 'sm')}45 min</span><span class="pill">${ic('heart', 'sm')}12</span></div>
+      <div class="tip"><span class="bulb">${ic('bulb', 'sm')}</span><span class="${S.t.hand ? 'hand' : ''}">${S.tn.tip}</span></div>
+      <div class="ingh"><span class="h">Ingredients</span><span class="muted" style="font-size:13px">2 of 9 ready</span></div>
+      ${ings.map(([q, n, on]) => `<div class="ing ${on ? 'on' : ''}"><span class="box">${on ? ic('check', 'sm') : ''}</span><span class="nm"><b style="font-weight:600">${q}</b> ${n}</span></div>`).join('')}
+    </div>
+    <div class="startcard"><span class="bd">${ic('play')}</span><span class="tx"><b>${S.tn.start}</b><small>${S.tn.startSub}</small></span><span class="go">${ic('chev')}</span></div>
+  </div>`;
+}
+function scrCook(dark) {
+  const prog = Array.from({ length: 9 }, (_, k) => `<i class="${k < 3 ? 'on' : ''}"></i>`).join('');
+  return `<div class="phone ${dark ? 'night cook-dark' : 'cook-light'}">${sbar(dark)}
+    <div class="ctop"><span class="cib">${ic('x')}</span><div class="prog">${prog}</div><span class="cib">${ic('basket')}<span class="n">3</span></span></div>
+    <span class="tbtn">${ic('play', 'sm')}Start 2 min</span>
+    <div class="cscene">${drawing('pan')}</div>
+    <div class="cstep"><div class="lbl">Step 3 of 9</div>
+      <div class="tx h">Fry the garlic and ginger in the hot ghee for 2 min, stirring all the time.</div>
+      <div class="warn">${ic('warn', 'sm')}<span>${S.tn.warn}</span></div></div>
+    <div class="cnext"><small>${S.tn.next}</small>Add the chicken and brown it on all sides.</div>
+  </div>`;
+}
+
+/* ================= page ================= */
+function render() {
+  load(); applyVars();
+  const p = S.p, mixed = ['palette', 'type', 'logo', 'tone', 'draw'].some(a => S[a] !== S.v);
+  const sw = (k) => `<div class="sw"><i style="background:${p[k]}"></i><span><b>${p.names[k] || k}</b><code>${p[k]}</code></span></div>`;
+  document.getElementById('board').innerHTML = `
+    <svg width="0" height="0" style="position:absolute"><filter id="pencil"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="3.2"/></filter></svg>
+    <div class="vhead"><span class="key">${S.v}</span><h1>${DIRS[S.v].name}</h1>${mixed ? `<span class="muted" style="color:#7a5">mixed: palette ${S.palette} · type ${S.type} · logo ${S.logo} · words ${S.tone} · drawings ${S.draw}</span>` : ''}</div>
+    <p class="videa">${DIRS[S.v].idea}</p>
+
+    <div class="sec">Brand</div>
+    <div class="brand">
+      <div class="panel"><h3>Logo</h3>
+        <div class="lockup">${logoMark(S.logo, p, 64)}${wordmark(S.logo, p, S.t)}</div>
+        <div class="icons">${[72, 54, 36].map(s => `<div><div class="appicon">${logoMark(S.logo, p, s, true)}</div><small>${s === 72 ? 'Home screen' : s === 54 ? 'Small' : 'Favicon'}</small></div>`).join('')}
+          <div class="lockup" style="margin:0 0 0 auto">${wordmark(S.logo, p, S.t, true)}</div></div>
+      </div>
+      <div class="panel"><h3>Colour</h3>
+        <div class="swatches">${['bg', 'ink', 'accent', 'second', 'tint', 'night'].map(sw).join('')}
+          <div class="sw"><i style="background:${p['night-acc']}"></i><span><b>Accent at night</b><code>${p['night-acc']}</code></span></div>
+          <div class="sw"><i style="background:#C9372C"></i><span><b>Error</b><code>#C9372C</code></span></div></div>
+        <p class="muted" style="font-size:12.5px;margin:12px 0 0">One accent for every primary button, selection, tick and Step number. Red only for errors. Second colour: ${S.palette === 'C' ? 'Timers' : S.palette === 'B' ? 'highlights and Likes' : 'drawings and glows'}.</p>
+      </div>
+      <div class="panel specimen"><h3>Type and words</h3>
+        <div class="big">${S.tn.tagline}</div>
+        <div class="mid">Fry the garlic and ginger in the hot ghee for 2 min.</div>
+        <p>${S.tn.empty}</p>
+        ${S.t.hand ? `<p class="hand" style="font-size:22px;color:var(--accent-text);margin:0">${S.tn.tip}</p>` : ''}
+        <div class="names">${S.t.label}</div>
+        <div class="tone3">${S.tn.three.map(x => `<span>${x}</span>`).join('')}</div>
+      </div>
+    </div>
+
+    <div class="sec">Applied to real screens</div>
+    <div class="screens">
+      <div class="frame"><small>Sign in</small>${scrSignin()}</div>
+      <div class="frame"><small>My Recipes (with an Import Notification toast)</small>${scrHome()}</div>
+      <div class="frame"><small>Recipe Overview</small>${scrOverview()}</div>
+      <div class="frame"><small>Cook Mode, dark (the default)</small>${scrCook(true)}</div>
+      <div class="frame"><small>Cook Mode, light (an option?)</small>${scrCook(false)}</div>
+    </div>
+
+    <div class="sec">Words for key moments</div>
+    <table class="words">${[
+      ['Tagline', S.tn.tagline], ['Empty My Recipes', S.tn.empty], ['Import finished (Notification)', S.tn.importDone],
+      ['Publish Check not met', S.tn.publishErr], ['Start Cook Mode', `${S.tn.start} · ${S.tn.startSub}`], ['Last Step done', S.tn.cookDone],
+      ['First Timer hint', S.tn.timerHint], ['Offline pill / toast', S.tn.offline], ['Delete a Recipe', S.tn.del],
+      ['Public Share Link teaser', S.tn.teaser], ['Linked Recipe not visible', S.tn.notShared], ['Warning on a Step', S.tn.warn],
+    ].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>
+
+    <div class="sec">Cook Mode technique drawings (15) - ${S.dr.label}</div>
+    <div class="draw-wrap">
+      <div class="tryrow"><input id="try" placeholder="Type a Step to see which drawing it picks, e.g. Knead the dough for 10 minutes" value="${esc(tryText)}"/><span class="res" id="tryres"></span></div>
+      <div class="dgrid">${ORDER.slice().sort((a, b) => D.indexOf(byKey[a]) - D.indexOf(byKey[b])).map(k => `<div class="dcell" data-k="${k}">${drawing(k)}<b>${byKey[k].name}</b><small>${byKey[k].words}</small></div>`).join('')}</div>
+      <div class="sec" style="color:var(--night-muted);margin:22px 0 0">Same drawings on light (Cook Mode light, recipe tiles)</div>
+      <div class="dlight">${D.map(d => `<div class="dcell light">${drawing(d.key)}</div>`).join('')}</div>
+    </div>`;
+  document.getElementById('lab').textContent = `${S.v} · ${DIRS[S.v].name}${mixed ? ' (mixed)' : ''}`;
+  const inp = document.getElementById('try');
+  inp.addEventListener('input', () => { tryText = inp.value; showTry(); });
+  showTry();
+  renderMix();
+}
+let tryText = '';
+function showTry() {
+  const k = tryText.trim() ? pick(tryText) : null;
+  document.getElementById('tryres').textContent = k ? `→ ${byKey[k].name}${byKey[k].re.test(tryText.toLowerCase()) ? '' : ' (fallback)'}` : '';
+  document.querySelectorAll('.dgrid .dcell').forEach(c => c.classList.toggle('hit', c.dataset.k === k));
+}
+function esc(s) { return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+
+/* ================= switcher ================= */
+function go(v) { qs.set('v', v); for (const a of ['palette', 'type', 'logo', 'tone', 'draw']) qs.delete(a); push(); }
+function push() { history.replaceState(null, '', '?' + qs.toString()); render(); }
+function step(d) { go(KEYS[(KEYS.indexOf(S.v) + d + KEYS.length) % KEYS.length]); }
+document.getElementById('prev').onclick = () => step(-1);
+document.getElementById('next').onclick = () => step(1);
+document.getElementById('mixb').onclick = () => document.getElementById('mix').classList.toggle('open');
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea, select, [contenteditable]')) return;
+  if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1);
+});
+function renderMix() {
+  const labels = { palette: 'Colours', type: 'Type', logo: 'Logo', tone: 'Words', draw: 'Drawings' };
+  const el = document.getElementById('mix');
+  el.innerHTML = Object.entries(labels).map(([a, l]) => `<label>${l}</label><select data-ax="${a}">${KEYS.map(k => `<option value="${k}" ${S[a] === k ? 'selected' : ''}>${k} · ${DIRS[k].name}</option>`).join('')}</select>`).join('')
+    + `<button class="rst" id="rst">Reset to ${S.v}</button>`;
+  el.querySelectorAll('select').forEach(s => s.onchange = () => { if (s.value === S.v) qs.delete(s.dataset.ax); else qs.set(s.dataset.ax, s.value); push(); });
+  el.querySelector('#rst').onclick = () => go(S.v);
+}
+render();
+</script>
+</body>
+</html>

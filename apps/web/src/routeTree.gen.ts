@@ -21,6 +21,8 @@ import { Route as AppFavoritesRouteImport } from './routes/_app/favorites'
 import { Route as AppGroupsRouteImport } from './routes/_app/groups'
 import { Route as AppRecipesRouteImport } from './routes/_app/recipes'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as JoinInviteTokenRouteImport } from './routes/join.$inviteToken'
+import { Route as AppGroupsGroupIdRouteImport } from './routes/_app/groups_.$groupId'
 import { Route as AppMembersMemberIdRouteImport } from './routes/_app/members.$memberId'
 import { Route as AppRecipesRecipeIdRouteImport } from './routes/_app/recipes_.$recipeId'
 import { Route as EditorRecipesNewRouteImport } from './routes/_editor/recipes_.new'
@@ -84,6 +86,16 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
+const JoinInviteTokenRoute = JoinInviteTokenRouteImport.update({
+  id: '/join/$inviteToken',
+  path: '/join/$inviteToken',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppGroupsGroupIdRoute = AppGroupsGroupIdRouteImport.update({
+  id: '/groups_/$groupId',
+  path: '/groups/$groupId',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMembersMemberIdRoute = AppMembersMemberIdRouteImport.update({
   id: '/members/$memberId',
   path: '/members/$memberId',
@@ -117,6 +129,8 @@ export interface FileRoutesByFullPath {
   '/groups': typeof AppGroupsRoute
   '/recipes': typeof AppRecipesRoute
   '/settings': typeof AppSettingsRoute
+  '/join/$inviteToken': typeof JoinInviteTokenRoute
+  '/groups/$groupId': typeof AppGroupsGroupIdRoute
   '/members/$memberId': typeof AppMembersMemberIdRoute
   '/recipes/$recipeId': typeof AppRecipesRecipeIdRoute
   '/recipes/new': typeof EditorRecipesNewRoute
@@ -133,6 +147,8 @@ export interface FileRoutesByTo {
   '/groups': typeof AppGroupsRoute
   '/recipes': typeof AppRecipesRoute
   '/settings': typeof AppSettingsRoute
+  '/join/$inviteToken': typeof JoinInviteTokenRoute
+  '/groups/$groupId': typeof AppGroupsGroupIdRoute
   '/members/$memberId': typeof AppMembersMemberIdRoute
   '/recipes/$recipeId': typeof AppRecipesRecipeIdRoute
   '/recipes/new': typeof EditorRecipesNewRoute
@@ -152,6 +168,8 @@ export interface FileRoutesById {
   '/_app/groups': typeof AppGroupsRoute
   '/_app/recipes': typeof AppRecipesRoute
   '/_app/settings': typeof AppSettingsRoute
+  '/join/$inviteToken': typeof JoinInviteTokenRoute
+  '/_app/groups_/$groupId': typeof AppGroupsGroupIdRoute
   '/_app/members/$memberId': typeof AppMembersMemberIdRoute
   '/_app/recipes_/$recipeId': typeof AppRecipesRecipeIdRoute
   '/_editor/recipes_/new': typeof EditorRecipesNewRoute
@@ -170,6 +188,8 @@ export interface FileRouteTypes {
     | '/groups'
     | '/recipes'
     | '/settings'
+    | '/join/$inviteToken'
+    | '/groups/$groupId'
     | '/members/$memberId'
     | '/recipes/$recipeId'
     | '/recipes/new'
@@ -186,6 +206,8 @@ export interface FileRouteTypes {
     | '/groups'
     | '/recipes'
     | '/settings'
+    | '/join/$inviteToken'
+    | '/groups/$groupId'
     | '/members/$memberId'
     | '/recipes/$recipeId'
     | '/recipes/new'
@@ -204,6 +226,8 @@ export interface FileRouteTypes {
     | '/_app/groups'
     | '/_app/recipes'
     | '/_app/settings'
+    | '/join/$inviteToken'
+    | '/_app/groups_/$groupId'
     | '/_app/members/$memberId'
     | '/_app/recipes_/$recipeId'
     | '/_editor/recipes_/new'
@@ -218,6 +242,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   SignInRoute: typeof SignInRoute
   TermsRoute: typeof TermsRoute
+  JoinInviteTokenRoute: typeof JoinInviteTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -306,6 +331,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/join/$inviteToken': {
+      id: '/join/$inviteToken'
+      path: '/join/$inviteToken'
+      fullPath: '/join/$inviteToken'
+      preLoaderRoute: typeof JoinInviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/groups_/$groupId': {
+      id: '/_app/groups_/$groupId'
+      path: '/groups/$groupId'
+      fullPath: '/groups/$groupId'
+      preLoaderRoute: typeof AppGroupsGroupIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/members/$memberId': {
       id: '/_app/members/$memberId'
       path: '/members/$memberId'
@@ -343,6 +382,7 @@ interface AppRouteChildren {
   AppGroupsRoute: typeof AppGroupsRoute
   AppRecipesRoute: typeof AppRecipesRoute
   AppSettingsRoute: typeof AppSettingsRoute
+  AppGroupsGroupIdRoute: typeof AppGroupsGroupIdRoute
   AppMembersMemberIdRoute: typeof AppMembersMemberIdRoute
   AppRecipesRecipeIdRoute: typeof AppRecipesRecipeIdRoute
 }
@@ -353,6 +393,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppGroupsRoute: AppGroupsRoute,
   AppRecipesRoute: AppRecipesRoute,
   AppSettingsRoute: AppSettingsRoute,
+  AppGroupsGroupIdRoute: AppGroupsGroupIdRoute,
   AppMembersMemberIdRoute: AppMembersMemberIdRoute,
   AppRecipesRecipeIdRoute: AppRecipesRecipeIdRoute,
 }
@@ -380,6 +421,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   SignInRoute: SignInRoute,
   TermsRoute: TermsRoute,
+  JoinInviteTokenRoute: JoinInviteTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

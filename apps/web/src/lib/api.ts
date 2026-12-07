@@ -47,6 +47,9 @@ export const isNotFound = (error: unknown) => error instanceof ApiError && error
 
 export const isRefused = (error: unknown) => error instanceof ApiError && error.status === 400
 
+/** A Group Recipe the Member isn't in any Group of: "You don't have access to this Recipe". */
+export const isNoAccess = (error: unknown) => error instanceof ApiError && error.status === 403
+
 type Failure<G extends string, E extends string> = Wire<Endpoint<G, E>["~Error"]>
 
 /** The error body when `error` is the endpoint's tagged failure `tag`, else undefined. */
@@ -111,6 +114,32 @@ export const api = {
     save: route<"recipes", "save">("PUT", "/api/recipes/:recipeId"),
     publish: route<"recipes", "publish">("POST", "/api/recipes/:recipeId/publish"),
   },
+  groups: {
+    myGroups: route<"groups", "myGroups">("GET", "/api/me/groups"),
+    create: route<"groups", "create">("POST", "/api/groups"),
+    get: route<"groups", "get">("GET", "/api/groups/:groupId"),
+    recipes: route<"groups", "recipes">("GET", "/api/groups/:groupId/recipes"),
+    update: route<"groups", "update">("PATCH", "/api/groups/:groupId"),
+    delete: route<"groups", "delete">("POST", "/api/groups/:groupId/delete"),
+    leave: route<"groups", "leave">("POST", "/api/groups/:groupId/leave"),
+    removeMember: route<"groups", "removeMember">(
+      "POST",
+      "/api/groups/:groupId/members/:memberId/remove",
+    ),
+    makeAdmin: route<"groups", "makeAdmin">(
+      "POST",
+      "/api/groups/:groupId/members/:memberId/make-admin",
+    ),
+    resetInvite: route<"groups", "resetInvite">("POST", "/api/groups/:groupId/invite/reset"),
+    removeRecipe: route<"groups", "removeRecipe">(
+      "POST",
+      "/api/groups/:groupId/recipes/:recipeId/remove",
+    ),
+    join: route<"groups", "join">("POST", "/api/invites/:inviteToken/join"),
+  },
+  invites: {
+    get: route<"invites", "get">("GET", "/api/invites/:inviteToken"),
+  },
   /** Better Auth owns `/api/auth/*`; these are the only calls the app makes to it. */
   auth: {
     signInWithGoogle: async (returnTo: string) => {
@@ -159,6 +188,42 @@ export const myRecipesQuery = infiniteQueryOptions({
   initialPageParam: null as string | null,
   getNextPageParam: (page) => page.nextCursor,
 })
+
+export type GroupSummary = Success<"groups", "myGroups">[number]
+export type GroupDetail = Success<"groups", "get">
+export type SharedRecipe = Success<"groups", "recipes">["recipes"][number]
+
+/** The Groups tab: the Member's Groups. Also the choices in the Visibility picker. */
+export const myGroupsQuery = queryOptions({
+  queryKey: ["groups", "mine"] as const,
+  queryFn: () => api.groups.myGroups(),
+})
+
+export const groupQuery = (groupId: string) =>
+  queryOptions({
+    queryKey: ["groups", "detail", groupId] as const,
+    queryFn: () => api.groups.get({ params: { groupId } }),
+  })
+
+/** A Group Page's Recipes, newest shared first, a page at a time. */
+export const groupRecipesQuery = (groupId: string) =>
+  infiniteQueryOptions({
+    queryKey: ["groups", "recipes", groupId] as const,
+    queryFn: ({ pageParam }) =>
+      api.groups.recipes({
+        params: { groupId },
+        ...(pageParam === null ? {} : { query: { cursor: pageParam } }),
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+  })
+
+export const inviteQuery = (inviteToken: string) =>
+  queryOptions({
+    queryKey: ["invites", inviteToken] as const,
+    queryFn: () => api.invites.get({ params: { inviteToken } }),
+    retry: false,
+  })
 
 export const recipeQuery = (recipeId: string) =>
   queryOptions({

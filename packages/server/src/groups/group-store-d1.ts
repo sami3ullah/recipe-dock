@@ -82,7 +82,8 @@ export const GroupStoreD1 = Layer.effect(
           .select({ memberId: groupMember.memberId, joinedAt: groupMember.joinedAt })
           .from(groupMember)
           .where(eq(groupMember.groupId, id))
-          .orderBy(asc(groupMember.joinedAt), asc(groupMember.memberId))
+          // Same-millisecond joins keep the order they were stored in.
+          .orderBy(asc(groupMember.joinedAt), sql`rowid`)
           .pipe(
             Effect.orDie,
             Effect.map((rows) => rows.map((row) => decodeMembership(row))),

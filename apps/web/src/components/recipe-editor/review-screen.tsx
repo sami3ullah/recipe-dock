@@ -1,8 +1,10 @@
-import { GlobeIcon, LockIcon } from "@recipe-dock/ui/components/icons"
+import { GlobeIcon, LockIcon, UsersIcon } from "@recipe-dock/ui/components/icons"
 import { cn } from "@recipe-dock/ui/lib/utils"
+import { useQuery } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 
-import type { RecipeContent, Visibility } from "../../lib/api.ts"
+import { myGroupsQuery, type RecipeContent, type Visibility } from "../../lib/api.ts"
 import { ingredientText, timeText, yieldText } from "../../lib/recipe-text.ts"
 import { type Field, type Problem, type Screen, screenOf } from "./editor-model.ts"
 import { Question } from "./parts.tsx"
@@ -73,6 +75,7 @@ const visibilityChoices: ReadonlyArray<{
   readonly Icon: typeof LockIcon
 }> = [
   { value: "private", label: "Private", detail: "Only you", Icon: LockIcon },
+  { value: "group", label: "Groups", detail: "Members of the groups you choose", Icon: UsersIcon },
   {
     value: "public",
     label: "Public",
@@ -81,12 +84,64 @@ const visibilityChoices: ReadonlyArray<{
   },
 ]
 
-const WhoCanSeeIt = ({
+/** The Member's Groups to share to: required for Group, optional for Public. */
+const GroupChoices = ({
   visibility,
+  groupIds,
+  problem,
   onChange,
 }: {
+  readonly visibility: "group" | "public"
+  readonly groupIds: ReadonlyArray<string>
+  readonly problem: string | null
+  readonly onChange: (groupIds: ReadonlyArray<string>) => void
+}) => {
+  const { data: groups, isPending } = useQuery(myGroupsQuery)
+  const toggle = (id: string, on: boolean) =>
+    onChange(on ? [...groupIds, id] : groupIds.filter((groupId) => groupId !== id))
+  return (
+    <fieldset className="flex flex-col gap-2 rounded-xl bg-sunken p-4">
+      <legend className="float-left mb-1 font-medium">
+        {visibility === "group" ? "Which groups?" : "Also show it on these group pages"}
+      </legend>
+      {isPending ? <p className="text-sm text-muted-foreground">Opening your groups...</p> : null}
+      {groups?.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          You're not in any groups yet. Start one from the{" "}
+          <Link to="/groups" className="font-medium underline underline-offset-4">
+            Groups tab
+          </Link>
+          .
+        </p>
+      ) : null}
+      {groups?.map((group) => (
+        <label key={group.id} className="flex cursor-pointer items-center gap-3 py-1">
+          <input
+            type="checkbox"
+            checked={groupIds.includes(group.id)}
+            onChange={(event) => toggle(group.id, event.currentTarget.checked)}
+            className="size-5 accent-primary"
+          />
+          {group.name}
+        </label>
+      ))}
+      {problem === null ? null : <p className="text-sm text-destructive">{problem}</p>}
+    </fieldset>
+  )
+}
+
+const WhoCanSeeIt = ({
+  visibility,
+  groupIds,
+  groupProblem,
+  onChange,
+  onGroupIds,
+}: {
   readonly visibility: Visibility
+  readonly groupIds: ReadonlyArray<string>
+  readonly groupProblem: string | null
   readonly onChange: (visibility: Visibility) => void
+  readonly onGroupIds: (groupIds: ReadonlyArray<string>) => void
 }) => (
   <fieldset className="flex flex-col gap-3 rounded-2xl border bg-card p-5">
     <legend className="float-left mb-1 font-serif text-xl">Who can see it?</legend>
@@ -114,6 +169,14 @@ const WhoCanSeeIt = ({
         </label>
       ))}
     </div>
+    {visibility === "private" ? null : (
+      <GroupChoices
+        visibility={visibility}
+        groupIds={groupIds}
+        problem={groupProblem}
+        onChange={onGroupIds}
+      />
+    )}
   </fieldset>
 )
 
@@ -122,7 +185,10 @@ export const ReviewScreen = ({
   published,
   problems,
   visibility,
+  groupIds,
+  groupProblem,
   onVisibility,
+  onGroupIds,
   onGo,
 }: {
   readonly content: RecipeContent
@@ -130,7 +196,11 @@ export const ReviewScreen = ({
   /** Failing Publish Checks, shown only after Publish was pressed. */
   readonly problems: ReadonlyArray<Problem>
   readonly visibility: Visibility
+  readonly groupIds: ReadonlyArray<string>
+  /** Why the chosen Groups can't be published to, shown only after Publish was pressed. */
+  readonly groupProblem: string | null
   readonly onVisibility: (visibility: Visibility) => void
+  readonly onGroupIds: (groupIds: ReadonlyArray<string>) => void
   readonly onGo: (screen: Screen) => void
 }) => {
   const at = (card: (typeof cardOf)[Field]) =>
@@ -203,7 +273,13 @@ export const ReviewScreen = ({
         )}
         <Problems problems={at("steps")} onFix={fix} />
       </Card>
-      <WhoCanSeeIt visibility={visibility} onChange={onVisibility} />
+      <WhoCanSeeIt
+        visibility={visibility}
+        groupIds={groupIds}
+        groupProblem={groupProblem}
+        onChange={onVisibility}
+        onGroupIds={onGroupIds}
+      />
     </>
   )
 }

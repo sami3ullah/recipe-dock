@@ -1,5 +1,5 @@
 import { Badge } from "@recipe-dock/ui/components/badge"
-import { GlobeIcon, LockIcon } from "@recipe-dock/ui/components/icons"
+import { GlobeIcon, LockIcon, UsersIcon } from "@recipe-dock/ui/components/icons"
 import { Button } from "@recipe-dock/ui/components/button"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
@@ -25,6 +25,8 @@ const RecipeRow = ({ recipe }: { readonly recipe: RecipeSummary }) => {
         {recipe.state === "published" ? (
           recipe.visibility === "public" ? (
             <GlobeIcon className="size-3.5" aria-label="Public" />
+          ) : recipe.visibility === "group" ? (
+            <UsersIcon className="size-3.5" aria-label="Groups" />
           ) : (
             <LockIcon className="size-3.5" aria-label="Private" />
           )

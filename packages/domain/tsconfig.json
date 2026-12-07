@@ -5,5 +5,5 @@
     // Worker and the browser, and touches no runtime APIs of either.
     "lib": ["es2024", "dom"]
   },
-  "include": ["src"]
+  "include": ["src", "test"]
 }

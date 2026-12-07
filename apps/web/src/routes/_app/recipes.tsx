@@ -1,16 +1,96 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { Badge } from "@recipe-dock/ui/components/badge"
+import { GlobeIcon, LockIcon } from "@recipe-dock/ui/components/icons"
+import { Button } from "@recipe-dock/ui/components/button"
+import { useInfiniteQuery } from "@tanstack/react-query"
+import { createFileRoute, Link } from "@tanstack/react-router"
 
 import { PageTitle } from "../../components/app-shell.tsx"
 import { EmptyState } from "../../components/empty-state.tsx"
+import { myRecipesQuery, type RecipeSummary } from "../../lib/api.ts"
+import { timeText, yieldText } from "../../lib/recipe-text.ts"
 
-const MyRecipes = () => (
-  <>
-    <PageTitle>My Recipes</PageTitle>
-    <EmptyState technique="pan" title="Your notebook is empty.">
-      Start with a dish someone taught you.
-    </EmptyState>
-  </>
-)
+const rowClass =
+  "flex flex-col gap-1 rounded-2xl border bg-card px-4 py-3.5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+
+const RecipeRow = ({ recipe }: { readonly recipe: RecipeSummary }) => {
+  const title = recipe.title.trim() === "" ? "Untitled recipe" : recipe.title
+  const meta = [yieldText(recipe.yield), timeText(recipe.totalTime)].filter((t) => t !== "")
+  const body = (
+    <>
+      <span className="flex items-center gap-2">
+        <span className="font-serif text-xl">{title}</span>
+        {recipe.state === "draft" ? <Badge variant="secondary">Draft</Badge> : null}
+      </span>
+      <span className="flex items-center gap-2 text-sm text-muted-foreground">
+        {recipe.state === "published" ? (
+          recipe.visibility === "public" ? (
+            <GlobeIcon className="size-3.5" aria-label="Public" />
+          ) : (
+            <LockIcon className="size-3.5" aria-label="Private" />
+          )
+        ) : null}
+        {meta.join(" · ")}
+      </span>
+    </>
+  )
+  // A Draft opens where the Member left off writing; a Published Recipe opens to read.
+  return recipe.state === "draft" ? (
+    <Link
+      to="/recipes/$recipeId/edit"
+      params={{ recipeId: recipe.id }}
+      search={{ screen: "review" }}
+      className={rowClass}
+    >
+      {body}
+    </Link>
+  ) : (
+    <Link to="/recipes/$recipeId" params={{ recipeId: recipe.id }} className={rowClass}>
+      {body}
+    </Link>
+  )
+}
+
+/** My Recipes: the Member's own Recipes, Drafts badged, most recently edited first. */
+const MyRecipes = () => {
+  const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
+    useInfiniteQuery(myRecipesQuery)
+  const recipes = data?.pages.flatMap((page) => page.recipes)
+  return (
+    <>
+      <PageTitle>My Recipes</PageTitle>
+      {isPending ? <p className="text-muted-foreground">Opening your notebook...</p> : null}
+      {isError ? (
+        <EmptyState technique="wait" title="Your recipes didn't load.">
+          Please try again in a moment.
+        </EmptyState>
+      ) : null}
+      {recipes?.length === 0 ? (
+        <EmptyState technique="pan" title="Your notebook is empty.">
+          Start with a dish someone taught you.
+        </EmptyState>
+      ) : null}
+      {recipes === undefined || recipes.length === 0 ? null : (
+        <ul aria-label="My Recipes" className="flex flex-col gap-2">
+          {recipes.map((recipe) => (
+            <li key={recipe.id} className="flex flex-col">
+              <RecipeRow recipe={recipe} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {hasNextPage ? (
+        <Button
+          variant="outline"
+          size="lg"
+          className="h-10 self-center px-5"
+          onClick={() => (isFetchingNextPage ? undefined : void fetchNextPage())}
+        >
+          Show more
+        </Button>
+      ) : null}
+    </>
+  )
+}
 
 export const Route = createFileRoute("/_app/recipes")({
   head: () => ({ meta: [{ title: "My Recipes - Recipe Dock" }] }),

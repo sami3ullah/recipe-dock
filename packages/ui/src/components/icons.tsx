@@ -4,10 +4,18 @@
  */
 export {
   BookOpenIcon,
+  CameraIcon,
   ChevronLeftIcon,
+  ClockIcon,
   CompassIcon,
+  GlobeIcon,
   HeartIcon,
+  LockIcon,
+  MinusIcon,
   PenLineIcon,
   PlusIcon,
+  Trash2Icon,
   UsersIcon,
+  UtensilsIcon,
+  XIcon,
 } from "lucide-react"

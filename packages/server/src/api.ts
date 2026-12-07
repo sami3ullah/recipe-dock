@@ -18,6 +18,15 @@ import {
   MemberProfile,
   NotSignedIn,
   ProfileChanges,
+  PublishChecksFailed,
+  Recipe,
+  RecipeContent,
+  RecipeDetail,
+  RecipeId,
+  RecipeNotAvailable,
+  RecipePage,
+  StaleRecipe,
+  Visibility,
 } from "@recipe-dock/domain"
 
 export class CurrentMember extends Context.Service<CurrentMember, MemberId>()(
@@ -53,7 +62,52 @@ export class MembersGroup extends HttpApiGroup.make("members")
   )
   .middleware(Authentication) {}
 
+export const RecipeNotAvailableError = RecipeNotAvailable.pipe(HttpApiSchema.status(404))
+export const StaleRecipeError = StaleRecipe.pipe(HttpApiSchema.status(409))
+export const PublishChecksFailedError = PublishChecksFailed.pipe(HttpApiSchema.status(422))
+
+const recipeParams = { recipeId: RecipeId }
+
+/**
+ * Recipes. Every write names the version it was based on (`baseVersion`) and
+ * fails with StaleRecipe (409, carrying the latest) when it is out of date.
+ * Anything the Member may not see or change is RecipeNotAvailable (404).
+ */
+export class RecipesGroup extends HttpApiGroup.make("recipes")
+  .add(
+    HttpApiEndpoint.get("myRecipes", "/me/recipes", {
+      query: { cursor: Schema.optional(Schema.String) },
+      success: RecipePage,
+    }),
+  )
+  .add(HttpApiEndpoint.post("create", "/recipes", { payload: RecipeContent, success: Recipe }))
+  .add(
+    HttpApiEndpoint.get("get", "/recipes/:recipeId", {
+      params: recipeParams,
+      success: RecipeDetail,
+      error: RecipeNotAvailableError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.put("save", "/recipes/:recipeId", {
+      params: recipeParams,
+      payload: Schema.Struct({ baseVersion: Schema.Int, content: RecipeContent }),
+      success: Recipe,
+      error: [RecipeNotAvailableError, StaleRecipeError, PublishChecksFailedError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("publish", "/recipes/:recipeId/publish", {
+      params: recipeParams,
+      payload: Schema.Struct({ baseVersion: Schema.Int, visibility: Visibility }),
+      success: Recipe,
+      error: [RecipeNotAvailableError, StaleRecipeError, PublishChecksFailedError],
+    }),
+  )
+  .middleware(Authentication) {}
+
 export class Api extends HttpApi.make("recipe-dock")
   .add(SystemGroup)
   .add(MembersGroup)
+  .add(RecipesGroup)
   .prefix("/api") {}

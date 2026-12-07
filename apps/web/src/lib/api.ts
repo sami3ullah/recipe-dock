@@ -7,7 +7,7 @@
  * one `route<"group", "endpoint">(method, path)` line below.
  */
 import type { Api } from "@recipe-dock/server/api"
-import { queryOptions } from "@tanstack/react-query"
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query"
 import type { Schema } from "effect"
 import type { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
@@ -46,6 +46,23 @@ export const isNotSignedIn = (error: unknown) => error instanceof ApiError && er
 export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404
 
 export const isRefused = (error: unknown) => error instanceof ApiError && error.status === 400
+
+type Failure<G extends string, E extends string> = Wire<Endpoint<G, E>["~Error"]>
+
+/** The error body when `error` is the endpoint's tagged failure `tag`, else undefined. */
+export const failureOf = <G extends string, E extends string, T extends string>(
+  error: unknown,
+  tag: T,
+): Extract<Failure<G, E>, { readonly _tag: T }> | undefined => {
+  if (!(error instanceof ApiError)) return undefined
+  const { body } = error
+  if (typeof body !== "object" || body === null || !("_tag" in body) || body["_tag"] !== tag) {
+    return undefined
+  }
+  // The network boundary: the server encoded this body from the same schema.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return body as Extract<Failure<G, E>, { readonly _tag: T }>
+}
 
 const send = async (method: string, url: string, payload?: unknown): Promise<unknown> => {
   const res = await fetch(url, {
@@ -87,6 +104,13 @@ export const api = {
     updateMe: route<"members", "updateMe">("PATCH", "/api/me"),
     profile: route<"members", "profile">("GET", "/api/members/:memberId"),
   },
+  recipes: {
+    myRecipes: route<"recipes", "myRecipes">("GET", "/api/me/recipes"),
+    create: route<"recipes", "create">("POST", "/api/recipes"),
+    get: route<"recipes", "get">("GET", "/api/recipes/:recipeId"),
+    save: route<"recipes", "save">("PUT", "/api/recipes/:recipeId"),
+    publish: route<"recipes", "publish">("POST", "/api/recipes/:recipeId/publish"),
+  },
   /** Better Auth owns `/api/auth/*`; these are the only calls the app makes to it. */
   auth: {
     signInWithGoogle: async (returnTo: string) => {
@@ -119,4 +143,25 @@ export const memberProfileQuery = (memberId: string) =>
     queryKey: ["members", memberId] as const,
     queryFn: () => api.members.profile({ params: { memberId } }),
     staleTime: 60_000,
+  })
+
+export type RecipeDetail = Success<"recipes", "get">
+export type Recipe = RecipeDetail["recipe"]
+export type RecipeContent = Wire<Endpoint<"recipes", "create">["~Payload"]>
+export type RecipeSummary = Success<"recipes", "myRecipes">["recipes"][number]
+export type Visibility = NonNullable<Recipe["visibility"]>
+
+/** My Recipes, a page at a time. */
+export const myRecipesQuery = infiniteQueryOptions({
+  queryKey: ["recipes", "mine"] as const,
+  queryFn: ({ pageParam }) =>
+    api.recipes.myRecipes(pageParam === null ? {} : { query: { cursor: pageParam } }),
+  initialPageParam: null as string | null,
+  getNextPageParam: (page) => page.nextCursor,
+})
+
+export const recipeQuery = (recipeId: string) =>
+  queryOptions({
+    queryKey: ["recipes", "detail", recipeId] as const,
+    queryFn: () => api.recipes.get({ params: { recipeId } }),
   })

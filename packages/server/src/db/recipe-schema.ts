@@ -1,0 +1,40 @@
+import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
+
+import { user } from "./auth-schema.ts"
+
+/**
+ * One row per Recipe. Scalars the lists, filters and search need are
+ * columns; the ordered parts (Ingredient Sections, Ingredients, Steps) are
+ * JSON written whole with the row, so every save is one guarded UPDATE. The
+ * JSON is decoded with the domain's `effect/Schema` in the adapter, never
+ * trusted as typed.
+ */
+export const recipe = sqliteTable(
+  "recipe",
+  {
+    id: text("id").primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    yieldCount: integer("yield_count"),
+    yieldNoun: text("yield_noun"),
+    totalTimeMinutes: integer("total_time_minutes"),
+    ingredientSections: text("ingredient_sections", { mode: "json" }).notNull(),
+    ingredients: text("ingredients", { mode: "json" }).notNull(),
+    steps: text("steps", { mode: "json" }).notNull(),
+    state: text("state").notNull(),
+    visibility: text("visibility"),
+    version: integer("version").notNull(),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+    firstPublishedAt: integer("first_published_at"),
+    firstPublicAt: integer("first_public_at"),
+    lastPublishedAt: integer("last_published_at"),
+  },
+  (table) => [
+    index("recipe_owner_updated_idx").on(table.ownerId, table.updatedAt, table.id),
+    index("recipe_owner_published_idx").on(table.ownerId, table.lastPublishedAt),
+  ],
+)

@@ -10,6 +10,9 @@
     Round 2 (owner liked A but found it cluttered, phone weakest; wanted more variants): four leaner takes
     on A, phone-first: A1 Quiet story, A2 Swipe chapters, A3 One recipe's journey, A4 Postcard. The arrows
     cycle A and A1-A4; round 1's B, C, D still open with ?v=B|C|D.
+    Round 3 (owner liked A3's story; wants more air on phone, less on desktop, and more variants): A3 retuned,
+    plus A5 Big years, A6 Scrapbook, A7 Pinned stage, A8 Trail in the hero. The arrows cycle A3 and A5-A8;
+    earlier rounds still open with ?v=.
     A  Story scroll   - one long narrative: rescue it from paper, cook it step by step, pass it on.
     B  Front door     - one screen, no scroll: the tagline, a looping drawing and the Google button.
     C  Try it         - a real mini Cook Mode of Masala chai the visitor taps through before signing in.
@@ -308,30 +311,30 @@
     .A2 .end { padding: 56px; justify-items: center; }
   }
 
-  /* A3 One recipe's journey */
-  .A3 .hero { padding: 24px 24px 12px; display: grid; gap: 14px; }
-  .A3 .trail { position: relative; padding: 28px 24px 10px 24px; }
-  .A3 .trail::before { content: ''; position: absolute; left: 35px; top: 40px; bottom: 60px; border-left: 2px dashed var(--line2); }
-  .A3 .stop { position: relative; padding-left: 40px; margin-bottom: 40px; }
+  /* A3 One recipe's journey (round 3: roomier on phone, tighter on desktop) */
+  .A3 .hero { padding: 36px 28px 16px; display: grid; gap: 18px; }
+  .A3 .hero .lede { margin-bottom: 6px; }
+  .A3 .trail { position: relative; padding: 48px 28px 8px; }
+  .A3 .trail::before { content: ''; position: absolute; left: 39px; top: 62px; bottom: 96px; border-left: 2px dashed var(--line2); }
+  .A3 .stop { position: relative; padding-left: 44px; margin-bottom: 72px; }
   .A3 .stop::before { content: ''; position: absolute; left: 4px; top: 6px; width: 16px; height: 16px; border-radius: 8px; background: var(--bg); border: 3px solid var(--acc); }
   .A3 .stop .when { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--acc-text); }
-  .A3 .stop h2 { font-size: 25px; margin: 4px 0 16px; }
+  .A3 .stop h2 { font-size: 26px; margin: 8px 0 24px; }
   .A3 .stop .art { display: flex; justify-content: flex-start; }
-  .A3 .stop .art > * { zoom: .92; }
-  .A3 .end { padding: 20px 24px 40px; display: grid; gap: 14px; justify-items: center; text-align: center; }
+  .A3 .end { padding: 24px 28px 64px; display: grid; gap: 18px; justify-items: center; text-align: center; }
   .A3 .end svg.d { width: 160px; height: 120px; color: var(--draw); }
   @container (min-width: 760px) {
-    .A3 .hero { text-align: center; justify-items: center; padding: 64px 56px 24px; max-width: 820px; margin: 0 auto; }
-    .A3 .trail { max-width: 1000px; margin: 0 auto; padding: 40px 56px; }
-    .A3 .trail::before { left: 50%; top: 50px; }
-    .A3 .stop { padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 80px; align-items: center; margin-bottom: 56px; }
+    .A3 .hero { text-align: center; justify-items: center; padding: 44px 56px 0; max-width: 820px; margin: 0 auto; gap: 14px; }
+    .A3 .trail { max-width: 980px; margin: 0 auto; padding: 36px 56px 8px; }
+    .A3 .trail::before { left: 50%; top: 60px; bottom: 80px; }
+    .A3 .stop { padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; margin-bottom: 20px; }
     .A3 .stop::before { left: calc(50% - 8px); top: 50%; }
     .A3 .stop .cap { text-align: right; }
     .A3 .stop:nth-child(even) .cap { order: 2; text-align: left; }
     .A3 .stop:nth-child(even) .art { justify-content: flex-end; }
-    .A3 .stop h2 { font-size: 34px; }
-    .A3 .stop .art > * { zoom: 1; }
-    .A3 .end { padding: 40px 56px 80px; }
+    .A3 .stop h2 { font-size: 32px; margin-bottom: 0; }
+    .A3 .stop .art > * { zoom: .9; }
+    .A3 .end { padding: 32px 56px 56px; gap: 14px; }
   }
 
   /* A4 Postcard */
@@ -351,6 +354,85 @@
     .A4 .hdr { padding: 18px 56px; }
     .A4 .feats { grid-template-columns: repeat(3, 1fr); gap: 32px; padding: 48px 56px; }
     .A4 .feat { border-top: 0; padding: 0; }
+  }
+
+  /* ================= ROUND 3: takes on A3's journey ================= */
+  .jhero { padding: 36px 28px 16px; display: grid; gap: 18px; }
+  .jend { padding: 40px 28px 64px; display: grid; gap: 18px; justify-items: center; text-align: center; }
+  .jend svg.d { width: 150px; height: 112px; color: var(--draw); }
+  .when { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--acc-text); }
+  @container (min-width: 760px) {
+    .jhero { text-align: center; justify-items: center; padding: 44px 56px 0; max-width: 820px; margin: 0 auto; gap: 14px; }
+    .jend { padding: 36px 56px 56px; gap: 14px; }
+  }
+
+  /* A5 Big years */
+  .A5 .yr { padding: 56px 28px 8px; text-align: center; display: grid; justify-items: center; position: relative; }
+  .A5 .yr + .yr::before { content: ''; position: absolute; top: 0; left: 50%; height: 40px; border-left: 2px dashed var(--line2); }
+  .A5 .big { font: 400 64px/1 'DM Serif Display', Georgia, serif; color: var(--acc-text); }
+  .A5 .yr h2 { font-size: 26px; margin: 10px 0 28px; }
+  .A5 .yr .art { text-align: left; }
+  @container (min-width: 760px) {
+    .A5 .yrs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; padding: 40px 56px 8px; position: relative; }
+    .A5 .yrs::before { content: ''; position: absolute; left: 12%; right: 12%; top: 76px; border-top: 2px dashed var(--line2); }
+    .A5 .yr { padding: 0; align-content: start; }
+    .A5 .yr + .yr::before { display: none; }
+    .A5 .big { font-size: 48px; background: var(--bg); padding: 0 14px; position: relative; }
+    .A5 .yr h2 { font-size: 22px; margin: 10px 0 20px; min-height: 52px; }
+    .A5 .yr .art > * { zoom: .78; }
+  }
+
+  /* A6 Scrapbook */
+  .A6 .book { background: var(--sunken); padding: 48px 28px 24px; display: grid; gap: 8px; }
+  .A6 .pg { display: grid; justify-items: center; gap: 16px; padding-bottom: 8px; }
+  .A6 .pg .note { font: 700 30px/1.1 Caveat, cursive; color: var(--acc-text); text-align: center; }
+  .A6 .pg .note small { display: block; font: 600 13px Figtree, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+  .A6 .pg:nth-child(odd) .art { transform: rotate(-2.5deg); } .A6 .pg:nth-child(even) .art { transform: rotate(2deg); }
+  .A6 .arrow { width: 60px; height: 56px; justify-self: center; color: var(--acc-text); }
+  .A6 .arrow.r, .A6 .arrow.l, .A6 .arrow.dn { display: none; }
+  @container (min-width: 760px) {
+    .A6 .book { grid-template-columns: 1fr 90px 1fr; grid-template-areas: "p1 a1 p2" "x2 x2 a2" "p4 a3 p3"; padding: 40px 72px 24px; gap: 4px 0; margin: 28px 56px 0; border-radius: 28px; align-items: center; }
+    .A6 .pg { padding: 0; }
+    .A6 .pg:nth-of-type(1) { grid-area: p1; } .A6 .pg:nth-of-type(2) { grid-area: p2; } .A6 .pg:nth-of-type(3) { grid-area: p3; } .A6 .pg:nth-of-type(4) { grid-area: p4; }
+    .A6 .arrow.d { display: none; }
+    .A6 .arrow.r { display: block; grid-area: a1; } .A6 .arrow.dn { display: block; grid-area: a2; justify-self: center; } .A6 .arrow.l { display: block; grid-area: a3; }
+    .A6 .pg .art > * { zoom: .82; }
+  }
+
+  /* A7 Pinned stage */
+  .A7 .story { position: relative; margin-top: 28px; }
+  .A7 .stage { position: sticky; top: 0; z-index: 2; height: 360px; background: var(--tint); display: grid; place-items: center; overflow: hidden; }
+  .A7 .stage .fr { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transform: translateY(14px) scale(.97); transition: opacity .4s, transform .4s; }
+  .A7 .stage .fr > * { zoom: .9; }
+  .A7 .story[data-on="0"] .fr:nth-child(1), .A7 .story[data-on="1"] .fr:nth-child(2), .A7 .story[data-on="2"] .fr:nth-child(3), .A7 .story[data-on="3"] .fr:nth-child(4) { opacity: 1; transform: none; }
+  .A7 .pips { position: absolute; bottom: 14px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; z-index: 3; }
+  .A7 .pips i { width: 6px; height: 6px; border-radius: 3px; background: var(--line2); transition: all .3s; }
+  .A7 .story[data-on="0"] .pips i:nth-child(1), .A7 .story[data-on="1"] .pips i:nth-child(2), .A7 .story[data-on="2"] .pips i:nth-child(3), .A7 .story[data-on="3"] .pips i:nth-child(4) { background: var(--acc); width: 18px; }
+  .A7 .caps { padding: 0 28px; }
+  .A7 .cp { min-height: 300px; padding: 40px 0; display: grid; align-content: start; gap: 10px; opacity: .35; transition: opacity .3s; }
+  .A7 .cp h2 { font-size: 28px; } .A7 .cp p { color: var(--muted); font-size: 16.5px; line-height: 1.5; }
+  .A7 .story[data-on="0"] .cp:nth-child(1), .A7 .story[data-on="1"] .cp:nth-child(2), .A7 .story[data-on="2"] .cp:nth-child(3), .A7 .story[data-on="3"] .cp:nth-child(4) { opacity: 1; }
+  @container (min-width: 760px) {
+    .A7 .story { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; padding: 0 56px; margin-top: 12px; }
+    .A7 .stage { order: 2; top: 40px; height: 480px; border-radius: 28px; margin: 40px 0; }
+    .A7 .stage .fr > * { zoom: 1.05; }
+    .A7 .caps { padding: 0; }
+    .A7 .cp { min-height: 340px; align-content: center; padding: 0; }
+    .A7 .cp h2 { font-size: 38px; }
+  }
+
+  /* A8 Trail in the hero */
+  .A8 .mini { padding: 40px 28px 16px; position: relative; display: grid; gap: 22px; }
+  .A8 .mini::before { content: ''; position: absolute; left: 72px; top: 80px; bottom: 60px; border-left: 2px dashed var(--line2); }
+  .A8 .mrow { display: flex; gap: 18px; align-items: center; position: relative; }
+  .A8 .thumb { width: 88px; height: 88px; border-radius: 20px; background: var(--tint); overflow: hidden; display: grid; place-items: center; flex: none; border: 3px solid var(--bg); box-shadow: var(--shadow); }
+  .A8 .thumb > * { zoom: .34; transform: none !important; }
+  .A8 .mrow h3 { font: 400 21px/1.2 'DM Serif Display', Georgia, serif; margin-top: 4px; }
+  @container (min-width: 760px) {
+    .A8 .split { display: grid; grid-template-columns: 1.1fr 1fr; gap: 56px; align-items: center; padding: 56px 56px 48px; }
+    .A8 .split .jhero { text-align: left; justify-items: start; padding: 0; margin: 0; max-width: none; gap: 18px; }
+    .A8 .mini { padding: 24px 32px; background: var(--surface); border: 1px solid var(--line); border-radius: 28px; gap: 18px; }
+    .A8 .mini::before { left: 75px; top: 60px; bottom: 60px; }
   }
 
   /* ---------- drawings ---------- */
@@ -699,20 +781,72 @@ function vA4() {
   ${liteFoot()}</div>`;
 }
 
+/* ================= ROUND 3: takes on A3's journey ================= */
+const STOPS = () => [
+  ['1987', 'Nani wrote it down.', 'In a notebook, in Urdu, with a splash of oil on the corner.', paperOnly()],
+  ['Today', 'You snap it. We copy it out.', 'A clean recipe in English, with the hard-to-read spots marked.', draftCard()],
+  ['Tonight', 'You cook it, one step at a time.', 'Big steps, timers, and it works without a connection.', shotCook()],
+  ['Next Eid', 'The whole family has it.', 'Share it with your family Group, or with everyone.', shotGroup()],
+];
+const jHero = (lede = 'Follow one recipe from a notebook page to the family table.') => `<section class="jhero">${H1}<p class="lede">${lede}</p>${gbtn()}</section>`;
+const jEnd = () => `<section class="jend">${drawing('plate')}<h2>Hope it tastes the way you remember.</h2>${gbtn()}<p class="fine">Free with your Google account</p></section>`;
+
+function vA5() {
+  return `<div class="page pagelite A5">${liteHdr()}${jHero()}
+  <section class="yrs">${STOPS().map(([w, h, , a]) => `<div class="yr"><span class="big">${w}</span><h2>${h}</h2><div class="art">${a}</div></div>`).join('')}</section>
+  ${jEnd()}${liteFoot()}</div>`;
+}
+const ARROW = c => `<svg class="arrow ${c}" viewBox="0 0 60 56" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${
+  c === 'r' ? '<path d="M6 30c14-12 32-14 46-4"/><path d="M42 18l10 8-12 5"/>' : c === 'l' ? '<path d="M54 30c-14-12-32-14-46-4"/><path d="M18 18L8 26l12 5"/>' : '<path d="M26 4c-10 16-8 34 4 46"/><path d="M20 42l10 8 6-12"/>'}</svg>`;
+function vA6() {
+  const s = STOPS();
+  const pg = ([w, h, , a]) => `<div class="pg"><div class="note"><small>${w}</small>${h}</div><div class="art">${a}</div></div>`;
+  return `<div class="page pagelite A6">${liteHdr()}${jHero('One recipe, from a notebook page to the family table.')}
+  <section class="book">${pg(s[0])}${ARROW('d')}${pg(s[1])}${ARROW('d')}${pg(s[2])}${ARROW('d')}${pg(s[3])}${ARROW('r')}${ARROW('dn')}${ARROW('l')}</section>
+  ${jEnd()}${liteFoot()}</div>`;
+}
+function vA7() {
+  const s = STOPS();
+  return `<div class="page pagelite A7">${liteHdr()}${jHero('Scroll to follow one recipe from a notebook page to the family table.')}
+  <section class="story" data-on="0"><div class="stage">${s.map(x => `<div class="fr">${x[3]}</div>`).join('')}<div class="pips"><i></i><i></i><i></i><i></i></div></div>
+    <div class="caps">${s.map(([w, h, p]) => `<div class="cp"><span class="when">${w}</span><h2>${h}</h2><p>${p}</p></div>`).join('')}</div></section>
+  ${jEnd()}${liteFoot()}</div>`;
+}
+function vA8() {
+  return `<div class="page pagelite A8">${liteHdr()}
+  <div class="split">${jHero('A home for your family\'s recipes, from a notebook page to the family table.')}
+    <section class="mini">${STOPS().map(([w, h, , a]) => `<div class="mrow"><div class="thumb">${a}</div><div><span class="when">${w}</span><h3>${h}</h3></div></div>`).join('')}</section></div>
+  ${liteFoot()}</div>`;
+}
+function syncStories(sc) {
+  const box = sc.getBoundingClientRect ? sc.getBoundingClientRect() : { top: 0, height: innerHeight };
+  const top = sc === document.scrollingElement ? 0 : box.top, h = sc === document.scrollingElement ? innerHeight : box.height;
+  sc.querySelectorAll('.A7 .story').forEach(st => {
+    const wide = st.offsetWidth >= 700, line = top + (wide ? h * .5 : 360 + (h - 360) * .45);
+    let best = 0, bd = 1e9;
+    st.querySelectorAll('.cp').forEach((c, i) => { const r = c.getBoundingClientRect(), d = Math.abs(r.top + r.height / 2 - line); if (d < bd) { bd = d; best = i; } });
+    st.dataset.on = best;
+  });
+}
+
 /* ================= board ================= */
 const V = {
+  A5: { name: 'Big years', fn: vA5, idea: 'A3\'s story with each stop led by a big serif year ("1987", "Today", "Tonight", "Next Eid"). Phone: one centred stop after another, lots of air, joined by short dashed links. Desktop: all four stops side by side on one dashed line, so the whole journey fits about one screen.' },
+  A6: { name: 'Scrapbook', fn: vA6, idea: 'A3\'s story as a family scrapbook: handwritten notes ("1987 - Nani wrote it down.") and slightly tilted pages joined by hand-drawn arrows on a paper-coloured panel. Desktop folds it into a compact 2 x 2 loop: across, down, back.' },
+  A7: { name: 'Pinned stage', fn: vA7, idea: 'A3\'s story as scrollytelling: the picture stays pinned (top of the phone, right side on desktop) and changes as you scroll through the four captions. Each stop gets one extra line. Scroll inside the frames to try it.' },
+  A8: { name: 'Trail in the hero', fn: vA8, idea: 'The most compact take on A3: the whole journey is a small four-step trail with thumbnails right under the button (beside it on desktop). One screen on desktop, a short scroll on phone, no closing section.' },
   A1: { name: 'Quiet story', fn: vA1, idea: 'A with the clutter cut: the same three chapters, but each is just one big picture, a short headline and one sentence. No labels, bullet lists or trust strip. Phone: full-width art first, a full-width Google button, and a sticky Google button that slides up once you scroll past the top.' },
   A2: { name: 'Swipe chapters', fn: vA2, idea: 'A with the chapters folded into one swipeable rail (three cards on desktop). The phone hero fits on one screen: tagline, button and the handwritten page with a Cook Mode step on top of it. Shortest scroll of the A family.' },
-  A3: { name: 'One recipe\'s journey', fn: vA3, idea: 'Tells A\'s story through one recipe on a dotted trail: 1987 Nani wrote it down, today you snap it, tonight you cook it, next Eid the whole family has it. Short headlines only, no paragraphs. Desktop zigzags around a centre line.' },
+  A3: { name: 'One recipe\'s journey', fn: vA3, idea: 'Tells A\'s story through one recipe on a dotted trail: 1987 Nani wrote it down, today you snap it, tonight you cook it, next Eid the whole family has it. Short headlines only, no paragraphs. Round 3: more air between stops on phone, tighter zigzag on desktop.' },
   A4: { name: 'Postcard', fn: vA4, idea: 'The most compact take on A: a big tinted postcard of the handwritten page and Cook Mode on top (on the right on desktop), the words and button under it, then three one-line features. No chapters, no closing section.' },
   A: { name: 'Story scroll', fn: vA, idea: 'One long narrative in three chapters: rescue it from paper, cook it step by step, pass it on. Drawn screenshots of Import, Cook Mode and a Group Page; a trust strip; the Google button at the top, in a sticky "Sign in", and at the end. The most to read, the most to show.' },
   B: { name: 'Front door', fn: vB, idea: 'One screen, no scroll. Wordmark, the tagline, a looping technique drawing, the Google button and three plain lines about what it does. Desktop splits it: words on the left, a big Terracotta panel of drawings on the right. Smallest, fastest, most cacheable, but it shows the least.' },
   C: { name: 'Try it', fn: vC, idea: 'Show, don\'t tell: a real mini Cook Mode of Masala chai the visitor taps through (with the Yield stepper and a Timer hint) before signing in. The last step ends at the Google button. Three short feature rows below. All static, so as cacheable as A.' },
   D: { name: 'Shelf', fn: vD, idea: 'Lead with real Public Recipes: a grid of the newest Public Recipe teasers (title, author, country, Total Time, Cover Photo or drawing). Tapping one opens the sign-in teaser ("Sign in to read the whole recipe."). Proves it\'s alive, but needs content and a short edge-cache instead of a fully static page.' },
 };
-const KEYS = ['A', 'A1', 'A2', 'A3', 'A4']; // round 2; B, C, D still open with ?v=
+const KEYS = ['A3', 'A5', 'A6', 'A7', 'A8']; // round 3; A, A1, A2, A4 (round 2) and B, C, D still open with ?v=
 const qs = new URLSearchParams(location.search);
-let cur = V[qs.get('v')] ? qs.get('v') : 'A1';
+let cur = V[qs.get('v')] ? qs.get('v') : 'A3';
 let theme = ['light', 'dark'].includes(qs.get('theme')) ? qs.get('theme') : 'auto';
 const isDark = () => theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
 
@@ -744,7 +878,7 @@ document.getElementById('th').onclick = () => { theme = { auto: 'light', light: 
 addEventListener('keydown', e => { if (e.target.closest('input,textarea,[contenteditable]')) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
 addEventListener('resize', () => { const solo = !!document.querySelector('.solo'); if (solo !== innerWidth < 900) render(); else fit(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
-document.addEventListener('scroll', e => { const sc = e.target === document ? document.scrollingElement : e.target; const lp = sc.querySelector?.(':scope > .lp, :scope > .solo > .lp') || (e.target === document && document.querySelector('.solo .lp')); if (lp) lp.classList.toggle('scrolled', sc.scrollTop > 420); }, true);
+document.addEventListener('scroll', e => { const sc = e.target === document ? document.scrollingElement : e.target; const lp = sc.querySelector?.(':scope > .lp, :scope > .solo > .lp') || (e.target === document && document.querySelector('.solo .lp')); if (lp) lp.classList.toggle('scrolled', sc.scrollTop > 420); if (sc.querySelectorAll) syncStories(sc); }, true);
 
 let tt; function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 1800); }
 document.addEventListener('click', e => {

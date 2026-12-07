@@ -33,7 +33,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>PROTOTYPE - Recipe editor (round 6)</title>
+<title>PROTOTYPE - Recipe editor (round 7)</title>
 <style>
   :root {
     --bg: #faf6f0; --surface: #fff; --sunken: #f3ede5; --line: #efe7dc; --line-strong: #e2d6c7;
@@ -422,7 +422,7 @@
   .deld { margin: 8px 20px 0; display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--surface); border-radius: 16px; box-shadow: var(--sh); }
   .deld .thumb { width: 44px; height: 44px; border-radius: 12px; opacity: .7; } .deld .thumb svg.food { width: 34px; height: 34px; }
   .deld .t { flex: 1; min-width: 0; font-size: 15px; } .deld small { display: block; color: var(--muted); font-size: 12.5px; }
-  .deld .rs { border-radius: 99px; padding: 8px 14px; font-weight: 650; font-size: 13.5px; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+  .deld .rsb { border-radius: 99px; padding: 8px 14px; font-weight: 650; font-size: 13.5px; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
   .importing { display: flex; gap: 12px; align-items: center; margin: 12px 20px 0; padding: 12px; border-radius: 18px; background: var(--soft-2); box-shadow: inset 0 0 0 1px #f5dcc6; }
   .importing .sp { width: 36px; height: 36px; border-radius: 18px; border: 3px solid var(--soft); border-top-color: var(--accent); animation: spin .9s linear infinite; flex: none; }
   @keyframes spin { to { transform: rotate(1turn); } }
@@ -515,7 +515,6 @@
   .vrow.on .vi { background: var(--soft); color: var(--accent); }
   .vrow .vt { flex: 1; min-width: 0; } .vrow b { display: block; font-size: 15.5px; } .vrow small { color: var(--muted); font-size: 13px; display: block; line-height: 1.35; }
   .vrow.on .radio { box-shadow: inset 0 0 0 7px var(--accent); }
-  body.desktop .amts { max-width: 420px; }
 
   /* ---------- desktop ---------- */
   body.desktop .top, body.desktop .eprog, body.desktop .nav, body.desktop .composer, body.desktop .wrap { max-width: 720px; width: 100%; margin-left: auto; margin-right: auto; }
@@ -664,6 +663,38 @@
   body.desktop .home.dsk .pcard .pim { height: 150px; }
   body.desktop .home.dsk .delrow, body.desktop .home.dsk .deld { max-width: 560px; margin-left: 0; }
   body.desktop .home.dsk .importing { margin-left: 0; margin-right: 0; }
+
+  /* ---- round 7 ---- */
+  .segs i.cur { background: var(--accent); }
+  .bigstep { justify-content: flex-start; gap: 6px; }
+  .bigstep .rb { width: 64px; height: 52px; border-radius: 14px; }
+  .bigstep input { flex: 0 0 84px; font: 600 30px var(--serif); }
+  body:not(.desktop) .tabbar { padding-bottom: 26px; }
+  .menu { background: none; border: 0; border-radius: 0; margin: 0 -8px; }
+  .menu button { border-radius: 14px; min-height: 52px; padding: 8px 10px; }
+  .menu button + button { border-top: 0; }
+  .msheet .menu .ic { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+  .msheet .menu button.red .ic { background: #b4372a12; box-shadow: none; }
+  .pcard { display: flex; flex-direction: column; }
+  .pcard .pim { flex: none; width: 100%; }
+  body.desktop .nav .back { display: none; }
+  body.desktop .dsk .navrow { justify-content: flex-end; }
+  .pubp .vlist { background: var(--surface); }
+  .pubp .nav { padding: 18px 0 0; max-width: none; }
+  .pubp .nav .next { width: 100%; min-width: 0; margin: 0; }
+  body.desktop .dsk .dmain .wrap { max-width: 640px; }
+  .hin { display: flex; gap: 32px; align-items: flex-start; max-width: none; }
+  .hcol { flex: 1; min-width: 0; }
+  .dside { flex: none; width: 320px; margin-top: 30px; background: var(--surface); border-radius: 20px; box-shadow: var(--sh); padding: 16px; position: sticky; top: 20px; }
+  .dsh { display: flex; align-items: center; gap: 10px; color: var(--ink-2); margin-bottom: 8px; }
+  .dsh b { flex: 1; font-weight: 650; } .dsh span { background: var(--sunken); border-radius: 99px; padding: 1px 9px; font-size: 13px; color: var(--muted); }
+  .dd { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .dd .thumb { width: 44px; height: 44px; border-radius: 12px; opacity: .75; } .dd .thumb svg.food { width: 34px; height: 34px; }
+  .dd .t { flex: 1; min-width: 0; } .dd b { display: block; font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dd small { display: block; color: var(--muted); font-size: 12.5px; }
+  .dd .acts { display: flex; align-items: center; gap: 2px; }
+  .rsb { border-radius: 99px; padding: 7px 13px; font-weight: 650; font-size: 13.5px; box-shadow: inset 0 0 0 1.5px var(--line-strong); white-space: nowrap; }
+  .dside .none { color: var(--muted); font-size: 14px; padding: 8px 0; }
 </style>
 </head>
 <body>
@@ -686,7 +717,7 @@ const UNIT_ALIAS = {};
  ['bunch', 'bunch bunches'], ['sprig', 'sprig sprigs'], ['handful', 'handful handfuls']]
   .forEach(([u, a]) => a.split(' ').forEach(w => (UNIT_ALIAS[w] = u)));
 UNIT_ALIAS['fl oz'] = 'fl oz';
-const TIMES = [[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1 to 2 hours'], [150, 'Over 2 hours']];
+const TIMES = [[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1 to 2 hours'], [150, '2+ hours']];
 const timeBucket = v => !v ? null : v <= 15 ? 15 : v <= 30 ? 30 : v <= 45 ? 45 : v <= 60 ? 60 : v <= 120 ? 90 : 150;
 const MINS = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
 const AMTS = [.25, .5, .75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30, 40, 50, 60, 75, 80, 100, 120, 125, 150, 175, 200, 250, 300, 350, 400, 450, 500, 600, 700, 750, 800, 900, 1000];
@@ -1080,13 +1111,14 @@ function editor() {
   const scroll = `<div class="scroll" data-scroll="ed"><div class="wrap ${S.anim ? 'anim-' + S.anim : ''}">${body}</div></div>`;
   const top = topbar(r);
   const bottom = id === 'ings' ? composerIngs() : id === 'steps' ? composerSteps() : slot('nav', null, 'div', 'nav');
+  if (S.device === 'desktop' && id === 'review' && !r.fromImport) return `<div class="scr dsk">${top}<div class="dbody">${rail(r)}<div class="dmain">${scroll}</div><aside class="lprev pubp"><div class="lh">Who can see it?</div>${visBlock(S.pv || (S.pv = pvInit(r)))}${slot('nav', null, 'div', 'nav')}</aside></div></div>`;
   if (S.device !== 'desktop') return `<div class="scr ${r.fromImport ? 'withorig' : ''}">${wrapOrig(r, top, scroll, bottom)}</div>`;
-  return `<div class="scr dsk ${r.fromImport ? 'withorig' : ''}">${top}<div class="dbody">${rail(r)}<div class="dmain">${wrapOrig(r, '', scroll, bottom)}</div>${r.fromImport || id === 'review' ? '' : `<aside class="lprev"><div class="lh">Preview</div>${slot('lp', null)}</aside>`}</div></div>`;
+  return `<div class="scr dsk ${r.fromImport ? 'withorig' : ''}">${top}<div class="dbody">${rail(r)}<div class="dmain">${wrapOrig(r, '', scroll, bottom)}</div>${r.fromImport ? '' : id === 'review' ? `<aside class="lprev pubp"><div class="lh">Who can see it?</div>${visBlock(S.pv || (S.pv = pvInit(r)))}${slot('nav', null, 'div', 'nav')}</aside>` : `<aside class="lprev"><div class="lh">Preview</div>${slot('lp', null)}</aside>`}</div></div>`;
 }
 const RAIL = { name: 'Name', yield: 'Servings', time: 'Time', ings: 'Ingredients', steps: 'Steps', extras: 'Photo and tags', review: 'Review and publish' };
 function rail(r) {
-  return `<nav class="rail"><div class="rt">${slot('rtt', null)}${slot('stt', null, 'span', 'stt')}</div>
-    ${E_SCREENS.map((id, i) => { const ok = id !== 'review' && !gate(r, id), cur = i === S.eq; return `<button class="rs ${cur ? 'cur' : ''} ${ok ? 'ok' : ''}" data-a="eGo" data-v="${id}"><span class="n">${ok && !cur ? ico.check : i + 1}</span>${RAIL[id]}</button>`; }).join('')}</nav>`;
+  return `<nav class="rail">
+    ${E_SCREENS.map((id, i) => { const ok = id !== 'review' && !gate(r, id), cur = i === S.eq; return `<button class="rs ${cur ? 'cur' : ''} ${ok ? 'ok' : ''}" data-a="railGo" data-v="${id}"><span class="n">${ok && !cur ? ico.check : i + 1}</span>${RAIL[id]}</button>`; }).join('')}</nav>`;
 }
 function livePreview(r) {
   const { ings, steps } = liveOf(r), meta = [yieldText(r), timeText(r.time)].filter(Boolean).join(' · ');
@@ -1095,7 +1127,7 @@ function livePreview(r) {
     <h4>Ingredients</h4>${ings.length ? `<ul>${ings.map(i => `<li>${esc([amount(i), i.name].filter(Boolean).join(' '))}</li>`).join('')}</ul>` : '<div class="none">None yet</div>'}
     <h4>Steps</h4>${steps.length ? `<ol>${steps.map(s => `<li>${esc(s.text)}</li>`).join('')}</ol>` : '<div class="none">None yet</div>'}</div></div>`;
 }
-const head = (h, p) => { const total = E_SCREENS.length - 1, rv = curId() === 'review'; return `<div class="eq"><div class="eyebrow"><span>${rv ? 'Last step' : `Step ${S.eq + 1} of ${total}`}</span>${slot('stt', null, 'span', 'stt')}</div><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div>`; };
+const head = (h, p) => { const total = E_SCREENS.length - 1, rv = curId() === 'review'; return `<div class="eq"><div class="eyebrow"><span>${rv ? 'Last step' : `Step ${S.eq + 1} of ${total}`}</span></div><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div>`; };
 const flagUI = k => isFlag(k) ? (S.flagOpen === k ? fcallBody(k) : `<div style="margin-top:14px"><button class="ftag" style="font-size:13px;padding:6px 12px" data-a="flagToggle" data-key="${k}">${ico.flag} The import guessed this. Check it</button></div>`) : '';
 /* an error shows only after Continue or Publish was pressed, right under the thing that is wrong */
 const errLine = m => m ? `<div class="err"><span>${esc(m)}</span></div>` : '';
@@ -1224,7 +1256,7 @@ function scrReview(r) {
     <div class="tags">${r.tags.length ? r.tags.map(t => `<span class="tchip">${esc(t)}</span>`).join('') : '<span class="none">No tags yet</span>'}</div>
     <div class="none" style="margin-top:8px">${ntips ? plural(ntips, 'tip') : 'No tips yet'}</div></div>`;
   const pv = S.pv || (S.pv = pvInit(r));
-  h += `<div class="rcard" data-j="share"><div class="rh"><h3>Who can see it?</h3></div>${visBlock(pv)}</div>`;
+  if (!(S.device === 'desktop' && !r.fromImport)) h += `<div class="rcard" data-j="share"><div class="rh"><h3>Who can see it?</h3></div>${visBlock(pv)}</div>`;
   return h;
 }
 function visBlock(pv) {
@@ -1404,18 +1436,22 @@ function home() {
     <small>${r.vis === 'private' ? ico.lockS : r.vis === 'public' ? ico.globeS : ico.peopleS}${esc(visLabel(r))} · ${ico.heartS}${r.likes}</small></span></button>`;
   const desk = S.device === 'desktop';
   const tabs = [[ico.book, 'My Recipes', 1], [ico.globe, 'Public Feed'], [ico.people, 'Groups'], [ico.heart, 'Favorites']];
-  let h = desk ? `<div class="scr home dsk"><nav class="side"><div class="brand">Recipe Dock</div>${tabs.map(([i, l, on]) => `<div class="si ${on ? 'on' : ''}">${i}${l}</div>`).join('')}</nav><div class="hmain"><div class="h-top"><h1>My Recipes</h1><label class="srch">${ico.search}<input placeholder="Search your recipes"></label><button class="hb" data-a="importSheet">${ico.cam}Import</button><button class="hb pri" data-a="newRecipe">${ico.pen}Write a recipe</button></div><div class="scroll" data-scroll="home"><div class="hin">`
+  let h = desk ? `<div class="scr home dsk"><nav class="side"><div class="brand">Recipe Dock</div>${tabs.map(([i, l, on]) => `<div class="si ${on ? 'on' : ''}">${i}${l}</div>`).join('')}</nav><div class="hmain"><div class="h-top"><h1>My Recipes</h1><label class="srch">${ico.search}<input placeholder="Search your recipes"></label><button class="hb" data-a="importSheet">${ico.cam}Import</button><button class="hb pri" data-a="newRecipe">${ico.pen}Write a recipe</button></div><div class="scroll" data-scroll="home"><div class="hin"><div class="hcol">`
     : `<div class="scr home"><div class="h-top"><h1>My Recipes</h1><button class="ib" aria-label="Search">${ico.search}</button></div><div class="scroll" data-scroll="home">
     ${desk ? '' : `<div class="tiles"><button class="tile pri" data-a="newRecipe"><span class="ti">${ico.pen}</span><span><b>Write a recipe</b><small>Step by step, in a few minutes</small></span></button>
     <button class="tile" data-a="importSheet"><span class="ti">${ico.cam}</span><span><b>Import</b><small>From a photo or pasted text</small></span></button></div>`}`;
   if (S.importing) h += `<div class="importing"><span class="sp"></span><span><b>Reading your recipe…</b><small>Usually under a minute. You can close the app.</small></span></div>`;
   if (drafts.length) h += `<div class="hsec"><h4>Drafts</h4><span>${drafts.length}</span></div>` + `<div class="dgrid">${drafts.map(drow).join('')}</div>`;
   if (pubs.length) h += `<div class="hsec"><h4>Published</h4><span>${pubs.length}</span></div><div class="pgrid">${pubs.map(pcard).join('')}</div>`;
+  if (desk) {
+    h += `</div><aside class="dside"><div class="dsh">${ico.trash}<b>Recently deleted</b><span>${S.deleted.length}</span></div>`;
+    h += S.deleted.length ? S.deleted.map((d, i) => `<div class="dd"><span class="thumb" style="${coverBg(d.R.cover)}">${coverInner(d.R.cover)}</span><span class="t"><b>${esc(d.R.title) || 'Untitled recipe'}</b><small>Gone for good in ${d.days} days</small></span><span class="acts"><button class="rsb" data-a="restore" data-i="${i}">Restore</button><button class="del s" data-a="purge" data-i="${i}" aria-label="Delete now">${ico.trash}</button></span></div>`).join('') : '<div class="none">Nothing here. Deleted recipes stay for 30 days.</div>';
+    return h + `</aside></div><div style="height:32px"></div></div></div></div>`;
+  }
   if (S.deleted.length) {
     h += `<button class="delrow" data-a="toggleDel">${ico.trash}<span>Recently deleted</span><span class="bub">${S.deleted.length}</span><span class="sp"></span>${S.showDeleted ? ico.chevU : ico.chevD}</button>`;
-    if (S.showDeleted) h += S.deleted.map((d, i) => `<div class="deld">${`<span class="thumb" style="${coverBg(d.R.cover)}">${coverInner(d.R.cover)}</span>`}<span class="t">${esc(d.R.title) || 'Untitled recipe'}<small>Deleted forever in ${d.days} days · <button class="link" style="color:var(--bad);font-size:12.5px" data-a="purge" data-i="${i}">Delete now</button></small></span><button class="rs" data-a="restore" data-i="${i}">Restore</button></div>`).join('');
+    if (S.showDeleted) h += S.deleted.map((d, i) => `<div class="deld">${`<span class="thumb" style="${coverBg(d.R.cover)}">${coverInner(d.R.cover)}</span>`}<span class="t">${esc(d.R.title) || 'Untitled recipe'}<small>Deleted forever in ${d.days} days · <button class="link" style="color:var(--bad);font-size:12.5px" data-a="purge" data-i="${i}">Delete now</button></small></span><button class="rsb" data-a="restore" data-i="${i}">Restore</button></div>`).join('');
   }
-  if (desk) return h + `<div style="height:32px"></div></div></div></div></div>`;
   h += `<div style="height:24px"></div></div><div class="tabbar"><div class="on">${ico.book}My Recipes</div><div>${ico.globe}Public Feed</div><div>${ico.people}Groups</div><div>${ico.heart}Favorites</div></div></div>`;
   return h;
 }
@@ -1571,6 +1607,14 @@ const A = {
     if (S.eBack) return A.eReview();
     if (S.eq < E_SCREENS.length - 1) go(() => S.eq++, 'fwd');
     const nx = curId(); if (nx === 'ings') focusK('comp'); else if (nx === 'steps') focusK('compS');
+  },
+  railGo(b) {
+    const r = R(), t = E_SCREENS.indexOf(b.dataset.v);
+    for (let i = 0; i < t; i++) {
+      const g = gate(r, E_SCREENS[i]);
+      if (g) { go(() => { S.eq = i; S.eBack = false; }, i < S.eq ? 'back' : 'fwd'); if (i !== t) { S.err = { [g.k]: g.m }; renderPage(); } return; }
+    }
+    go(() => { S.eq = t; S.eBack = false; }, t < S.eq ? 'back' : 'fwd');
   },
   ePrev() { if (S.eq > 0) go(() => S.eq--, 'back'); },
   eReview() { go(() => { S.eq = E_SCREENS.indexOf('review'); S.eBack = false; }, 'back'); },

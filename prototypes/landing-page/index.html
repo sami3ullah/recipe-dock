@@ -13,6 +13,8 @@
     Round 3 (owner liked A3's story; wants more air on phone, less on desktop, and more variants): A3 retuned,
     plus A5 Big years, A6 Scrapbook, A7 Pinned stage, A8 Trail in the hero. The arrows cycle A3 and A5-A8;
     earlier rounds still open with ?v=.
+    Round 4: owner chose A6 Scrapbook. Hero now fills ~80% of the screen with its content a little above centre,
+    then a gap before the scrapbook; no Sign in link in the header (phone and desktop).
     A  Story scroll   - one long narrative: rescue it from paper, cook it step by step, pass it on.
     B  Front door     - one screen, no scroll: the tagline, a looping drawing and the Google button.
     C  Try it         - a real mini Cook Mode of Masala chai the visitor taps through before signing in.
@@ -383,6 +385,11 @@
   }
 
   /* A6 Scrapbook */
+  /* round 4: hero fills ~80% of the screen (header included), content sits a little above centre, then a gap */
+  .A6 .hdr { height: 64px; }
+  .A6 .jhero { min-height: calc(var(--fh, 100svh) * .8 - 64px); align-content: center; padding-top: 0; padding-bottom: 8%; }
+  .A6 .book { margin-top: 40px; }
+  @container (min-width: 760px) { .A6 .hdr { height: 72px; } .A6 .jhero { min-height: calc(var(--fh, 100svh) * .8 - 72px); padding-bottom: 6%; } .A6 .book { margin-top: 24px; } }
   .A6 .book { background: var(--sunken); padding: 48px 28px 24px; display: grid; gap: 8px; }
   .A6 .pg { display: grid; justify-items: center; gap: 16px; padding-bottom: 8px; }
   .A6 .pg .note { font: 700 30px/1.1 Caveat, cursive; color: var(--acc-text); text-align: center; }
@@ -732,7 +739,7 @@ const paperOnly = () => `<div class="paper"><div class="t">Nani's Karahi</div><d
 const draftCard = () => `<div class="rcard"><span class="eyebrow">Draft</span><h4>Nani's Chicken Karahi</h4><div class="muted">4 servings · 1 h</div>
     <ul><li>1 kg chicken</li><li>4 tomatoes, chopped</li><li><span><mark>2 tbsp</mark> ginger garlic paste</span></li></ul><div class="spots">${ic('sparkle')} 3 spots to check</div></div>`;
 const stack = () => `<div class="stack">${paperOnly()}${shotCook(3, 7, 'Fry the tomatoes until the oil separates.', 'Add the chicken and stir to coat.')}</div>`;
-const liteHdr = () => `<header class="hdr">${brand()}<button class="lnk" data-act="google">Sign in</button></header>`;
+const liteHdr = (signIn = true) => `<header class="hdr">${brand()}${signIn ? '<button class="lnk" data-act="google">Sign in</button>' : ''}</header>`;
 const H1 = `<h1>Every recipe has a story. <em>Keep it.</em></h1>`;
 const liteFoot = () => `<footer class="foot"><span>No ads. No tracking cookies.</span><span class="sp"></span><a>Privacy</a><a>Terms</a><a>Imprint</a></footer>`;
 
@@ -801,7 +808,7 @@ const ARROW = c => `<svg class="arrow ${c}" viewBox="0 0 60 56" fill="none" stro
 function vA6() {
   const s = STOPS();
   const pg = ([w, h, , a]) => `<div class="pg"><div class="note"><small>${w}</small>${h}</div><div class="art">${a}</div></div>`;
-  return `<div class="page pagelite A6">${liteHdr()}${jHero('One recipe, from a notebook page to the family table.')}
+  return `<div class="page pagelite A6">${liteHdr(false)}${jHero('One recipe, from a notebook page to the family table.')}
   <section class="book">${pg(s[0])}${ARROW('d')}${pg(s[1])}${ARROW('d')}${pg(s[2])}${ARROW('d')}${pg(s[3])}${ARROW('r')}${ARROW('dn')}${ARROW('l')}</section>
   ${jEnd()}${liteFoot()}</div>`;
 }
@@ -846,7 +853,7 @@ const V = {
 };
 const KEYS = ['A3', 'A5', 'A6', 'A7', 'A8']; // round 3; A, A1, A2, A4 (round 2) and B, C, D still open with ?v=
 const qs = new URLSearchParams(location.search);
-let cur = V[qs.get('v')] ? qs.get('v') : 'A3';
+let cur = V[qs.get('v')] ? qs.get('v') : 'A6';
 let theme = ['light', 'dark'].includes(qs.get('theme')) ? qs.get('theme') : 'auto';
 const isDark = () => theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
 

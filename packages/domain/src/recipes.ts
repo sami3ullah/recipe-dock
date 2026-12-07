@@ -274,7 +274,11 @@ export const linksToShare = Effect.fn("linksToShare")(function* (member: MemberI
   const found = new Map((yield* store.findMany(ids)).map((linked) => [linked.id, linked]))
   return ids.flatMap((linkedId) => {
     const linked = found.get(linkedId)
-    return linked !== undefined && linked.ownerId === member && !reachesAudienceOf(linked, recipe)
+    // Only Recipes the owner can open (so not Deleted ones) can be shared.
+    return linked !== undefined &&
+      linked.ownerId === member &&
+      recipeAccess(member, linked) === "full" &&
+      !reachesAudienceOf(linked, recipe)
       ? [linked]
       : []
   })

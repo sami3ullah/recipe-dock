@@ -4,11 +4,12 @@ import { defineConfig, devices } from "@playwright/test"
  * Seam 3: a few end-to-end journeys.
  *
  * Locally (default) Playwright starts the stack with `pnpm dev` (Alchemy dev,
- * local D1). Against a deployed Preview or `dev`, set E2E_BASE_URL plus
+ * local D1) on `RECIPE_DOCK_PORT` (default 5173). Against a deployed Preview or `dev`, set E2E_BASE_URL plus
  * TEST_SIGNIN_SECRET, and CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET to get
  * through Cloudflare Access.
  */
-const baseURL = process.env["E2E_BASE_URL"] ?? "http://localhost:5173"
+const baseURL =
+  process.env["E2E_BASE_URL"] ?? `http://localhost:${process.env["RECIPE_DOCK_PORT"] ?? "5173"}`
 const accessId = process.env["CF_ACCESS_CLIENT_ID"]
 const accessSecret = process.env["CF_ACCESS_CLIENT_SECRET"]
 

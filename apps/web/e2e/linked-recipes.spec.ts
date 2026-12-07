@@ -55,9 +55,11 @@ test("a Member links an Ingredient to a Recipe, shares it too, and cooks open it
   page,
 }) => {
   await signInAsNewMember(page.request, "Aisha Khan")
+  // Other runs' Public Recipes share the database, so this one has its own name.
+  const title = `Garam masala ${crypto.randomUUID().slice(0, 6)}`
   const masala = await publish(
     page.request,
-    await createDraft(page.request, recipe("Garam masala", [ingredient("cumin seeds")])),
+    await createDraft(page.request, recipe(title, [ingredient("cumin seeds")])),
     "private",
   )
   const karahi = await createDraft(
@@ -71,26 +73,30 @@ test("a Member links an Ingredient to a Recipe, shares it too, and cooks open it
   const sheet = page.getByRole("dialog", { name: "Edit ingredient" })
   await sheet.getByRole("button", { name: "Link a recipe" }).click()
   const picker = page.getByRole("dialog", { name: "Link a recipe" })
-  await picker.getByLabel("Find a recipe").fill("garam")
-  await picker.getByRole("button", { name: /Garam masala/ }).click()
-  await expect(sheet.getByText("How to make: Garam masala")).toBeVisible()
+  await picker.getByLabel("Find a recipe").fill(title.toLowerCase())
+  await picker.getByRole("button", { name: title }).click()
+  await expect(sheet.getByText(`How to make: ${title}`)).toBeVisible()
   await sheet.getByRole("button", { name: "Done" }).click()
-  await expect(page.getByRole("button", { name: /garam masala.*Garam masala/ })).toBeVisible()
+  await expect(
+    page.getByRole("button", { name: `garam masala How to make: ${title}` }),
+  ).toBeVisible()
 
   // Publishing publicly asks to share the private Garam masala too.
   await page.getByRole("button", { name: "Continue" }).click()
+  await expect(page.getByText("Step 5 of 6")).toBeVisible()
   await page.getByRole("button", { name: "Continue" }).click()
+  await expect(page.getByText("Last step")).toBeVisible()
   await page.getByRole("button", { name: "Skip for now" }).click()
   await page.getByRole("radio", { name: /Public/ }).check()
   await page.getByRole("button", { name: "Publish publicly" }).click()
   const prompt = page.getByRole("dialog", { name: "Share it too?" })
-  await expect(prompt.getByText("Garam masala")).toBeVisible()
+  await expect(prompt.getByText(title)).toBeVisible()
   await prompt.getByRole("button", { name: "Share it too" }).click()
 
   // The Recipe Overview: "How to make" opens it in a sheet with a way back.
   await expect(page.getByRole("heading", { level: 1, name: "Chicken karahi" })).toBeVisible()
   await page.getByRole("button", { name: "How to make garam masala" }).click()
-  const linked = page.getByRole("dialog", { name: "Garam masala" })
+  const linked = page.getByRole("dialog", { name: title })
   await expect(linked.getByText("cumin seeds")).toBeVisible()
   await linked.getByRole("button", { name: "Back to Chicken karahi" }).click()
   await expect(linked).toBeHidden()

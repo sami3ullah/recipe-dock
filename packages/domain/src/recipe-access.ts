@@ -45,7 +45,12 @@ export const linkedRecipeAccess = (
 ): LinkedRecipeAccess => {
   if (linked === null) return "plain"
   if (recipeAccess(viewer, linked) === "full") return "full"
-  return linked.ownerId === outer.ownerId && linked.state === "published" ? "notShared" : "plain"
+  // Only a Recipe its owner can still open (so not a Deleted one) is "not shared".
+  return linked.ownerId === outer.ownerId &&
+    linked.state === "published" &&
+    recipeAccess(linked.ownerId, linked) === "full"
+    ? "notShared"
+    : "plain"
 }
 
 /** How far each Visibility reaches. Groups (#39) sit between, by their own rule. */

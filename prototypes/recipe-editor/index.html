@@ -33,7 +33,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>PROTOTYPE - Recipe editor (round 4)</title>
+<title>PROTOTYPE - Recipe editor (round 5)</title>
 <style>
   :root {
     --bg: #faf6f0; --surface: #fff; --sunken: #f3ede5; --line: #efe7dc; --line-strong: #e2d6c7;
@@ -100,8 +100,6 @@
   .flabel i { font-style: normal; font-weight: 500; color: var(--faint); font-size: 13px; }
   .inp { display: block; width: 100%; border: 0; outline: none; background: var(--surface); border-radius: 16px; padding: 14px 16px; font-size: 16px; box-shadow: inset 0 0 0 1.5px var(--line-strong); transition: box-shadow .2s; }
   .inp:focus { box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 4px #b4471f1a; }
-  .inp.lg { font-weight: 600; }
-  .inp.lg::placeholder { font-weight: 400; }
   .inp.bad, .cin.bad, .sel.bad { box-shadow: inset 0 0 0 2px var(--bad) !important; }
   .err { display: flex; align-items: flex-start; gap: 6px; color: var(--bad); font-size: 14px; font-weight: 600; margin: 8px 2px 0; line-height: 1.35; }
   .err svg { margin-top: 1px; }
@@ -543,6 +541,38 @@
   #pbar .sep { width: 1px; height: 18px; background: #ffffff30; }
   #pbar .mn { display: none; }
   @media (max-width: 520px) { #pbar { bottom: auto; top: 4px; font-size: 12px; padding: 3px 5px; opacity: .92; } #pbar.min > :not(.mn) { display: none; } #pbar .mn { display: inline-block; } #toast { bottom: 100px; } }
+
+  /* ---- round 5 ---- */
+  svg.i.dots { stroke-width: 3.2; }
+  .err { font-weight: 550; }
+  .bigstep { display: flex; align-items: center; height: 60px; background: var(--surface); border-radius: 18px; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+  .bigstep button { width: 64px; height: 60px; display: grid; place-items: center; color: var(--ink); }
+  .bigstep button:disabled { color: var(--line-strong); }
+  .bigstep input { flex: 1; min-width: 0; border: 0; background: none; text-align: center; font-size: 24px; font-weight: 650; outline: none; padding: 0; }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .opt { height: 44px; padding: 0 16px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); font-size: 15.5px; color: var(--ink-2); transition: background .15s, color .15s; }
+  .opt.on { background: var(--accent); color: #fff; box-shadow: none; font-weight: 600; }
+  .grid6 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .grid6 .opt { padding: 0; font-variant-numeric: tabular-nums; }
+  .grid6.bad .opt:not(.on) { box-shadow: inset 0 0 0 1.5px var(--bad); }
+  .hrsin { margin-top: 10px; }
+  .flgp { padding: 2px 12px 12px; margin: 0 -12px; border-radius: 18px; background: var(--amber-bg); }
+  .del { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; flex: none; color: var(--bad); background: #b4372a12; transition: background .15s; }
+  .del:active { background: #b4372a26; }
+  .del.s { width: 34px; height: 34px; background: none; color: var(--muted); }
+  .del.s svg { width: 18px; height: 18px; }
+  .del.s:active { color: var(--bad); background: #b4372a12; }
+  .setrow .go, .drow .go { color: var(--muted); }
+  .slist { position: relative; }
+  .sitem { position: relative; }
+  .sitem .sli.dr { padding-right: 48px; }
+  .grip { position: absolute; top: 0; right: 0; bottom: 0; width: 46px; display: grid; place-items: center; color: var(--muted); touch-action: none; cursor: grab; border-radius: 0 18px 18px 0; }
+  .grip:active { color: var(--ink-2); }
+  .sitem.shift { transition: transform .22s var(--ease); }
+  .sitem.drag { z-index: 5; }
+  .sitem.drag .sli { box-shadow: 0 2px 6px #2a221c14, 0 18px 40px #2a221c26; transform: scale(1.02); }
+  .sitem.drag .grip { cursor: grabbing; color: var(--ink-2); }
+  .sitem.settle { transition: transform .18s var(--ease); }
 </style>
 </head>
 <body>
@@ -565,10 +595,10 @@ const UNIT_ALIAS = {};
  ['bunch', 'bunch bunches'], ['sprig', 'sprig sprigs'], ['handful', 'handful handfuls']]
   .forEach(([u, a]) => a.split(' ').forEach(w => (UNIT_ALIAS[w] = u)));
 UNIT_ALIAS['fl oz'] = 'fl oz';
-const HOURS = [...Array(25).keys()];
+const HOURS = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 24];
 const MINS = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
-const AMTS = [.25, 1 / 3, .5, 2 / 3, .75, 1, 1.25, 4 / 3, 1.5, 5 / 3, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30, 40, 50, 60, 75, 80, 100, 120, 125, 150, 175, 200, 250, 300, 350, 400, 450, 500, 600, 700, 750, 800, 900, 1000];
-const FRACS = [[0, ''], [.25, '¼'], [1 / 3, '⅓'], [.5, '½'], [2 / 3, '⅔'], [.75, '¾']];
+const AMTS = [.25, .5, .75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30, 40, 50, 60, 75, 80, 100, 120, 125, 150, 175, 200, 250, 300, 350, 400, 450, 500, 600, 700, 750, 800, 900, 1000];
+const FRACS = [[0, ''], [.25, '.25'], [.5, '.5'], [.75, '.75']];
 const NOUNS = ['servings', 'pieces', 'sandwiches', 'pizzas', 'jars', 'loaves', 'cups'];
 const SING = { servings: 'serving', pieces: 'piece', sandwiches: 'sandwich', pizzas: 'pizza', jars: 'jar', loaves: 'loaf', cups: 'cup', parathas: 'paratha' };
 const SUGGESTED_TAGS = ['breakfast', 'lunchbox', 'dinner', 'dessert', 'vegetarian', 'quick', 'baking', 'snack'];
@@ -595,9 +625,9 @@ const ico = {
   peopleS: sv('<circle cx="9" cy="8.5" r="3.2"/><path d="M3 20c.6-3.5 3-5.5 6-5.5s5.4 2 6 5.5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16.5 14.6c2.5.2 4.1 2 4.5 4.9"/>', 'sm'),
   globe: sv('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17"/>'), globeS: sv('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17"/>', 'sm'),
   lockS: sv('<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>', 'sm'),
-  chevR: sv('<path d="M9 6l6 6-6 6"/>', 'sm'), chevD: sv('<path d="M6 9l6 6 6-6"/>', 'sm'), chevU: sv('<path d="M6 15l6-6 6 6"/>', 'sm'), edit: sv('<path d="M4 20h4L19 9l-4-4L4 16z"/>', 'sm'),
+  chevR: sv('<path d="M9 6l6 6-6 6"/>'), chevD: sv('<path d="M6 9l6 6 6-6"/>', 'sm'), chevU: sv('<path d="M6 15l6-6 6 6"/>', 'sm'), edit: sv('<path d="M4 20h4L19 9l-4-4L4 16z"/>', 'sm'),
   link: sv('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
-  trash: sv('<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>'), doc: sv('<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/>', 'sm'),
+  trash: sv('<path d="M4.5 7h15M9.8 7V5.3c0-.5.4-.8.8-.8h2.8c.4 0 .8.3.8.8V7M6.6 7l.8 11.7c.1 1 .9 1.8 1.9 1.8h5.4c1 0 1.8-.8 1.9-1.8L17.4 7M10.2 11v5.6M13.8 11v5.6"/>'), grip: sv('<path d="M9 6.5h.01M15 6.5h.01M9 12h.01M15 12h.01M9 17.5h.01M15 17.5h.01"/>', 'dots'), minus: sv('<path d="M5 12h14"/>'), plusM: sv('<path d="M12 5v14M5 12h14"/>'), doc: sv('<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/>', 'sm'),
   up: sv('<path d="M12 19V5M6 11l6-6 6 6"/>'), down: sv('<path d="M12 5v14M6 13l6 6 6-6"/>'), list: sv('<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.1M4.5 12h.1M4.5 18h.1"/>'),
   pen: sv('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'), split: sv('<path d="M12 4v16M5 9l-3 3 3 3M19 9l3 3-3 3"/>'), basket: sv('<path d="M3 9h18l-2 11H5zM8 9l4-6 4 6"/>'),
   book: sv('<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20"/>'),
@@ -648,10 +678,6 @@ function coverInner(c) { return !c ? FOOD.plate : c.url ? `<img src="${c.url}" a
 
 function fmtOne(x) {
   if (x == null || isNaN(x)) return '';
-  const w = Math.floor(x + 1e-9), f = x - w;
-  if (f < .01) return String(w);
-  const m = FR.find(([v]) => Math.abs(v - f) < .02);
-  if (m) return (w ? w : '') + m[1];
   return String(+x.toFixed(2));
 }
 const fmtQ = it => it.q == null ? '' : fmtOne(it.q) + (it.q2 != null ? '-' + fmtOne(it.q2) : '');
@@ -764,7 +790,7 @@ function importedSandwich() {
   Object.assign(R, { title: 'Chicken Mayo Sandwiches', yieldN: 4, yieldNoun: 'sandwiches', time: 60, fromImport: true, tagSugg: ['sandwich', 'lunchbox', 'chicken'] });
   R.items = [ing(250, 'g', 'Chicken breast', { id: 'imp_chicken', note: 'boneless' }), ing(3, 'tbsp', 'Mayonnaise'), ing(2, 'tbsp', 'Plain yogurt', { id: 'imp_yogurt' }),
     ing(1.5, 'tsp', 'Lemon juice', { id: 'imp_lemon' }), ing(.25, 'tsp', 'Black pepper'), ing(null, '', 'Salt', { note: 'to taste' }), ing(8, 'slice', 'White bread'),
-    sec('For serving'), ing(null, '', 'Cucumber', { note: 'thinly sliced', optional: true })];
+    ing(null, '', 'Cucumber', { note: 'thinly sliced', optional: true })];
   R.steps = [
     stp('Boil the chicken in salted water for 15-20 minutes until fully cooked.'),
     stp('Let it cool, then shred it very finely.'),
@@ -826,7 +852,7 @@ const R = () => S.recipes.find(r => r.id === S.cur);
 const curId = () => E_SCREENS[S.eq];
 function resetNav() {
   const r = R();
-  S.flagOpen = null; S.pv = null; S.comp = ''; S.cq = '1'; S.cu = ''; S.compS = ''; S.eBack = false; S.nounOther = false; S.allIngs = false; S.allSteps = false; S.err = {}; S.showErr = false; S.inl = null; S.tagEdit = false;
+  S.flagOpen = null; S.pv = null; S.comp = ''; S.cq = '1'; S.cu = ''; S.compS = ''; S.eBack = false; S.nounOther = false; S.hrsMore = false; S.allIngs = false; S.allSteps = false; S.err = {}; S.showErr = false; S.inl = null; S.tagEdit = false;
   S.eq = r && (r.fromImport || r.status === 'published') ? E_SCREENS.indexOf('review') : 0;
 }
 function setupMode() {
@@ -861,7 +887,7 @@ const failing = r => checks(r).filter(c => !c.ok);
 function gate(r, id) {
   const G = (k, m) => ({ k, m });
   if (id === 'name') { const t = r.title.trim(); return !t ? G('title', 'Give your recipe a name') : t.length > 80 ? G('title', 'Keep the name under 80 characters') : r.desc.length > 200 ? G('desc', 'Keep the description under 200 characters') : null; }
-  if (id === 'yield') return !(r.yieldN >= 1 && r.yieldN <= 99) ? G('yield', 'Pick a number from 1 to 99') : !r.yieldNoun.trim() ? G('yield', 'Say what you are counting, e.g. bowls') : null;
+  if (id === 'yield') return !(r.yieldN >= 1 && r.yieldN <= 99) ? G('yield', 'Pick a number from 1 to 99') : !r.yieldNoun.trim() ? G('yield', 'Say what you are counting') : null;
   if (id === 'time') return r.time ? null : G('time', 'Pick how long it takes');
   if (id === 'ings') { const { ings } = liveOf(r); return !ings.length ? G('ings', 'Add at least one ingredient') : ings.some(i => !i.name.trim()) ? G('ings', 'An ingredient has no name') : null; }
   if (id === 'steps') { const { steps } = liveOf(r), li = r.steps.findIndex(s => s.text.trim().length > 250); return !steps.length ? G('steps', 'Add at least one step') : li >= 0 ? G('t:' + r.steps[li].id, `Step ${li + 1} is too long`) : null; }
@@ -967,7 +993,7 @@ function editor() {
 const head = (h, p) => `<div class="eq"><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div>`;
 const flagUI = k => isFlag(k) ? (S.flagOpen === k ? fcallBody(k) : `<div style="margin-top:14px"><button class="ftag" style="font-size:13px;padding:6px 12px" data-a="flagToggle" data-key="${k}">${ico.flag} The import guessed this. Check it</button></div>`) : '';
 /* an error shows only after Continue or Publish was pressed, right under the thing that is wrong */
-const errLine = m => m ? `<div class="err">${ico.alert}<span>${esc(m)}</span></div>` : '';
+const errLine = m => m ? `<div class="err"><span>${esc(m)}</span></div>` : '';
 const errOf = k => S.err[k] || '';
 /* a native select dressed as a field: the phone shows its own picker wheel */
 const selBox = (cap, val, select, cls = '') => `<label class="sel ${cls}">${cap ? `<span class="cap">${cap}</span>` : ''}<span class="val">${val}</span>${ico.chevD}${select}</label>`;
@@ -984,7 +1010,7 @@ function amtControls(ctx, q, u, auto = {}) {
   if (S.variant === 'E1b') {
     const { w, f } = splitQ(q), fl = FRACS.find(([v]) => v === f)[1];
     return `<div class="amts b"><div class="stepper ${auto.q ? 'auto' : ''}"><button data-a="astep" data-ctx="${ctx}" data-d="-1" data-keep aria-label="Less">−</button><input data-k="aw:${ctx}" data-in="awhole" data-ctx="${ctx}" inputmode="numeric" value="${q == null ? '' : w}" placeholder="0" aria-label="Whole number"><button data-a="astep" data-ctx="${ctx}" data-d="1" data-keep aria-label="More">+</button></div>
-      ${selBox('Fraction', f ? fl : 'none', `<select data-ch="frac" data-ctx="${ctx}" aria-label="Fraction">${FRACS.map(([v, l]) => `<option value="${v}" ${v === f ? 'selected' : ''}>${v ? l : 'none'}</option>`).join('')}</select>`, `f ${auto.q ? 'auto' : ''}`)}${unit}</div>`;
+      ${selBox('Decimal', f ? fl : 'none', `<select data-ch="frac" data-ctx="${ctx}" aria-label="Decimal">${FRACS.map(([v, l]) => `<option value="${v}" ${v === f ? 'selected' : ''}>${v ? l : 'none'}</option>`).join('')}</select>`, `f ${auto.q ? 'auto' : ''}`)}${unit}</div>`;
   }
   return `<div class="amts">${selBox('Amount', q == null ? 'none' : fmtOne(q), `<select data-ch="amt" data-ctx="${ctx}" aria-label="Amount">${amtOptions(q)}</select>`, `a ${auto.q ? 'auto' : ''}`)}${unit}</div>`;
 }
@@ -993,7 +1019,7 @@ function amtControls(ctx, q, u, auto = {}) {
 function scrName(r) {
   return head('Name and describe it') + `
     <div class="field" data-j="title"><div class="flabel">Recipe name</div>
-      <input class="inp lg ${errOf('title') ? 'bad' : ''}" data-k="title" data-in="title" value="${esc(r.title)}" placeholder="e.g. Chicken mayo sandwiches" maxlength="120" enterkeyhint="next" autocapitalize="sentences">
+      <input class="inp lg ${errOf('title') ? 'bad' : ''}" data-k="title" data-in="title" value="${esc(r.title)}" placeholder="Chicken mayo sandwiches" maxlength="120" enterkeyhint="next" autocapitalize="sentences">
       ${errLine(errOf('title'))}${slot('tcnt', null, 'div', 'fcnt')}</div>
     <div class="field" data-j="desc"><div class="flabel">Description <i>optional</i></div>
       <textarea class="inp ag ${errOf('desc') ? 'bad' : ''}" rows="3" data-k="desc" data-in="desc" maxlength="260" placeholder="Where it comes from, how it tastes, when you make it">${esc(r.desc)}</textarea>
@@ -1001,21 +1027,21 @@ function scrName(r) {
 }
 function scrYield(r) {
   const n = r.yieldN || 1, other = S.nounOther || !NOUNS.includes(r.yieldNoun);
-  const sel = `<select data-ch="noun" aria-label="What you are counting">${NOUNS.map(w => `<option value="${w}" ${!other && r.yieldNoun === w ? 'selected' : ''}>${nounFor(n, w)}</option>`).join('')}<option value="__other" ${other ? 'selected' : ''}>Something else…</option></select>`;
-  return head('How many servings or pieces does it make?', 'Write the ingredient amounts for this many.') + `
-    <div class="pair ${isFlag('yield') ? 'flgp' : ''}" data-j="yield">
-      <div><div class="flabel">How many</div><div class="stepper lg"><button data-a="yd" data-d="-1" ${n <= 1 ? 'disabled' : ''} aria-label="Fewer">−</button>
-        <input inputmode="numeric" data-k="yieldN" data-in="yieldN" data-fk="yield" value="${r.yieldN ?? ''}" aria-label="How many"><button data-a="yd" data-d="1" aria-label="More">+</button></div></div>
-      <div><div class="flabel">Of what</div>${selBox('', other ? 'something else' : esc(nounFor(n, r.yieldNoun)), sel, 'big')}</div></div>
-    ${other ? `<div class="field"><div class="flabel">What are you counting?</div><input class="inp ${errOf('yield') ? 'bad' : ''}" data-k="ynoun" data-in="yieldNoun" data-fk="yield" value="${esc(NOUNS.includes(r.yieldNoun) ? '' : r.yieldNoun)}" placeholder="e.g. parathas, bowls, cookies" maxlength="30"></div>` : ''}
+  return head('How many servings or pieces does it make?') + `
+    <div class="${isFlag('yield') ? 'flgp' : ''}" data-j="yield">
+      <div class="field"><div class="flabel">How many</div><div class="bigstep"><button data-a="yd" data-d="-1" ${n <= 1 ? 'disabled' : ''} aria-label="Fewer">${ico.minus}</button>
+        <input inputmode="numeric" data-k="yieldN" data-in="yieldN" data-fk="yield" value="${r.yieldN ?? ''}" aria-label="How many"><button data-a="yd" data-d="1" aria-label="More">${ico.plusM}</button></div></div>
+      <div class="field"><div class="flabel">Of what</div><div class="opts">${NOUNS.map(w => `<button class="opt ${!other && r.yieldNoun === w ? 'on' : ''}" data-a="noun" data-v="${w}">${nounFor(n, w)}</button>`).join('')}<button class="opt ${other ? 'on' : ''}" data-a="noun" data-v="__other">Something else</button></div></div></div>
+    ${other ? `<div class="field"><div class="flabel">What are you counting?</div><input class="inp ${errOf('yield') ? 'bad' : ''}" data-k="ynoun" data-in="yieldNoun" data-fk="yield" value="${esc(NOUNS.includes(r.yieldNoun) ? '' : r.yieldNoun)}" placeholder="Parathas, bowls, cookies" maxlength="30"></div>` : ''}
     ${errLine(errOf('yield'))}${flagUI('yield')}`;
 }
 function scrTime(r) {
-  const t = r.time || 0, h = Math.floor(t / 60), m = t % 60;
-  return head('How long does it take?', 'From start to finish, including cooking, chilling and resting.') + `
-    <div class="pair time-pair ${isFlag('time') ? 'flgp' : ''}" data-j="time">
-      <div><div class="flabel">Hours</div>${selBox('', h + ' h', `<select data-ch="hrs" aria-label="Hours">${HOURS.map(v => `<option value="${v}" ${v === h ? 'selected' : ''}>${v} h</option>`).join('')}</select>`, `big ${errOf('time') ? 'bad' : ''}`)}</div>
-      <div><div class="flabel">Minutes</div>${selBox('', m + ' min', `<select data-ch="mins" aria-label="Minutes">${MINS.map(v => `<option value="${v}" ${v === m ? 'selected' : ''}>${v} min</option>`).join('')}</select>`, `big ${errOf('time') ? 'bad' : ''}`)}</div></div>
+  const t = r.time || 0, h = Math.floor(t / 60), m = t % 60, more = S.hrsMore || !HOURS.includes(h), bad = errOf('time') ? 'bad' : '';
+  return head('How long does it take?') + `
+    <div class="${isFlag('time') ? 'flgp' : ''}" data-j="time">
+      <div class="field"><div class="flabel">Hours</div><div class="grid6 ${bad}">${HOURS.map(v => `<button class="opt ${!more && v === h ? 'on' : ''}" data-a="hrs" data-v="${v}">${v}</button>`).join('')}<button class="opt ${more ? 'on' : ''}" data-a="hrs" data-v="more">More</button></div>
+        ${more ? `<input class="inp hrsin" inputmode="numeric" data-k="hrsin" data-in="hrsin" data-fk="time" value="${h || ''}" placeholder="Hours" aria-label="Hours">` : ''}</div>
+      <div class="field"><div class="flabel">Minutes</div><div class="grid6 ${bad}">${MINS.map(v => `<button class="opt ${v === m ? 'on' : ''}" data-a="mins" data-v="${v}">${v}</button>`).join('')}</div></div></div>
     ${errLine(errOf('time'))}${flagUI('time')}`;
 }
 function ingSub(it) { return [it.note ? esc(it.note) : '', it.optional ? 'optional' : '', it.link ? '↗ ' + esc(it.link) : ''].filter(Boolean).join(' · '); }
@@ -1031,7 +1057,7 @@ function scrIngs(r) {
     h += `<button class="irow ${isFlag(k) ? 'flg' : ''} ${S.newId === it.id ? 'enter' : ''}" data-a="eing" data-id="${it.id}" data-j="${k}">
       <span class="t">${a ? esc(a) + ' ' : ''}${esc(it.name) || '<span style="color:var(--bad)">No name</span>'}${sub ? `<small>${sub}</small>` : ''}</span>${isFlag(k) ? '<span class="ftag">Check</span>' : ''}</button>`;
   });
-  return h + `</div><button class="lbtn" data-a="addSec">${ico.plus} Add a heading, like "For the sauce"</button>`;
+  return h + `</div>`;
 }
 function scrSteps(r) {
   const list = r.steps.filter(s => s.text.trim() || S.inl === s.id);
@@ -1041,9 +1067,9 @@ function scrSteps(r) {
   list.forEach(st => {
     if (S.variant === 'E1c' && S.inl === st.id) { h += inlEditor('step', st); return; }
     const k = 't:' + st.id, n = st.text.trim().length;
-    h += `<button class="sli ${isFlag(k) ? 'flg' : ''} ${S.newId === st.id ? 'enter' : ''} ${n > 250 ? 'bad' : ''}" data-a="estep" data-id="${st.id}" data-j="${k}"><span class="num">${r.steps.indexOf(st) + 1}</span>
+    h += `<div class="sitem ${S.newId === st.id ? 'enter' : ''}" data-sid="${st.id}"><button class="sli ${isFlag(k) ? 'flg' : ''} ${n > 250 ? 'bad' : ''} ${list.length > 1 ? 'dr' : ''}" data-a="estep" data-id="${st.id}" data-j="${k}"><span class="num">${r.steps.indexOf(st) + 1}</span>
       <span class="tx">${esc(st.text)}${st.tips.map(t => `<span class="stip ${t.warn ? 'warn' : ''}">${t.warn ? ico.warn : ico.bulb}${esc(t.text)}</span>`).join('')}
-      ${n > 250 ? errLine(`Too long (${n}/250). Tap to split it into two steps.`) : ''}</span>${isFlag(k) ? '<span class="ftag">Check</span>' : ''}</button>`;
+      ${n > 250 ? errLine(`Too long (${n}/250). Tap to split it into two steps.`) : ''}</span>${isFlag(k) ? '<span class="ftag">Check</span>' : ''}</button>${list.length > 1 ? `<span class="grip" data-drag="${st.id}" role="button" aria-label="Drag to move step ${r.steps.indexOf(st) + 1}">${ico.grip}</span>` : ''}</div>`;
   });
   h += `</div><div class="sect" data-j="rtips"><div class="sh"><b>Tips for the whole recipe</b><i>optional</i></div>${tipsEditor('recipe', r.tips)}</div>`;
   return h;
@@ -1052,7 +1078,7 @@ function tipsEditor(owner, list) {
   return `<div class="tips">${list.map(t => `<div class="tiprow ${t.warn ? 'warn' : ''} ${S.newId === t.id ? 'enter' : ''}">
       <button class="tk" data-a="tipkind" data-owner="${owner}" data-id="${t.id}" title="${t.warn ? 'Warning. Tap to make it a Tip' : 'Tip. Tap to make it a Warning'}">${t.warn ? ico.warn : ico.bulb}</button>
       <textarea class="ag" rows="1" maxlength="200" data-k="P:${t.id}" data-in="tip" data-owner="${owner}" data-id="${t.id}" placeholder="${t.warn ? 'A mistake that spoils it' : 'Your tip'}">${esc(t.text)}</textarea>
-      <button class="x" data-a="deltip" data-owner="${owner}" data-id="${t.id}" aria-label="Remove">${ico.close}</button></div>`).join('')}
+      <button class="del s" data-a="deltip" data-owner="${owner}" data-id="${t.id}" aria-label="Delete">${ico.trash}</button></div>`).join('')}
     <div class="tipadd"><button class="mini" data-a="addtip" data-owner="${owner}" data-warn="0">${ico.plus} Tip</button><button class="mini" data-a="addtip" data-owner="${owner}" data-warn="1">${ico.plus} Warning</button></div></div>`;
 }
 function scrExtras(r) {
@@ -1073,7 +1099,7 @@ const RJ = { title: 'rv:top', yield: 'rv:top', time: 'rv:top', ings: 'rv:ings', 
 const jOf = (c, r) => c.id === 'limits' ? (r.desc.length > 200 ? 'rv:top' : 'rv:ings') : RJ[c.id];
 function scrReview(r) {
   const { ings, steps } = liveOf(r), pub = r.status === 'published', fl = openFlags(r);
-  const errs = S.showErr ? failing(r) : [], E = j => errs.filter(c => jOf(c, r) === j).map(c => c.id === 'orig' ? errLine(c.bad) : `<button class="err" data-a="jump" data-t="${c.target}">${ico.alert}<span>${esc(c.bad)}</span><span class="fx">Fix</span></button>`).join('');
+  const errs = S.showErr ? failing(r) : [], E = j => errs.filter(c => jOf(c, r) === j).map(c => c.id === 'orig' ? errLine(c.bad) : `<button class="err" data-a="jump" data-t="${c.target}"><span>${esc(c.bad)}</span><span class="fx">Fix</span></button>`).join('');
   const flt = loc => fl.filter(k => locOf(k) === loc).length;
   let h = head(pub ? 'Your recipe' : r.fromImport ? 'Check your import' : 'Look it over');
   const pc = r.cover ? `<label class="pc" style="${coverBg(r.cover)}">${coverInner(r.cover)}<span class="chg">${ico.camS} Change</span><input type="file" accept="image/*" data-ch="cover"></label>`
@@ -1114,7 +1140,7 @@ function ingFields(it) {
   return (isFlag(k) ? fcallBody(k, false) : '') + `
     <div class="field"><div class="flabel">Ingredient</div><input class="inp" data-k="iname" data-in="bn" data-fk="${k}" data-id="${it.id}" value="${esc(it.name)}" autocapitalize="sentences"></div>
     <div class="field">${amtControls(it.id, it.q, it.u)}</div>
-    <div class="field"><div class="flabel">Note <i>optional</i></div><input class="inp" data-k="inote" data-in="bnote" data-id="${it.id}" value="${esc(it.note)}" placeholder="e.g. finely chopped" maxlength="80"></div>
+    <div class="field"><div class="flabel">Note <i>optional</i></div><input class="inp" data-k="inote" data-in="bnote" data-id="${it.id}" value="${esc(it.note)}" placeholder="Finely chopped" maxlength="80"></div>
     <div class="setlist"><button class="setrow" data-a="toggleOpt" data-id="${it.id}"><span class="t">Optional<small>People can leave it out</small></span><span class="switch ${it.optional ? 'on' : ''}"></span></button>
       <button class="setrow" data-a="linkSheet" data-id="${it.id}"><span class="t">${it.link ? esc(it.link) : 'Link a recipe for it'}<small>${it.link ? 'Shows how to make it' : 'If you make it yourself, like a sauce'}</small></span><span class="go">${ico.chevR}</span></button></div>`;
 }
@@ -1127,12 +1153,10 @@ function stepFields(st) {
     <div class="field"><div class="flabel">Tips for this step <i>optional</i></div>${tipsEditor(st.id, st.tips)}</div>`;
 }
 function stepTools(st) {
-  const r = R(), i = r.steps.indexOf(st);
-  return `<button class="ib" data-a="moveStep" data-id="${st.id}" data-d="-1" ${i > 0 ? '' : 'disabled'} aria-label="Move up">${ico.up}</button><button class="ib" data-a="moveStep" data-id="${st.id}" data-d="1" ${i < r.steps.length - 1 ? '' : 'disabled'} aria-label="Move down">${ico.down}</button>
-    <button class="ib red" data-a="delStep" data-id="${st.id}" aria-label="Delete step">${ico.trash}</button>`;
+  return `<button class="del" data-a="delStep" data-id="${st.id}" aria-label="Delete step">${ico.trash}</button>`;
 }
 function inlEditor(kind, x) {
-  if (kind === 'ing') return `<div class="inl" data-j="i:${x.id}">${ingFields(x)}<div class="inlf"><button class="ib red" data-a="delItem" data-id="${x.id}" aria-label="Delete">${ico.trash}</button><span class="sp"></span><button class="donebtn" data-a="inlDone">Done</button></div></div>`;
+  if (kind === 'ing') return `<div class="inl" data-j="i:${x.id}">${ingFields(x)}<div class="inlf"><button class="del" data-a="delItem" data-id="${x.id}" aria-label="Delete ingredient">${ico.trash}</button><span class="sp"></span><button class="donebtn" data-a="inlDone">Done</button></div></div>`;
   return `<div class="inl" data-j="t:${x.id}"><div class="inlh"><span class="num">${R().steps.indexOf(x) + 1}</span><span class="sp"></span>${stepTools(x)}</div>${stepFields(x)}<div class="inlf"><span class="sp"></span><button class="donebtn" data-a="inlDone">Done</button></div></div>`;
 }
 
@@ -1140,7 +1164,7 @@ function inlEditor(kind, x) {
 function composerIngs() {
   const e = compEff();
   return `<div class="composer" data-j="comp">${errLine(errOf('ings'))}${amtControls('c', e.q, e.u, { q: e.autoQ, u: e.autoU })}
-    <div class="crow"><input class="cin ${errOf('ings') ? 'bad' : ''}" data-k="comp" data-in="comp" value="${esc(S.comp)}" placeholder="Ingredient, e.g. chicken breast" enterkeyhint="send" autocapitalize="sentences" autocomplete="off">
+    <div class="crow"><input class="cin ${errOf('ings') ? 'bad' : ''}" data-k="comp" data-in="comp" value="${esc(S.comp)}" placeholder="Add an ingredient" enterkeyhint="send" autocapitalize="sentences" autocomplete="off">
     <button class="cadd off" data-a="compAdd" data-keep aria-label="Add">${ico.plusB}</button></div>${slot('nav', null, 'div', 'nav')}</div>`;
 }
 function composerSteps() {
@@ -1150,7 +1174,6 @@ function composerSteps() {
 /* what the ingredient composer would add right now: typed "250 g" wins over the controls */
 function compEff() {
   const p = parseLine(S.comp);
-  if (p.kind === 'section') return { section: true, name: p.name, q: null, u: '' };
   const c = parseQtyOnly(S.cq);
   let q = p.q != null ? p.q : c.ok ? c.q : null, q2 = p.q != null ? p.q2 : c.ok ? c.q2 : null;
   if (p.q == null && /to taste|as needed/i.test(p.note) && S.cq === '1') { q = null; q2 = null; }
@@ -1222,7 +1245,7 @@ function overlay() {
   switch (sh.t) {
     case 'ing': {
       const it = ingById(r, sh.id); if (!it) return '';
-      return wrap(`<div class="shh"><h2>${it.kind === 'section' ? 'Edit heading' : 'Edit ingredient'}</h2><button class="ib red" data-a="delItem" data-id="${it.id}" aria-label="Delete">${ico.trash}</button></div>`
+      return wrap(`<div class="shh"><h2>${it.kind === 'section' ? 'Edit heading' : 'Edit ingredient'}</h2><button class="del" data-a="delItem" data-id="${it.id}" aria-label="Delete ingredient">${ico.trash}</button></div>`
         + ingFields(it) + `<div class="btns"><button class="pri" data-a="close">Done</button></div>`);
     }
     case 'step': {
@@ -1317,6 +1340,7 @@ const I = {
   step(el) { R().steps.find(s => s.id === el.dataset.id).text = el.value.replace(/\n/g, ' '); },
   bn(el) { ingById(R(), el.dataset.id).name = el.value; },
   bnote(el) { ingById(R(), el.dataset.id).note = el.value; },
+  hrsin(el) { const r = R(), v = parseInt(el.value, 10); r.time = Math.min(99, isNaN(v) ? 0 : v) * 60 + (r.time || 0) % 60; },
   secname(el) { ingById(R(), el.dataset.id).name = el.value; },
   awhole(el) { const it = ingById(R(), el.dataset.ctx), w = parseInt(el.value, 10), f = splitQ(it.q).f, q = (isNaN(w) ? 0 : w) + f; it.q = q < 1e-6 ? null : q; it.q2 = null; },
   tip(el) { tipList(el.dataset.owner).find(x => x.id === el.dataset.id).text = el.value.replace(/\n/g, ' '); },
@@ -1326,9 +1350,6 @@ const CH = {
   amt(el) { setCtx(el.dataset.ctx, el.value === '' ? null : +el.value); },
   frac(el) { const c = el.dataset.ctx, q = ctxQ(c); setCtx(c, splitQ(q).w + +el.value); },
   unit(el) { setCtx(el.dataset.ctx, undefined, el.value); },
-  noun(el) { const r = R(); if (el.value === '__other') { S.nounOther = true; if (NOUNS.includes(r.yieldNoun)) r.yieldNoun = ''; changed(); renderPage(); focusK('ynoun'); return; } S.nounOther = false; r.yieldNoun = el.value; delete S.err.yield; resolveF('yield'); changed(); renderPage(); },
-  hrs(el) { const r = R(); r.time = +el.value * 60 + (r.time || 0) % 60; delete S.err.time; resolveF('time'); changed(); renderPage(); },
-  mins(el) { const r = R(); r.time = Math.floor((r.time || 0) / 60) * 60 + +el.value; delete S.err.time; resolveF('time'); changed(); renderPage(); },
 };
 const ERRK = { title: () => 'title', desc: () => 'desc', yieldN: () => 'yield', yieldNoun: () => 'yield', comp: () => 'ings', compS: () => 'steps', step: el => 't:' + el.dataset.id };
 function clearErr(el) { const f = ERRK[el.dataset.in], k = f && f(el); if (k && S.err[k]) { delete S.err[k]; return true; } return false; }
@@ -1365,7 +1386,7 @@ document.addEventListener('paste', e => {
   e.preventDefault();
   const r = R();
   if (kind === 'comp') {
-    const made = lines.map(l => { const p = parseLine(l.replace(/^[-•*·]\s*/, '')); return p.kind === 'section' ? sec(p.name) : Object.assign(ing(null, '', ''), p); });
+    const made = lines.map(l => { const p = parseLine(l.replace(/^[-•*·]\s*/, '')); return p.kind === 'section' ? null : Object.assign(ing(null, '', ''), p); }).filter(Boolean);
     r.items.push(...made); S.comp = ''; changed(); renderPage(); toast(`${made.length} ingredients added`);
   } else {
     const made = lines.map(l => stp(l.replace(/^(step\s*)?\d+[.):]\s*/i, '').replace(/^[-•*·]\s*/, '')));
@@ -1489,6 +1510,9 @@ const A = {
   },
   staleLoad() { S.stale = false; S.sheet = null; R().dirty = false; render(); toast('Loaded the latest version'); },
   staleKeep() { S.stale = false; S.sheet = null; R().dirty = false; render(); toast('Saved your version'); },
+  noun(b) { const r = R(), v = b.dataset.v; if (v === '__other') { S.nounOther = true; if (NOUNS.includes(r.yieldNoun)) r.yieldNoun = ''; changed(); renderPage(); focusK('ynoun'); return; } S.nounOther = false; r.yieldNoun = v; delete S.err.yield; resolveF('yield'); changed(); renderPage(); },
+  hrs(b) { const r = R(), v = b.dataset.v, m = (r.time || 0) % 60; if (v === 'more') { S.hrsMore = true; renderPage(); focusK('hrsin'); return; } S.hrsMore = false; r.time = +v * 60 + m; delete S.err.time; resolveF('time'); changed(); renderPage(); },
+  mins(b) { const r = R(); r.time = Math.floor((r.time || 0) / 60) * 60 + +b.dataset.v; delete S.err.time; resolveF('time'); changed(); renderPage(); },
   yd(b) { const r = R(); r.yieldN = Math.max(1, Math.min(99, (r.yieldN || 1) + +b.dataset.d)); delete S.err.yield; resolveF('yield'); changed(); renderPage(); },
   tag(b) { const r = R(); if (!r.tags.includes(b.dataset.v) && r.tags.length < 10) r.tags.push(b.dataset.v); changed(); renderPage(); },
   tagNew() { S.tagEdit = true; renderPage(); focusK('tagin'); },
@@ -1600,6 +1624,46 @@ document.addEventListener('keydown', e => {
 
 setupMode(); setUrl(); render();
 if (innerWidth < 521) $('#pbar').classList.add('min');
+
+/* ---- round 5: drag a step by its handle to move it ---- */
+let DR = null;
+document.addEventListener('pointerdown', e => {
+  const g = e.target.closest('[data-drag]'); if (!g) return;
+  e.preventDefault();
+  const list = g.closest('.slist'), items = [...list.querySelectorAll('.sitem')], el = g.closest('.sitem'), sc = list.closest('[data-scroll]');
+  DR = { items, el, sc, st0: sc.scrollTop, y0: e.clientY, y: e.clientY, from: items.indexOf(el), to: items.indexOf(el), rects: items.map(x => x.getBoundingClientRect()) };
+  DR.h = DR.rects[DR.from].height + 10;
+  try { g.setPointerCapture(e.pointerId); } catch (_) {} el.classList.add('drag'); items.forEach(x => x !== el && x.classList.add('shift'));
+  navigator.vibrate?.(8);
+  const tick = () => { if (!DR) return; const r = sc.getBoundingClientRect(); if (DR.y < r.top + 70) sc.scrollTop -= 8; else if (DR.y > r.bottom - 150) sc.scrollTop += 8; dragMove(); requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+});
+function dragMove() {
+  const d = DR, dy = d.y - d.y0 + (d.sc.scrollTop - d.st0), r0 = d.rects[d.from], mid = r0.top + r0.height / 2 + dy;
+  d.el.style.transform = `translateY(${dy}px)`;
+  let to = d.from;
+  d.items.forEach((x, i) => {
+    if (i === d.from) return;
+    const m = d.rects[i].top + d.rects[i].height / 2;
+    let t = 0;
+    if (i < d.from && mid < m) { t = d.h; to--; }
+    if (i > d.from && mid > m) { t = -d.h; to++; }
+    x.style.transform = t ? `translateY(${t}px)` : '';
+  });
+  if (to !== d.to) navigator.vibrate?.(5);
+  d.to = to;
+}
+document.addEventListener('pointermove', e => { if (DR) { DR.y = e.clientY; dragMove(); } });
+const dragEnd = () => {
+  if (!DR) return; const d = DR; DR = null;
+  if (d.to === d.from) { d.el.classList.add('settle'); d.el.style.transform = ''; d.items.forEach(x => (x.style.transform = '')); setTimeout(() => rr(), 180); return; }
+  const r = R(), ids = d.items.map(x => x.dataset.sid), [m] = ids.splice(d.from, 1); ids.splice(d.to, 0, m);
+  const rest = r.steps.filter(x => !ids.includes(x.id));
+  r.steps = ids.map(id => r.steps.find(x => x.id === id)).concat(rest);
+  changed(); rr();
+};
+document.addEventListener('pointerup', dragEnd);
+document.addEventListener('pointercancel', dragEnd);
 </script>
 </body>
 </html>

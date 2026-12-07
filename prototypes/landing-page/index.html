@@ -18,6 +18,8 @@
     Round 5: A6 footer removed; hero spaced out (bigger headline, more room around the line and button).
     Round 6: a light background behind A6's hero, three options on ?bg= (Background button in the bar):
     doodles (faint technique drawings round the edges, default), notebook (ruled lines, margin, punch holes), glow.
+    Round 7: owner liked doodles only, wanted them more visible and more variants: ?bg=scattered (default,
+    stronger), wallpaper, ring, corners, stickers, floating.
     A  Story scroll   - one long narrative: rescue it from paper, cook it step by step, pass it on.
     B  Front door     - one screen, no scroll: the tagline, a looping drawing and the Google button.
     C  Try it         - a real mini Cook Mode of Masala chai the visitor taps through before signing in.
@@ -476,6 +478,20 @@
     .bgart.glow .big { width: 900px; bottom: -22%; }
   }
 
+  /* round 7: doodle backgrounds only, more visible; six arrangements */
+  .bgart .dd { width: calc(var(--w) * var(--k, .8)); opacity: .5; }
+  .lp.dark .bgart .dd { opacity: .4; }
+  .bgart .dd svg.d { --d-w: 2.8; }
+  .bgart.wallpaper .dd { opacity: .32; } .lp.dark .bgart.wallpaper .dd { opacity: .26; }
+  .bgart.wallpaper { -webkit-mask-image: radial-gradient(ellipse 52% 46% at 50% 50%, transparent 35%, #000 80%); mask-image: radial-gradient(ellipse 52% 46% at 50% 50%, transparent 35%, #000 80%); }
+  .bgart.stickers .dd { opacity: 1; border-radius: 50%; background: var(--tint); padding: 12px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--tint) 45%, transparent); }
+  .bgart.stickers .dd svg.d { opacity: .85; }
+  .bgart.stickers .dd:nth-child(even) { color: var(--ember); }
+  .bgart.floating .dd { top: auto !important; bottom: -90px; animation: floatup var(--t, 14s) linear infinite; animation-delay: var(--dl, 0s); opacity: 0; }
+  @keyframes floatup { 0% { transform: translate(-50%, 0) rotate(var(--r)); opacity: 0; } 12% { opacity: .5; } 80% { opacity: .42; } 100% { transform: translate(-50%, calc(-1 * var(--fh, 800px))) rotate(calc(var(--r) + 25deg)); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .bgart.floating .dd { animation: none; opacity: .3; bottom: auto; top: var(--y) !important; } }
+  @container (min-width: 760px) { .bgart .dd { --k: 1; opacity: .46; } .lp.dark .bgart .dd { opacity: .36; } .bgart.wallpaper .dd { opacity: .3; } .lp.dark .bgart.wallpaper .dd { opacity: .24; } .bgart.stickers .dd { opacity: 1; padding: 16px; } }
+
   /* ---------- drawings ---------- */
   svg.d { overflow: visible; fill: none; stroke: currentColor; stroke-width: var(--d-w, 2.2); stroke-linecap: round; stroke-linejoin: round; }
   svg.d .b { fill: color-mix(in srgb, currentColor 16%, transparent); }
@@ -871,19 +887,32 @@ function syncStories(sc) {
   });
 }
 
-/* round 6: hero backgrounds */
-const BGS = ['doodles', 'notebook', 'glow'];
-let bg = BGS.find(b => b === new URLSearchParams(location.search).get('bg')) || 'doodles';
+/* round 7: doodle backgrounds, six arrangements */
+const BGS = ['scattered', 'wallpaper', 'ring', 'corners', 'stickers', 'floating'];
+let bg = BGS.find(b => b === new URLSearchParams(location.search).get('bg')) || 'scattered';
 // [drawing, x%, y%, width px, rotation, desktop only]
-const DOODLES = [
-  ['pot', 12, 13, 92, -8], ['knife', 86, 11, 96, 10], ['bowl', 10, 88, 100, 6], ['pan', 88, 89, 104, -10], ['sprinkle', 52, 96, 80, 0],
-  ['roll', 7, 46, 120, -6, 1], ['oven', 92, 44, 104, 8, 1], ['grate', 24, 24, 74, 12, 1], ['pour', 76, 25, 92, -12, 1],
-  ['blend', 22, 72, 78, -10, 1], ['fridge', 79, 70, 72, 6, 1], ['plate', 38, 8, 84, 0, 1], ['wait', 63, 8, 60, 14, 1],
-];
+const LAYOUTS = {
+  scattered: [
+    ['pot', 12, 13, 120, -8], ['knife', 86, 11, 124, 10], ['bowl', 11, 88, 128, 6], ['pan', 87, 89, 132, -10], ['sprinkle', 52, 95, 104, 0],
+    ['roll', 8, 46, 150, -6, 1], ['oven', 92, 44, 128, 8, 1], ['grate', 16, 31, 92, 12, 1], ['pour', 85, 30, 112, -12, 1],
+    ['blend', 22, 72, 96, -10, 1], ['fridge', 79, 70, 90, 6, 1], ['plate', 38, 8, 104, 0, 1], ['wait', 63, 8, 76, 14, 1],
+  ],
+  wallpaper: (() => { const out = []; let i = 0; for (let r = 0; r < 8; r++) for (let c = 0; c < 11; c++) out.push([ORDER[i++ % ORDER.length], (c + (r % 2 ? .5 : 0)) * 10, 4 + r * 13, 70, ((r * 7 + c * 13) % 5 - 2) * 8]); return out; })(),
+  ring: Array.from({ length: 14 }, (_, i) => { const a = i / 14 * Math.PI * 2 - Math.PI / 2, sn = Math.sin(a); return [ORDER[i % ORDER.length], 50 + 44 * Math.cos(a), 50 + 41 * sn, 112, Math.round(Math.cos(a) * 18), Math.abs(sn) < .62 ? 1 : 0]; }),
+  corners: [
+    ['pot', 9, 14, 170, -10], ['knife', 25, 6, 140, 18], ['bowl', 4, 36, 130, 4, 1], ['grate', 22, 26, 90, -14, 1],
+    ['pan', 89, 86, 180, -8], ['roll', 74, 95, 150, 6], ['oven', 96, 64, 130, 10, 1], ['sprinkle', 78, 76, 96, -6, 1],
+  ],
+  stickers: [
+    ['pot', 13, 14, 96, -8], ['knife', 86, 12, 96, 10], ['bowl', 12, 87, 100, 6], ['pan', 86, 88, 100, -10],
+    ['roll', 7, 48, 110, -6, 1], ['oven', 93, 46, 104, 8, 1], ['blend', 26, 70, 84, -8, 1], ['fridge', 76, 72, 84, 6, 1], ['plate', 30, 16, 84, 0, 1], ['pour', 70, 16, 88, -10, 1],
+  ],
+  floating: Array.from({ length: 12 }, (_, i) => [ORDER[(i * 4) % ORDER.length], 6 + i * 8.2, 50, 96 - (i % 3) * 16, (i % 5 - 2) * 10, [3, 5, 8, 10].includes(i) ? 1 : 0]),
+};
 function bgArt() {
-  if (bg === 'notebook') return `<div class="bgart notebook">${[18, 50, 82].map(y => `<i class="hole" style="top:${y}%"></i>`).join('')}</div>`;
-  if (bg === 'glow') return `<div class="bgart glow"><div class="big">${drawing('pot')}</div></div>`;
-  return `<div class="bgart doodles">${DOODLES.map(([k, x, y, w, r, wide]) => `<div class="dd${wide ? ' w' : ''}" style="left:${x}%;top:${y}%;--w:${w}px;--r:${r}deg">${drawing(k)}</div>`).join('')}</div>`;
+  return `<div class="bgart ${bg}">${LAYOUTS[bg].map(([k, x, y, w, r, wide], i) => {
+    const anim = bg === 'floating' ? `;--y:${20 + (i * 37) % 60}%;--t:${12 + (i % 4) * 3}s;--dl:${-(i * 2.3).toFixed(1)}s` : '';
+    return `<div class="dd${wide ? ' w' : ''}" style="left:${x}%;top:${y}%;--w:${w}px;--r:${r}deg${anim}">${drawing(k)}</div>`; }).join('')}</div>`;
 }
 
 /* ================= board ================= */
@@ -929,7 +958,7 @@ function fit() {
   const s = Math.min(1, (innerWidth - 32 - 20 - 390 - 2) / 1280);
   d.style.transform = `scale(${s})`; d.parentElement.style.width = 1280 * s + 'px'; d.parentElement.style.height = 800 * s + 'px';
 }
-function push() { bg === 'doodles' ? qs.delete('bg') : qs.set('bg', bg); qs.set('v', cur); theme === 'auto' ? qs.delete('theme') : qs.set('theme', theme); history.replaceState(null, '', '?' + qs); render(); }
+function push() { bg === 'scattered' ? qs.delete('bg') : qs.set('bg', bg); qs.set('v', cur); theme === 'auto' ? qs.delete('theme') : qs.set('theme', theme); history.replaceState(null, '', '?' + qs); render(); }
 function step(d) { const k = KEYS.indexOf(cur); cur = KEYS[((k < 0 ? 0 : k) + d + KEYS.length) % KEYS.length]; push(); }
 document.getElementById('prev').onclick = () => step(-1);
 document.getElementById('next').onclick = () => step(1);

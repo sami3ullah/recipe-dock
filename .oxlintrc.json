@@ -1,0 +1,139 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "react", "jsx-a11y", "promise", "vitest"],
+  "categories": { "correctness": "error", "suspicious": "warn", "perf": "warn" },
+  "options": {
+    "typeAware": true,
+    "reportUnusedDisableDirectives": "warn"
+  },
+  "env": { "browser": true, "builtin": true },
+  "ignorePatterns": [
+    "**/routeTree.gen.ts",
+    "**/auth-schema.ts",
+    "**/dist/**",
+    "**/.alchemy/**",
+    "**/node_modules/**"
+  ],
+  "rules": {
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/consistent-type-imports": "error",
+    "import/no-cycle": "error",
+    // Workers bindings (D1Database, R2Bucket, ...) are declared as classes but
+    // constructed by the runtime, so this rule flags every binding.
+    "typescript/no-unsafe-class-instance-assignment": "off",
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "regex": "^@ui-sdk/",
+            "message": "Only packages/ui imports UI SDK. Use @recipe-dock/ui."
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["packages/domain/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(react|react-dom)(/|$)",
+                "message": "domain is framework-free (ADR 0001)."
+              },
+              { "regex": "^@tanstack/", "message": "domain is framework-free (ADR 0001)." },
+              { "regex": "^drizzle-orm(/|$)", "message": "Persistence lives in packages/server." },
+              {
+                "regex": "^(better-auth|@better-auth/)",
+                "message": "Auth lives behind the AuthSession port."
+              },
+              { "regex": "^cloudflare:", "message": "No Cloudflare runtime in domain." },
+              { "regex": "^@cloudflare/", "message": "No Cloudflare types or runtime in domain." },
+              { "regex": "^@effect/", "message": "domain uses only `effect` itself." },
+              {
+                "regex": "^@recipe-dock/",
+                "message": "domain depends on nothing in the workspace."
+              },
+              { "regex": "^@ui-sdk/", "message": "Only packages/ui imports UI SDK." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/server/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              { "regex": "^(react|react-dom)(/|$)", "message": "server has no UI." },
+              { "regex": "^@tanstack/", "message": "server is framework-free (ADR 0001)." },
+              { "regex": "^@recipe-dock/(ui|web)(/|$)", "message": "server cannot depend on UI." },
+              { "regex": "^@ui-sdk/", "message": "Only packages/ui imports UI SDK." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/ui/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              { "regex": "^@recipe-dock/(server|web)(/|$)", "message": "ui is presentation only." },
+              { "regex": "^effect(/|$)", "message": "Effect is server-only." },
+              { "regex": "^drizzle-orm(/|$)", "message": "ui is presentation only." },
+              { "regex": "^(better-auth|@better-auth/)", "message": "ui is presentation only." },
+              { "regex": "^cloudflare:", "message": "ui is presentation only." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/src/**"],
+      "excludeFiles": ["apps/web/src/server.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^@ui-sdk/",
+                "message": "Use @recipe-dock/ui; only packages/ui imports UI SDK."
+              },
+              {
+                "regex": "^@recipe-dock/server(/|$)",
+                "message": "Browser code reaches the server only through the `api` client (type imports allowed).",
+                "allowTypeImports": true
+              },
+              {
+                "regex": "^effect(/|$)",
+                "message": "Effect is server-only; type imports are allowed.",
+                "allowTypeImports": true
+              },
+              {
+                "regex": "^(drizzle-orm|cloudflare:)",
+                "message": "Browser code has no database or Cloudflare runtime."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/test/**", "**/e2e/**", "**/*.test.ts"],
+      "rules": { "typescript/no-floating-promises": "off" }
+    }
+  ]
+}

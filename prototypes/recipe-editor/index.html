@@ -33,7 +33,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>PROTOTYPE - Recipe editor (round 10)</title>
+<title>PROTOTYPE - Recipe editor (round 11)</title>
 <style>
   :root {
     --bg: #faf6f0; --surface: #fff; --sunken: #f3ede5; --line: #efe7dc; --line-strong: #e2d6c7;
@@ -817,6 +817,13 @@
   body.desktop .sheet { display: flex; flex-direction: column; max-height: 86%; padding-bottom: 0; scrollbar-width: thin; }
   body.desktop .sheet > .btns { position: sticky; bottom: 0; background: var(--bg); padding: 14px 0 18px; margin-top: auto; box-shadow: 0 -10px 14px -10px #2a221c14; }
   .sheet > .btns { position: sticky; bottom: -18px; background: var(--bg); padding-bottom: 6px; }
+
+  /* ---- round 11 ---- */
+  .olink { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); font-weight: 650; font-size: 13.5px; }
+  .olink svg { width: 16px; height: 16px; }
+  .othumb { flex: none; width: 52px; height: 68px; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px var(--line), 0 2px 6px #2a221c14; align-self: flex-start; }
+  .othumb svg { display: block; width: 100%; height: 100%; }
+  .istat .t .lk { display: block; margin-top: 4px; text-align: left; }
 </style>
 </head>
 <body>
@@ -1204,7 +1211,7 @@ function sttInner() {
 }
 function trInner() {
   const r = R(), n = r.fromImport ? openFlags(r).length : 0;
-  return (r.fromImport && S.device !== 'desktop' ? `<button class="origbtn" data-a="origBig">${ico.doc}Original</button>` : '') + `<button class="ib" data-a="menu" aria-label="More">${ico.more}</button>`;
+  return `<button class="ib" data-a="menu" aria-label="More">${ico.more}</button>`;
 }
 function visLabel(r) { return r.vis === 'private' ? 'Private' : r.vis === 'public' ? 'Public' : r.groups.join(', ') || 'Group'; }
 function editorTitle(r) { return r.status === 'published' ? 'Edit recipe' : r.fromImport ? 'Review import' : 'New recipe'; }
@@ -1293,7 +1300,7 @@ function livePreview(r) {
     <h4>Ingredients</h4>${ings.length ? `<ul>${ings.map(i => `<li>${esc([amount(i), i.name].filter(Boolean).join(' '))}</li>`).join('')}</ul>` : '<div class="none">None yet</div>'}
     <h4>Steps</h4>${steps.length ? `<ol>${steps.map(s => `<li>${esc(s.text)}</li>`).join('')}</ol>` : '<div class="none">None yet</div>'}</div></div>`;
 }
-const head = (h, p) => { const total = E_SCREENS.length - 1, rv = curId() === 'review'; return `<div class="eq"><div class="eyebrow"><span>${rv ? 'Last step' : `Step ${S.eq + 1} of ${total}`}</span></div><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div>`; };
+const head = (h, p) => { const total = E_SCREENS.length - 1, rv = curId() === 'review'; return `<div class="eq"><div class="eyebrow"><span>${rv ? 'Last step' : `Step ${S.eq + 1} of ${total}`}</span>${R() && R().fromImport && !rv && S.device !== 'desktop' ? `<button class="olink" data-a="origBig">${ico.doc}Your original</button>` : ''}</div><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div>`; };
 const flagUI = k => isFlag(k) && !S.checking ? fcallBody(k) : '';
 const unsureLine = () => `<span class="unsure"><span class="udot"></span>Not sure we read this right</span>`;
 /* an error shows only after Continue or Publish was pressed, right under the thing that is wrong */
@@ -1409,7 +1416,7 @@ function scrReview(r) {
   h += `<div class="prev" data-j="rv:top">${pc}<div class="pb"><div class="rh"><h2 class="${r.title ? '' : 'ph'}">${esc(r.title) || 'Untitled recipe'}</h2><button class="editb" data-a="eGo" data-v="name">Edit</button></div>
     ${r.desc ? `<div class="pd">${esc(r.desc)}</div>` : ''}<div class="metal">${meta}</div>${E('rv:top')}</div></div>`;
   if (r.fromImport) { const all = Object.keys(r.flags).filter(k => flagAlive(r, k)).length, done = all - fl.length;
-    h += `<div class="rcard istat"><div class="ish"><span class="t"><b>${fl.length ? `${plural(fl.length, 'marked spot')} left to check` : 'Every marked spot is checked'}</b><small>${done} of ${all} checked</small></span>${fl.length ? `<button class="hb2" data-a="nextFlag">Check next</button>` : ''}</div><div class="mbar"><i style="width:${all ? done / all * 100 : 100}%"></i></div></div>`; }
+    h += `<div class="rcard istat"><div class="ish"><button class="othumb" data-a="origBig" aria-label="See your original">${origSvg(null)}</button><span class="t"><b>${fl.length ? `${plural(fl.length, 'marked spot')} left to check` : 'Every marked spot is checked'}</b><small>${done} of ${all} checked</small><button class="lk sm" data-a="origBig">See your original</button></span>${fl.length ? `<button class="hb2" data-a="nextFlag">Check next</button>` : ''}</div><div class="mbar"><i style="width:${all ? done / all * 100 : 100}%"></i></div></div>`; }
   const ishow = S.allIngs ? r.items : r.items.slice(0, 6);
   h += `<div class="rcard" data-j="rv:ings"><div class="rh"><h3>Ingredients <span class="c">${ings.length}</span></h3>${flt('ings') ? `<span class="rcnt"><span class="udot"></span>${flt('ings')} to check</span>` : ''}<button class="editb" data-a="eGo" data-v="ings">Edit</button></div>
     ${ishow.map(i => i.kind === 'section' ? `<div class="rli sec">${esc(i.name)}</div>` : !(i.name.trim() || i.q != null) ? '' : `<div class="rli">${isFlag('i:' + i.id) ? '<span class="udot"></span>' : ''}${esc(amount(i))} ${esc(i.name)}${i.note ? `<small>, ${esc(i.note)}</small>` : ''}${i.optional ? ' <small>(optional)</small>' : ''}</div>`).join('')}

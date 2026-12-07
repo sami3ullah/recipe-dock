@@ -25,6 +25,7 @@ import {
   RecipeId,
   RecipeNotAvailable,
   RecipePage,
+  RecentlyDeleted,
   StaleRecipe,
   Visibility,
 } from "@recipe-dock/domain"
@@ -69,8 +70,10 @@ export const PublishChecksFailedError = PublishChecksFailed.pipe(HttpApiSchema.s
 const recipeParams = { recipeId: RecipeId }
 
 /**
- * Recipes. Every write names the version it was based on (`baseVersion`) and
- * fails with StaleRecipe (409, carrying the latest) when it is out of date.
+ * Recipes. Every write of content names the version it was based on
+ * (`baseVersion`) and fails with StaleRecipe (409, carrying the latest) when
+ * it is out of date. Lifecycle changes (unpublish, delete, restore, delete
+ * forever) act on the current version, since they never overwrite content.
  * Anything the Member may not see or change is RecipeNotAvailable (404).
  */
 export class RecipesGroup extends HttpApiGroup.make("recipes")
@@ -102,6 +105,34 @@ export class RecipesGroup extends HttpApiGroup.make("recipes")
       payload: Schema.Struct({ baseVersion: Schema.Int, visibility: Visibility }),
       success: Recipe,
       error: [RecipeNotAvailableError, StaleRecipeError, PublishChecksFailedError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("unpublish", "/recipes/:recipeId/unpublish", {
+      params: recipeParams,
+      success: Recipe,
+      error: [RecipeNotAvailableError, StaleRecipeError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.delete("delete", "/recipes/:recipeId", {
+      params: recipeParams,
+      success: Recipe,
+      error: [RecipeNotAvailableError, StaleRecipeError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("restore", "/recipes/:recipeId/restore", {
+      params: recipeParams,
+      success: Recipe,
+      error: [RecipeNotAvailableError, StaleRecipeError],
+    }),
+  )
+  .add(HttpApiEndpoint.get("recentlyDeleted", "/me/recently-deleted", { success: RecentlyDeleted }))
+  .add(
+    HttpApiEndpoint.delete("deleteForever", "/me/recently-deleted/:recipeId", {
+      params: recipeParams,
+      error: RecipeNotAvailableError,
     }),
   )
   .middleware(Authentication) {}

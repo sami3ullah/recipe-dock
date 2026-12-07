@@ -4,6 +4,8 @@
  */
 export interface Env {
   readonly DB: D1Database
+  /** Photo objects: Cover Photos (and later Import Originals). */
+  readonly PHOTOS: R2Bucket
   /** Alchemy stage: "prod", "dev", "pr-<n>", "local" or "test". */
   readonly STAGE: string
   readonly BETTER_AUTH_SECRET: string

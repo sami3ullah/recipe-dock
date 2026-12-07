@@ -168,6 +168,50 @@ export const createPublished = async (
   return res.json<RecipeJson>()
 }
 
+/** Unpublishes a Recipe as `as`. */
+export const unpublish = ({ call }: Api, as: string, id: string) =>
+  call(`/api/recipes/${id}/unpublish`, { as, method: "POST" })
+
+/** Deletes a Recipe as `as`: it moves to Recently deleted. */
+export const deleteRecipe = ({ call }: Api, as: string, id: string) =>
+  call(`/api/recipes/${id}`, { as, method: "DELETE" })
+
+/** Restores a Deleted Recipe as `as`. */
+export const restore = ({ call }: Api, as: string, id: string) =>
+  call(`/api/recipes/${id}/restore`, { as, method: "POST" })
+
+/** Erases a Deleted Recipe at once, as `as`. */
+export const deleteForever = ({ call }: Api, as: string, id: string) =>
+  call(`/api/me/recently-deleted/${id}`, { as, method: "DELETE" })
+
+export interface RecipeSummaryJson {
+  readonly id: string
+  readonly title: string
+  readonly state: "draft" | "published"
+  readonly updatedAt: number
+}
+
+/** The first page of `as`'s My Recipes. */
+export const myRecipes = async ({ call }: Api, as: string) => {
+  const res = await call("/api/me/recipes", { as })
+  if (!res.ok) throw new Error(`my recipes failed: ${res.status} ${await res.text()}`)
+  return (await res.json<{ recipes: ReadonlyArray<RecipeSummaryJson> }>()).recipes
+}
+
+export interface DeletedRecipeJson {
+  readonly id: string
+  readonly title: string
+  readonly deletedAt: number
+  readonly purgeAt: number
+}
+
+/** `as`'s Recently deleted list. */
+export const recentlyDeleted = async ({ call }: Api, as: string) => {
+  const res = await call("/api/me/recently-deleted", { as })
+  if (!res.ok) throw new Error(`recently deleted failed: ${res.status} ${await res.text()}`)
+  return (await res.json<{ recipes: ReadonlyArray<DeletedRecipeJson> }>()).recipes
+}
+
 export interface ChecklistJson {
   readonly checklist: ReadonlyArray<{ readonly check: string; readonly passed: boolean }>
 }

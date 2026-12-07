@@ -8,10 +8,11 @@ import * as Schema from "effect/Schema"
 
 import type { MemberId } from "./member.ts"
 import { MemberProfile } from "./member.ts"
-import { MemberStore, now, RecipeStore } from "./ports.ts"
+import { MemberStore, now, PhotoStore, RecipeStore } from "./ports.ts"
 import { failingChecks, publishCheckNames, publishChecks } from "./publish-checks.ts"
 import type { RecipeContent } from "./recipe.ts"
 import { Recipe, RecipeId, Visibility } from "./recipe.ts"
+import { purgeAtOf, purgeDueBefore } from "./recently-deleted.ts"
 import { recipeAccess } from "./recipe-access.ts"
 
 export const PublishCheckResult = Schema.Struct({
@@ -57,14 +58,28 @@ export type RecipeDetail = typeof RecipeDetail.Type
 
 const MY_RECIPES_PAGE = 50
 
-/** Reads a Recipe the Member owns, for changing it. */
-const ownRecipe = Effect.fn(function* (member: MemberId, id: RecipeId) {
+/** Reads a Recipe the Member owns, Deleted or not. */
+const findOwn = Effect.fn(function* (member: MemberId, id: RecipeId) {
   const store = yield* RecipeStore
   const recipe = yield* store.find(id)
   if (Option.isNone(recipe) || recipe.value.ownerId !== member) {
     return yield* new RecipeNotAvailable()
   }
   return recipe.value
+})
+
+/** Reads a Recipe the Member owns, for changing it. A Deleted Recipe must be restored first. */
+const ownRecipe = Effect.fn(function* (member: MemberId, id: RecipeId) {
+  const recipe = yield* findOwn(member, id)
+  if (recipe.deletedAt !== null) return yield* new RecipeNotAvailable()
+  return recipe
+})
+
+/** Reads a Deleted Recipe the Member owns, from Recently deleted. */
+const ownDeletedRecipe = Effect.fn(function* (member: MemberId, id: RecipeId) {
+  const recipe = yield* findOwn(member, id)
+  if (recipe.deletedAt === null) return yield* new RecipeNotAvailable()
+  return recipe
 })
 
 /** Writes `next` over `base`, or fails with the latest when another write got there first. */
@@ -103,6 +118,7 @@ export const createDraft = Effect.fn("createDraft")(function* (
     firstPublishedAt: null,
     firstPublicAt: null,
     lastPublishedAt: null,
+    deletedAt: null,
   }
   yield* store.insert(recipe)
   return recipe
@@ -154,6 +170,85 @@ export const publishRecipe = Effect.fn("publishRecipe")(function* (
   })
 })
 
+/**
+ * Turns the owner's Published Recipe back into a Draft (an Unpublished
+ * Recipe). It keeps its Visibility, for republishing, and its first-published
+ * and first-became-Public times, so republishing never moves it up the
+ * Public Feed. Lifecycle changes act on the current version: they never
+ * overwrite what the owner wrote, so they need no base version.
+ */
+export const unpublishRecipe = Effect.fn("unpublishRecipe")(function* (
+  member: MemberId,
+  id: RecipeId,
+) {
+  const recipe = yield* ownRecipe(member, id)
+  if (recipe.state === "draft") return recipe
+  return yield* write(recipe, { ...recipe, state: "draft", version: recipe.version + 1 })
+})
+
+/**
+ * Deletes the owner's Recipe, Draft or Published: it is hidden everywhere
+ * and waits in Recently deleted until it is restored or purged. Its state
+ * and Visibility stay underneath, for restoring.
+ */
+export const deleteRecipe = Effect.fn("deleteRecipe")(function* (member: MemberId, id: RecipeId) {
+  const recipe = yield* findOwn(member, id)
+  if (recipe.deletedAt !== null) return recipe
+  const time = yield* now
+  return yield* write(recipe, { ...recipe, deletedAt: time, version: recipe.version + 1 })
+})
+
+/**
+ * Brings the owner's Deleted Recipe back as it was: a Draft stays a Draft,
+ * a Published Recipe returns with its Visibility. One that fails a Publish
+ * Check now (a Linked Recipe cycle appeared meanwhile) comes back as a Draft.
+ * Restoring is not an edit, so its last-updated time stays.
+ */
+export const restoreRecipe = Effect.fn("restoreRecipe")(function* (member: MemberId, id: RecipeId) {
+  const recipe = yield* findOwn(member, id)
+  if (recipe.deletedAt === null) return recipe
+  const passing = failingChecks(publishChecks(recipe)).length === 0
+  return yield* write(recipe, {
+    ...recipe,
+    state: recipe.state === "published" && passing ? "published" : "draft",
+    deletedAt: null,
+    version: recipe.version + 1,
+  })
+})
+
+/**
+ * Erases Recipes with everything attached. Photos go first, so a failure
+ * leaves the Recipe in place for the next attempt rather than orphaning them.
+ */
+const purge = Effect.fn(function* (ids: ReadonlyArray<RecipeId>) {
+  const store = yield* RecipeStore
+  const photos = yield* PhotoStore
+  yield* Effect.forEach(ids, (id) => photos.deleteRecipePhotos(id), { concurrency: 10 })
+  yield* store.erase(ids)
+})
+
+/** Delete forever: erases the owner's Deleted Recipe now instead of after 30 days. */
+export const deleteRecipeForever = Effect.fn("deleteRecipeForever")(function* (
+  member: MemberId,
+  id: RecipeId,
+) {
+  yield* ownDeletedRecipe(member, id)
+  yield* purge([id])
+})
+
+/**
+ * Erases Recipes deleted 30 or more days ago, up to `limit` of them (a run
+ * must stay inside the Worker's per-invocation limits; the rest wait for
+ * the next run). Returns how many it erased.
+ */
+export const purgeExpiredRecipes = Effect.fn("purgeExpiredRecipes")(function* (limit: number) {
+  const store = yield* RecipeStore
+  const time = yield* now
+  const ids = yield* store.listDeletedBefore(purgeDueBefore(time), limit)
+  yield* purge(ids)
+  return ids.length
+})
+
 /** A Recipe as `viewer` may see it. */
 export const viewRecipe = Effect.fn("viewRecipe")(function* (viewer: MemberId, id: RecipeId) {
   const store = yield* RecipeStore
@@ -181,4 +276,19 @@ export const myRecipes = Effect.fn("myRecipes")(function* (
 ) {
   const store = yield* RecipeStore
   return yield* store.listOwnedBy(member, { cursor, limit: MY_RECIPES_PAGE })
+})
+
+/** Recently deleted: the Member's Deleted Recipes, most recently deleted first, with their purge dates. */
+export const recentlyDeleted = Effect.fn("recentlyDeleted")(function* (member: MemberId) {
+  const store = yield* RecipeStore
+  const recipes = yield* store.listDeletedBy(member)
+  return {
+    recipes: recipes.map(({ id, title, state, deletedAt }) => ({
+      id,
+      title,
+      state,
+      deletedAt,
+      purgeAt: purgeAtOf(deletedAt),
+    })),
+  }
 })

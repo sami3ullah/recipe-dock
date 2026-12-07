@@ -8,7 +8,8 @@ export {
   NotSignedIn,
   ProfileChanges,
 } from "./member.ts"
-export { AuthSession, MemberStore, now, RecipeStore } from "./ports.ts"
+export { AuthSession, MemberStore, now, PhotoStore, RecipeStore } from "./ports.ts"
+export { dailyCleanup, recipePurgeBatch } from "./daily-cleanup.ts"
 export {
   failingChecks,
   type PublishCheck,
@@ -20,6 +21,8 @@ export {
   IngredientSection,
   PartId,
   Quantity,
+  DeletedRecipe,
+  RecentlyDeleted,
   Recipe,
   RecipeContent,
   RecipeId,
@@ -34,6 +37,7 @@ export {
   Yield,
 } from "./recipe.ts"
 export { type IngredientLine, readIngredientLine } from "./ingredient-line.ts"
+export { daysLeft, purgeAtOf, purgeDueBefore, recentlyDeletedDays } from "./recently-deleted.ts"
 export { isOwner, type RecipeAccess, recipeAccess } from "./recipe-access.ts"
 export { recipeLimits, storageLimits, yieldLimits, yieldNouns } from "./recipe-limits.ts"
 export { totalTimeLabel, totalTimePresets } from "./recipe-total-time.ts"
@@ -41,12 +45,18 @@ export { unitLabel, units } from "./recipe-units.ts"
 export {
   Checklist,
   createDraft,
+  deleteRecipe,
+  deleteRecipeForever,
   myRecipes,
   PublishChecksFailed,
   publishRecipe,
+  purgeExpiredRecipes,
   RecipeDetail,
   RecipeNotAvailable,
+  recentlyDeleted,
+  restoreRecipe,
   saveRecipe,
   StaleRecipe,
+  unpublishRecipe,
   viewRecipe,
 } from "./recipes.ts"

@@ -15,8 +15,10 @@ export type RecipeAccess = "full" | "notAvailable"
 
 export const recipeAccess = (
   viewer: MemberId | null,
-  recipe: Pick<Recipe, "ownerId" | "state" | "visibility">,
+  recipe: Pick<Recipe, "ownerId" | "state" | "visibility" | "deletedAt">,
 ): RecipeAccess => {
+  // Hidden everywhere, from its owner too: they see it only in Recently deleted.
+  if (recipe.deletedAt !== null) return "notAvailable"
   if (viewer !== null && viewer === recipe.ownerId) return "full"
   if (recipe.state === "draft") return "notAvailable"
   return recipe.visibility === "public" && viewer !== null ? "full" : "notAvailable"

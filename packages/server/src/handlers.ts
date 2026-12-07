@@ -2,15 +2,20 @@ import { Effect, Layer } from "effect"
 import { HttpServer, HttpServerRequest } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 
-import type { MemberId, RecipeStore } from "@recipe-dock/domain"
+import type { MemberId, PhotoStore, RecipeStore } from "@recipe-dock/domain"
 import {
   AuthSession,
   createDraft,
+  deleteRecipe,
+  deleteRecipeForever,
   MemberStore,
   myRecipes,
   now,
   publishRecipe,
+  recentlyDeleted,
+  restoreRecipe,
   saveRecipe,
+  unpublishRecipe,
   viewRecipe,
 } from "@recipe-dock/domain"
 
@@ -64,9 +69,9 @@ const RecipesHandlers = HttpApiBuilder.group(
   "recipes",
   Effect.fn(function* (handlers) {
     // The use cases read their ports from context: capture them once here.
-    const ports = yield* Effect.context<RecipeStore | MemberStore>()
+    const ports = yield* Effect.context<RecipeStore | MemberStore | PhotoStore>()
     const asMember = <A, E>(
-      use: (member: MemberId) => Effect.Effect<A, E, RecipeStore | MemberStore>,
+      use: (member: MemberId) => Effect.Effect<A, E, RecipeStore | MemberStore | PhotoStore>,
     ) => Effect.flatMap(CurrentMember, (member) => Effect.provideContext(use(member), ports))
     return handlers
       .handle("myRecipes", ({ query }) =>
@@ -83,6 +88,17 @@ const RecipesHandlers = HttpApiBuilder.group(
         asMember((member) =>
           publishRecipe(member, params.recipeId, payload.baseVersion, payload.visibility),
         ),
+      )
+      .handle("unpublish", ({ params }) =>
+        asMember((member) => unpublishRecipe(member, params.recipeId)),
+      )
+      .handle("delete", ({ params }) => asMember((member) => deleteRecipe(member, params.recipeId)))
+      .handle("restore", ({ params }) =>
+        asMember((member) => restoreRecipe(member, params.recipeId)),
+      )
+      .handle("recentlyDeleted", () => asMember((member) => recentlyDeleted(member)))
+      .handle("deleteForever", ({ params }) =>
+        asMember((member) => deleteRecipeForever(member, params.recipeId)),
       )
   }),
 )

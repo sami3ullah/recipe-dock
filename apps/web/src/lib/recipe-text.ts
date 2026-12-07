@@ -49,3 +49,29 @@ export const yieldText = (y: RecipeContent["yield"]): string =>
 
 export const timeText = (minutes: number | null): string =>
   minutes === null ? "" : totalTimeLabel(minutes)
+
+const dateFormat = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+})
+
+/** "3 Jan 2027". */
+export const dateText = (millis: number): string => dateFormat.format(millis)
+
+/**
+ * "Updated 3 Jan 2027" once a Published Recipe has changed since it was
+ * first published, else null.
+ */
+export const updatedText = ({
+  state,
+  firstPublishedAt,
+  updatedAt,
+}: {
+  readonly state: "draft" | "published"
+  readonly firstPublishedAt: number | null
+  readonly updatedAt: number
+}): string | null =>
+  state === "published" && firstPublishedAt !== null && updatedAt > firstPublishedAt
+    ? `Updated ${dateText(updatedAt)}`
+    : null

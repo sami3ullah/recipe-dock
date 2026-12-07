@@ -110,6 +110,14 @@ export const api = {
     get: route<"recipes", "get">("GET", "/api/recipes/:recipeId"),
     save: route<"recipes", "save">("PUT", "/api/recipes/:recipeId"),
     publish: route<"recipes", "publish">("POST", "/api/recipes/:recipeId/publish"),
+    unpublish: route<"recipes", "unpublish">("POST", "/api/recipes/:recipeId/unpublish"),
+    delete: route<"recipes", "delete">("DELETE", "/api/recipes/:recipeId"),
+    restore: route<"recipes", "restore">("POST", "/api/recipes/:recipeId/restore"),
+    recentlyDeleted: route<"recipes", "recentlyDeleted">("GET", "/api/me/recently-deleted"),
+    deleteForever: route<"recipes", "deleteForever">(
+      "DELETE",
+      "/api/me/recently-deleted/:recipeId",
+    ),
   },
   /** Better Auth owns `/api/auth/*`; these are the only calls the app makes to it. */
   auth: {
@@ -158,6 +166,14 @@ export const myRecipesQuery = infiniteQueryOptions({
     api.recipes.myRecipes(pageParam === null ? {} : { query: { cursor: pageParam } }),
   initialPageParam: null as string | null,
   getNextPageParam: (page) => page.nextCursor,
+})
+
+export type DeletedRecipe = Success<"recipes", "recentlyDeleted">["recipes"][number]
+
+/** The Member's Recently deleted list. */
+export const recentlyDeletedQuery = queryOptions({
+  queryKey: ["recipes", "deleted"] as const,
+  queryFn: () => api.recipes.recentlyDeleted(),
 })
 
 export const recipeQuery = (recipeId: string) =>

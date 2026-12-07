@@ -4,6 +4,7 @@ import {
   CompassIcon,
   HeartIcon,
   PenLineIcon,
+  Trash2Icon,
   UsersIcon,
 } from "@recipe-dock/ui/components/icons"
 import { Logo } from "@recipe-dock/ui/components/logo"
@@ -14,6 +15,7 @@ import type { ReactNode } from "react"
 
 import { meQuery } from "../lib/api.ts"
 import { MemberAvatar } from "./member-avatar.tsx"
+import { UndoToaster } from "./undo-toast.tsx"
 
 /** The four tabs, in the order the spec gives them. My Recipes is home. */
 const tabs = [
@@ -82,7 +84,14 @@ export const AppShell = ({ children }: { readonly children: ReactNode }) => (
           ))}
         </ul>
       </nav>
-      <div className="mt-auto">
+      <div className="mt-auto flex flex-col gap-3">
+        <Link
+          to="/recently-deleted"
+          className="flex h-11 items-center gap-3 rounded-xl px-3 font-medium text-muted-foreground hover:bg-muted hover:text-foreground data-[status=active]:bg-blush data-[status=active]:text-brand-text dark:data-[status=active]:bg-accent"
+        >
+          <Trash2Icon className="size-5" aria-hidden="true" />
+          Recently deleted
+        </Link>
         <SettingsLink withName />
       </div>
     </aside>
@@ -120,6 +129,7 @@ export const AppShell = ({ children }: { readonly children: ReactNode }) => (
         </ul>
       </nav>
     </div>
+    <UndoToaster />
   </div>
 )
 

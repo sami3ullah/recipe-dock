@@ -31,13 +31,21 @@ const MembersHandlers = HttpApiBuilder.group(
   "members",
   Effect.fn(function* (handlers) {
     const members = yield* MemberStore
-    return handlers.handle("me", () =>
-      Effect.gen(function* () {
-        const memberId = yield* CurrentMember
-        // A session whose Member is gone is not a usable sign-in.
-        return yield* members.profile(memberId).pipe(Effect.orDie)
-      }),
-    )
+    return handlers
+      .handle("me", () =>
+        Effect.gen(function* () {
+          const memberId = yield* CurrentMember
+          // A session whose Member is gone is not a usable sign-in.
+          return yield* members.profile(memberId).pipe(Effect.orDie)
+        }),
+      )
+      .handle("updateMe", ({ payload }) =>
+        Effect.gen(function* () {
+          const memberId = yield* CurrentMember
+          return yield* members.updateProfile(memberId, payload).pipe(Effect.orDie)
+        }),
+      )
+      .handle("profile", ({ params }) => members.profile(params.memberId))
   }),
 )
 

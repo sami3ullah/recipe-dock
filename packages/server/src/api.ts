@@ -12,8 +12,13 @@ import {
   HttpApiSchema,
 } from "effect/http-api"
 
-import type { MemberId } from "@recipe-dock/domain"
-import { MemberProfile, NotSignedIn } from "@recipe-dock/domain"
+import {
+  MemberId,
+  MemberNotFound,
+  MemberProfile,
+  NotSignedIn,
+  ProfileChanges,
+} from "@recipe-dock/domain"
 
 export class CurrentMember extends Context.Service<CurrentMember, MemberId>()(
   "recipe-dock/CurrentMember",
@@ -32,8 +37,20 @@ export class SystemGroup extends HttpApiGroup.make("system").add(
   }),
 ) {}
 
+export const MemberNotFoundError = MemberNotFound.pipe(HttpApiSchema.status(404))
+
 export class MembersGroup extends HttpApiGroup.make("members")
   .add(HttpApiEndpoint.get("me", "/me", { success: MemberProfile }))
+  .add(
+    HttpApiEndpoint.patch("updateMe", "/me", { payload: ProfileChanges, success: MemberProfile }),
+  )
+  .add(
+    HttpApiEndpoint.get("profile", "/members/:memberId", {
+      params: { memberId: MemberId },
+      success: MemberProfile,
+      error: MemberNotFoundError,
+    }),
+  )
   .middleware(Authentication) {}
 
 export class Api extends HttpApi.make("recipe-dock")

@@ -33,7 +33,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>PROTOTYPE - Recipe editor (round 13)</title>
+<title>PROTOTYPE - Recipe editor (round 14)</title>
 <style>
   :root {
     --bg: #faf6f0; --surface: #fff; --sunken: #f3ede5; --line: #efe7dc; --line-strong: #e2d6c7;
@@ -841,6 +841,29 @@
   #pbar.min > :not(.mn) { display: none; }
   #pbar.min { left: 16px; transform: none; padding: 4px; }
   #pbar.min .mn::after { content: " Prototype controls"; font-weight: 600; }
+
+  /* ---- round 14: one column edge for content and actions ---- */
+  /* every action edge equals the content edge: wrap gutter is 20px, so nav and composer insets are 20px too */
+  .nav { padding-left: 20px; padding-right: 20px; }
+  .composer { padding-left: 20px; padding-right: 20px; }
+  /* phone: scrollbars overlay like on a real phone, so they never push the column sideways */
+  body:not(.desktop) .scroll { scrollbar-width: none; }
+  /* desktop: reserve the gutter on both sides so the scrolling column stays centred on the same axis as the nav */
+  body.desktop .scroll { scrollbar-gutter: stable both-edges; }
+  body.desktop .dsk .dmain > .nav, body.desktop .dsk .dmain .col > .nav { max-width: 640px; width: 100%; margin-left: auto; margin-right: auto; padding-left: 20px; padding-right: 20px; }
+  body.desktop .dsk .composer { max-width: 600px; }
+
+  /* desktop: one column rule. The scrolling column reserves the scrollbar on both sides (--sg each),
+     so its content box is min(600px, width - 40px - 2 * --sg), centred. Every nav and composer beside it
+     uses exactly the same box, so buttons, cards and inputs share one left and one right edge. */
+  body.desktop .scr .wrap, body.desktop .scr.chk .wrap, body.desktop .scr.chk.solo .wrap, body.desktop .dsk .dmain .wrap { max-width: 640px; padding-left: 20px; padding-right: 20px; }
+  body.desktop .scr > .nav, body.desktop .scr .dmain > .nav, body.desktop .scr .dmain .col > .nav,
+  body.desktop .scr.chk > .nav, body.desktop .scr.chk .dmain > .nav, body.desktop .scr.chk.solo > .nav {
+    max-width: none; width: auto; margin-left: 0; margin-right: 0;
+    padding-left: max(calc(20px + var(--sg, 0px)), calc((100% - 600px) / 2));
+    padding-right: max(calc(20px + var(--sg, 0px)), calc((100% - 600px) / 2));
+  }
+  body.desktop .dsk .composer, body.desktop .scr .composer { max-width: none; width: min(600px, calc(100% - 40px - 2 * var(--sg, 0px))); margin-left: auto; margin-right: auto; box-sizing: border-box; }
 </style>
 </head>
 <body>
@@ -848,6 +871,7 @@
 <div id="pbar"></div>
 <div id="toast"></div>
 <script>
+(() => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;top:-999px;width:100px;height:100px;overflow:scroll'; document.documentElement.appendChild(d); document.documentElement.style.setProperty('--sg', (d.offsetWidth - d.clientWidth) + 'px'); d.remove(); })();
 /* ================= constants ================= */
 const VARIANTS = { I2: 'Check first', I1: 'Check as you go' };
 const MODES = { new: 'New Recipe', import: 'Import review', edit: 'Edit Published' };

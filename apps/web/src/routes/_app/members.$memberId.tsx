@@ -1,0 +1,53 @@
+import { useQuery } from "@tanstack/react-query"
+import { createFileRoute } from "@tanstack/react-router"
+
+import { PageTitle } from "../../components/app-shell.tsx"
+import { EmptyState } from "../../components/empty-state.tsx"
+import { MemberAvatar } from "../../components/member-avatar.tsx"
+import { isNotFound, memberProfileQuery } from "../../lib/api.ts"
+import { countryName } from "../../lib/countries.ts"
+
+/**
+ * A read-only Member Profile: name, avatar (initials without a photo),
+ * country, and the Member's Recipes the viewer can see. Signed-in only and
+ * never indexed, like everything under the app shell.
+ */
+const MemberProfile = () => {
+  const { memberId } = Route.useParams()
+  const { data: member, error, isPending } = useQuery(memberProfileQuery(memberId))
+
+  if (isPending) return <p className="text-muted-foreground">Opening profile...</p>
+  if (member === undefined) {
+    return (
+      <EmptyState
+        technique="wait"
+        title={isNotFound(error) ? "We couldn't find this member." : "This profile didn't load."}
+      >
+        {isNotFound(error) ? "They may have left Recipe Dock." : "Please try again in a moment."}
+      </EmptyState>
+    )
+  }
+
+  return (
+    <>
+      <header className="flex items-center gap-4">
+        <MemberAvatar member={member} className="size-16 text-xl" />
+        <div className="flex flex-col gap-1">
+          <PageTitle>{member.displayName}</PageTitle>
+          {member.country === null ? null : (
+            <p className="text-muted-foreground">{countryName(member.country)}</p>
+          )}
+        </div>
+      </header>
+      <h2 className="font-serif text-2xl">Recipes</h2>
+      <EmptyState technique="bowl" title="No recipes to show yet.">
+        Recipes {member.displayName} shares with you will show up here.
+      </EmptyState>
+    </>
+  )
+}
+
+export const Route = createFileRoute("/_app/members/$memberId")({
+  head: () => ({ meta: [{ title: "Member - Recipe Dock" }] }),
+  component: MemberProfile,
+})

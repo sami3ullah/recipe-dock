@@ -1,7 +1,13 @@
 import type { Effect } from "effect"
 import { Clock, Context } from "effect"
 
-import type { MemberId, MemberNotFound, MemberProfile, NotSignedIn } from "./member.ts"
+import type {
+  MemberId,
+  MemberNotFound,
+  MemberProfile,
+  NotSignedIn,
+  ProfileChanges,
+} from "./member.ts"
 
 /**
  * Who is making this request. Implemented by packages/server with Better Auth
@@ -19,6 +25,11 @@ export class MemberStore extends Context.Service<
   MemberStore,
   {
     readonly profile: (id: MemberId) => Effect.Effect<MemberProfile, MemberNotFound>
+    /** Applies a Member's own changes. A display name set here outlives every Google sign-in. */
+    readonly updateProfile: (
+      id: MemberId,
+      changes: ProfileChanges,
+    ) => Effect.Effect<MemberProfile, MemberNotFound>
   }
 >()("recipe-dock/MemberStore") {}
 

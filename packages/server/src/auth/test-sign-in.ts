@@ -45,9 +45,11 @@ export const testSignIn = (secret: string) =>
             providerId: "google",
             accountId: sub,
           })
+          // Like Google with `overrideUserInfoOnSignIn`: name and photo follow
+          // Google on every sign-in.
           const user =
             owner?.kind === "owned"
-              ? owner.user
+              ? await adapter.updateUser(owner.user.id, { name, image: image ?? null })
               : (
                   await adapter.createOAuthUser(
                     { name, email: email.toLowerCase(), emailVerified: true, image: image ?? null },

@@ -11,8 +11,17 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as LegalNoticeRouteImport } from './routes/legal-notice'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as TermsRouteImport } from './routes/terms'
+import { Route as AppExploreRouteImport } from './routes/_app/explore'
+import { Route as AppFavoritesRouteImport } from './routes/_app/favorites'
+import { Route as AppGroupsRouteImport } from './routes/_app/groups'
 import { Route as AppRecipesRouteImport } from './routes/_app/recipes'
+import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppMembersMemberIdRouteImport } from './routes/_app/members.$memberId'
+import { Route as AppRecipesNewRouteImport } from './routes/_app/recipes_.new'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -23,46 +32,159 @@ const AppRoute = AppRouteImport.update({
   id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LegalNoticeRoute = LegalNoticeRouteImport.update({
+  id: '/legal-notice',
+  path: '/legal-notice',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SignInRoute = SignInRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
   getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppExploreRoute = AppExploreRouteImport.update({
+  id: '/explore',
+  path: '/explore',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFavoritesRoute = AppFavoritesRouteImport.update({
+  id: '/favorites',
+  path: '/favorites',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppGroupsRoute = AppGroupsRouteImport.update({
+  id: '/groups',
+  path: '/groups',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppRecipesRoute = AppRecipesRouteImport.update({
   id: '/recipes',
   path: '/recipes',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMembersMemberIdRoute = AppMembersMemberIdRouteImport.update({
+  id: '/members/$memberId',
+  path: '/members/$memberId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRecipesNewRoute = AppRecipesNewRouteImport.update({
+  id: '/recipes_/new',
+  path: '/recipes/new',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/legal-notice': typeof LegalNoticeRoute
+  '/privacy': typeof PrivacyRoute
   '/sign-in': typeof SignInRoute
+  '/terms': typeof TermsRoute
+  '/explore': typeof AppExploreRoute
+  '/favorites': typeof AppFavoritesRoute
+  '/groups': typeof AppGroupsRoute
   '/recipes': typeof AppRecipesRoute
+  '/settings': typeof AppSettingsRoute
+  '/members/$memberId': typeof AppMembersMemberIdRoute
+  '/recipes/new': typeof AppRecipesNewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/legal-notice': typeof LegalNoticeRoute
+  '/privacy': typeof PrivacyRoute
   '/sign-in': typeof SignInRoute
+  '/terms': typeof TermsRoute
+  '/explore': typeof AppExploreRoute
+  '/favorites': typeof AppFavoritesRoute
+  '/groups': typeof AppGroupsRoute
   '/recipes': typeof AppRecipesRoute
+  '/settings': typeof AppSettingsRoute
+  '/members/$memberId': typeof AppMembersMemberIdRoute
+  '/recipes/new': typeof AppRecipesNewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
+  '/legal-notice': typeof LegalNoticeRoute
+  '/privacy': typeof PrivacyRoute
   '/sign-in': typeof SignInRoute
+  '/terms': typeof TermsRoute
+  '/_app/explore': typeof AppExploreRoute
+  '/_app/favorites': typeof AppFavoritesRoute
+  '/_app/groups': typeof AppGroupsRoute
   '/_app/recipes': typeof AppRecipesRoute
+  '/_app/settings': typeof AppSettingsRoute
+  '/_app/members/$memberId': typeof AppMembersMemberIdRoute
+  '/_app/recipes_/new': typeof AppRecipesNewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/sign-in' | '/recipes'
+  fullPaths:
+    | '/'
+    | '/legal-notice'
+    | '/privacy'
+    | '/sign-in'
+    | '/terms'
+    | '/explore'
+    | '/favorites'
+    | '/groups'
+    | '/recipes'
+    | '/settings'
+    | '/members/$memberId'
+    | '/recipes/new'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/sign-in' | '/recipes'
-  id: '__root__' | '/' | '/_app' | '/sign-in' | '/_app/recipes'
+  to:
+    | '/'
+    | '/legal-notice'
+    | '/privacy'
+    | '/sign-in'
+    | '/terms'
+    | '/explore'
+    | '/favorites'
+    | '/groups'
+    | '/recipes'
+    | '/settings'
+    | '/members/$memberId'
+    | '/recipes/new'
+  id:
+    | '__root__'
+    | '/'
+    | '/_app'
+    | '/legal-notice'
+    | '/privacy'
+    | '/sign-in'
+    | '/terms'
+    | '/_app/explore'
+    | '/_app/favorites'
+    | '/_app/groups'
+    | '/_app/recipes'
+    | '/_app/settings'
+    | '/_app/members/$memberId'
+    | '/_app/recipes_/new'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
+  LegalNoticeRoute: typeof LegalNoticeRoute
+  PrivacyRoute: typeof PrivacyRoute
   SignInRoute: typeof SignInRoute
+  TermsRoute: typeof TermsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -81,12 +203,54 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/legal-notice': {
+      id: '/legal-notice'
+      path: '/legal-notice'
+      fullPath: '/legal-notice'
+      preLoaderRoute: typeof LegalNoticeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sign-in': {
       id: '/sign-in'
       path: '/sign-in'
       fullPath: '/sign-in'
       preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/explore': {
+      id: '/_app/explore'
+      path: '/explore'
+      fullPath: '/explore'
+      preLoaderRoute: typeof AppExploreRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/favorites': {
+      id: '/_app/favorites'
+      path: '/favorites'
+      fullPath: '/favorites'
+      preLoaderRoute: typeof AppFavoritesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/groups': {
+      id: '/_app/groups'
+      path: '/groups'
+      fullPath: '/groups'
+      preLoaderRoute: typeof AppGroupsRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/recipes': {
       id: '/_app/recipes'
@@ -95,15 +259,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRecipesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/members/$memberId': {
+      id: '/_app/members/$memberId'
+      path: '/members/$memberId'
+      fullPath: '/members/$memberId'
+      preLoaderRoute: typeof AppMembersMemberIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/recipes_/new': {
+      id: '/_app/recipes_/new'
+      path: '/recipes/new'
+      fullPath: '/recipes/new'
+      preLoaderRoute: typeof AppRecipesNewRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
+  AppExploreRoute: typeof AppExploreRoute
+  AppFavoritesRoute: typeof AppFavoritesRoute
+  AppGroupsRoute: typeof AppGroupsRoute
   AppRecipesRoute: typeof AppRecipesRoute
+  AppSettingsRoute: typeof AppSettingsRoute
+  AppMembersMemberIdRoute: typeof AppMembersMemberIdRoute
+  AppRecipesNewRoute: typeof AppRecipesNewRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppExploreRoute: AppExploreRoute,
+  AppFavoritesRoute: AppFavoritesRoute,
+  AppGroupsRoute: AppGroupsRoute,
   AppRecipesRoute: AppRecipesRoute,
+  AppSettingsRoute: AppSettingsRoute,
+  AppMembersMemberIdRoute: AppMembersMemberIdRoute,
+  AppRecipesNewRoute: AppRecipesNewRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
@@ -111,7 +308,10 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
+  LegalNoticeRoute: LegalNoticeRoute,
+  PrivacyRoute: PrivacyRoute,
   SignInRoute: SignInRoute,
+  TermsRoute: TermsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

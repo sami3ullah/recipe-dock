@@ -245,6 +245,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@recipe-dock/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@recipe-dock/server':
         specifier: workspace:*
         version: link:../../packages/server
@@ -387,6 +390,12 @@ importers:
   packages/ui:
     dependencies:
       '@fontsource-variable/figtree':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/bricolage-grotesque':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/caveat':
         specifier: 5.3.1
         version: 5.3.1
       '@fontsource/dm-serif-display':
@@ -1099,6 +1108,12 @@ packages:
 
   '@fontsource-variable/figtree@5.3.1':
     resolution: {integrity: sha512-TIXA8zIYPrUg5Vk3dNvKxRcQdUxx8rXs4UWPg6/YCb1C5WhxQjsVc9KUMRAtyjiD1+Q7MZi13/34AbGTJWkiLw==}
+
+  '@fontsource/bricolage-grotesque@5.3.1':
+    resolution: {integrity: sha512-8b93vJLxxTPwxuqu/FCYLsne2aUdHhG+Ls5mLwaN1rqBrFv3P6ReIWtxGjlcjfTvOdAW9Vuap53THxF6DErM9A==}
+
+  '@fontsource/caveat@5.3.1':
+    resolution: {integrity: sha512-iLWolDy4/kxYfQBOOfiTDNqTCKuGon5sU29GDXPyYJbR3FZABOpjQf+FTnEFhv7yCIY6klQZ1ex6oBi3umnSsQ==}
 
   '@fontsource/dm-serif-display@5.3.1':
     resolution: {integrity: sha512-+Vq8Hb+npY4D/b2kgYMCBFuaMYHM0zfZy/rAdZ032qbt/RHCuvXfEYVbyF7OgK3oq2WaO5ZPf6lnxZUahZnG0w==}
@@ -4623,6 +4638,10 @@ snapshots:
     optional: true
 
   '@fontsource-variable/figtree@5.3.1': {}
+
+  '@fontsource/bricolage-grotesque@5.3.1': {}
+
+  '@fontsource/caveat@5.3.1': {}
 
   '@fontsource/dm-serif-display@5.3.1': {}
 

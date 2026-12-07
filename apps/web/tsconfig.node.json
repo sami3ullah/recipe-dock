@@ -1,6 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    // `dom` for the callbacks Playwright runs in the page (`page.evaluate`).
+    "lib": ["es2024", "dom"],
     "types": ["node"]
   },
   "include": ["vite.config.ts", "playwright.config.ts", "e2e"]

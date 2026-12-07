@@ -17,6 +17,7 @@ describe("Signed-in Member", () => {
       id: member,
       displayName: "Aisha Khan",
       avatarUrl: "https://lh3.googleusercontent.com/a/aisha",
+      country: null,
     })
   })
 

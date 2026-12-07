@@ -28,8 +28,7 @@ export const authOptions = (c: AuthConfig) =>
         clientSecret: c.googleClientSecret,
         prompt: "select_account",
         // `name` and `image` follow Google on every sign-in. A Member's own
-        // display name (a later ticket) is stored separately so Google never
-        // overwrites it.
+        // display name lives in `member_profile`, so Google never overwrites it.
         overrideUserInfoOnSignIn: true,
       },
     },

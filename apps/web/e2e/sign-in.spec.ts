@@ -1,36 +1,51 @@
-import { expect, type Page, test } from "@playwright/test"
+import { expect, test } from "@playwright/test"
 
-/** The local stack's default; deployed stages get it from the environment. */
-const TEST_SIGNIN_SECRET = process.env["TEST_SIGNIN_SECRET"] ?? "local-test-signin-secret"
+import { signInAsNewMember } from "./support.ts"
 
-/**
- * Signs in exactly as Google would, through the test-only endpoint (real
- * Google cannot run in tests). The session cookie lands in the page's context.
- */
-const signInAsNewMember = async (page: Page, name: string) => {
-  const sub = `e2e-${crypto.randomUUID()}`
-  const res = await page.request.post("/api/auth/test/sign-in", {
-    headers: { "x-test-signin-secret": TEST_SIGNIN_SECRET },
-    data: { sub, name, email: `${sub}@example.com` },
-  })
-  expect(res.ok()).toBe(true)
-}
-
-test("a Member signs in, lands on an empty My Recipes, and signs out", async ({ page }) => {
-  await signInAsNewMember(page, "Aisha Khan")
+test("a Member signs in, lands on an empty My Recipes, and signs out from Settings", async ({
+  page,
+}) => {
+  await signInAsNewMember(page.request, "Aisha Khan")
 
   await page.goto("/")
 
   await expect(page).toHaveURL(/\/recipes$/)
   await expect(page.getByRole("heading", { name: "My Recipes" })).toBeVisible()
-  await expect(page.getByText("No recipes yet.")).toBeVisible()
-  await expect(page.getByText("Aisha Khan")).toBeVisible()
+  await expect(page.getByText("Your notebook is empty.")).toBeVisible()
 
+  await page.getByRole("link", { name: "Settings" }).click()
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible()
   await page.getByRole("button", { name: "Sign out" }).click()
 
-  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByRole("button", { name: "Continue with Google" }).first()).toBeVisible()
   await page.goto("/recipes")
   await expect(page).toHaveURL(/\/sign-in\?redirect=/)
+})
+
+test("signing out wipes what the device holds, but keeps the light or dark choice", async ({
+  page,
+}) => {
+  await signInAsNewMember(page.request, "Aisha Khan")
+  await page.goto("/settings")
+  await page.getByRole("radio", { name: "Dark" }).check()
+  await page.evaluate(async () => {
+    localStorage.setItem("rd-cook-progress", "step 3")
+    sessionStorage.setItem("rd-draft", "Karahi")
+    const cache = await caches.open("rd-offline-recipes")
+    await cache.put("/offline/karahi", new Response("Nani's Karahi"))
+  })
+
+  await page.getByRole("button", { name: "Sign out" }).click()
+  await expect(page).toHaveURL(/\/$/)
+
+  const left = await page.evaluate(async () => ({
+    local: Object.keys(localStorage),
+    session: sessionStorage.getItem("rd-draft"),
+    caches: await caches.keys(),
+  }))
+  expect(left).toEqual({ local: ["rd-color-scheme"], session: null, caches: [] })
+  await expect(page.locator("html")).toHaveAttribute("data-color-scheme", "dark")
 })
 
 test("a logged-out visit to an app route goes to sign-in", async ({ page }) => {

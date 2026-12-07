@@ -1,31 +1,66 @@
 import { eq } from "drizzle-orm"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Schema } from "effect"
 
-import { MemberNotFound, MemberProfile, MemberStore } from "@recipe-dock/domain"
+import type { MemberId } from "@recipe-dock/domain"
+import { Country, MemberNotFound, MemberProfile, MemberStore } from "@recipe-dock/domain"
 
 import { Db } from "../db/db.ts"
-import { user } from "../db/schema.ts"
+import { memberProfile, user } from "../db/schema.ts"
+
+const decodeCountry = Schema.decodeUnknownSync(Schema.NullOr(Country))
 
 export const MemberStoreD1 = Layer.effect(
   MemberStore,
   Effect.gen(function* () {
     const db = yield* Db
-    return MemberStore.of({
-      profile: (id) =>
-        db
-          .select({ name: user.name, image: user.image })
-          .from(user)
-          .where(eq(user.id, id))
-          .pipe(
-            Effect.orDie,
-            Effect.flatMap(([row]) =>
-              row === undefined
-                ? Effect.fail(new MemberNotFound({ id }))
-                : Effect.succeed(
-                    new MemberProfile({ id, displayName: row.name, avatarUrl: row.image }),
-                  ),
-            ),
+
+    const profile = (id: MemberId) =>
+      db
+        .select({
+          googleName: user.name,
+          image: user.image,
+          displayName: memberProfile.displayName,
+          country: memberProfile.country,
+        })
+        .from(user)
+        .leftJoin(memberProfile, eq(memberProfile.memberId, user.id))
+        .where(eq(user.id, id))
+        .pipe(
+          Effect.orDie,
+          Effect.flatMap(([row]) =>
+            row === undefined
+              ? Effect.fail(new MemberNotFound({ id }))
+              : Effect.succeed(
+                  new MemberProfile({
+                    id,
+                    // The Member's own name wins; Google's name shows until they set one.
+                    displayName: row.displayName ?? row.googleName,
+                    avatarUrl: row.image,
+                    country: decodeCountry(row.country),
+                  }),
+                ),
           ),
+        )
+
+    return MemberStore.of({
+      profile,
+      updateProfile: (id, changes) =>
+        Effect.gen(function* () {
+          // Fails with MemberNotFound before writing for a Member who is gone.
+          yield* profile(id)
+          const set = {
+            ...(changes.displayName === undefined ? {} : { displayName: changes.displayName }),
+            ...(changes.country === undefined ? {} : { country: changes.country }),
+          }
+          if (Object.keys(set).length > 0) {
+            yield* db
+              .insert(memberProfile)
+              .values({ memberId: id, ...set })
+              .onConflictDoUpdate({ target: memberProfile.memberId, set })
+              .pipe(Effect.orDie)
+          }
+          return yield* profile(id)
+        }),
     })
   }),
 )

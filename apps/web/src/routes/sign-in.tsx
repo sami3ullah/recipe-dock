@@ -1,3 +1,5 @@
+import { Drawing } from "@recipe-dock/ui/components/drawing"
+import { Logo } from "@recipe-dock/ui/components/logo"
 import { createFileRoute } from "@tanstack/react-router"
 
 import { ContinueWithGoogle } from "../components/continue-with-google.tsx"
@@ -17,7 +19,9 @@ const SignIn = () => {
   const { redirect, error } = Route.useSearch()
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-6 px-6 text-center">
-      <h1 className="font-serif text-3xl">Sign in to Recipe Dock</h1>
+      <Drawing technique="plate" className="h-28 w-[150px] text-draw" />
+      <Logo />
+      <h1 className="font-serif text-3xl">Every recipe has a story. Keep it.</h1>
       {error === undefined ? null : (
         <p role="alert" className="text-destructive">
           We couldn't sign you in with Google. Please try again.

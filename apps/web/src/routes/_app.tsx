@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router"
 
+import { AppShell } from "../components/app-shell.tsx"
 import { isNotSignedIn, meQuery } from "../lib/api.ts"
 
 const AppPending = () => (
@@ -8,13 +9,21 @@ const AppPending = () => (
   </main>
 )
 
+const App = () => (
+  <AppShell>
+    <Outlet />
+  </AppShell>
+)
+
 /**
- * Every signed-in route lives under this pathless layout. It renders in the
- * browser only (`ssr: false`); the server sends just the shell and this
- * pending screen. A logged-out visit goes to sign-in and comes back after.
+ * Every signed-in route lives under this pathless layout, inside the app
+ * shell. It renders in the browser only (`ssr: false`); the server sends just
+ * the document and this pending screen. A logged-out visit goes to sign-in
+ * and comes back after. Nothing here is ever indexed.
  */
 export const Route = createFileRoute("/_app")({
   ssr: false,
+  headers: () => ({ "x-robots-tag": "noindex", "cache-control": "private, no-store" }),
   head: () => ({ meta: [{ name: "robots", content: "noindex" }] }),
   beforeLoad: async ({ context, location }) => {
     try {
@@ -27,5 +36,5 @@ export const Route = createFileRoute("/_app")({
     }
   },
   pendingComponent: AppPending,
-  component: Outlet,
+  component: App,
 })

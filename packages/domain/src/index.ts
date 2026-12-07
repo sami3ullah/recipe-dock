@@ -1,4 +1,5 @@
-export { Country, countryCodes } from "./country.ts"
+export { Country } from "./country.ts"
+export { countryCodes } from "./country-codes.ts"
 export {
   DisplayName,
   MemberId,

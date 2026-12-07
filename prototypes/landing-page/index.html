@@ -16,6 +16,8 @@
     Round 4: owner chose A6 Scrapbook. Hero now fills ~80% of the screen with its content a little above centre,
     then a gap before the scrapbook; no Sign in link in the header (phone and desktop).
     Round 5: A6 footer removed; hero spaced out (bigger headline, more room around the line and button).
+    Round 6: a light background behind A6's hero, three options on ?bg= (Background button in the bar):
+    doodles (faint technique drawings round the edges, default), notebook (ruled lines, margin, punch holes), glow.
     A  Story scroll   - one long narrative: rescue it from paper, cook it step by step, pass it on.
     B  Front door     - one screen, no scroll: the tagline, a looping drawing and the Google button.
     C  Try it         - a real mini Cook Mode of Masala chai the visitor taps through before signing in.
@@ -449,6 +451,31 @@
     .A8 .mini::before { left: 75px; top: 60px; bottom: 60px; }
   }
 
+  /* round 6: hero backgrounds (?bg=doodles|notebook|glow) */
+  .A6 .jhero { position: relative; isolation: isolate; max-width: none; margin: 0; }
+  .A6 .jhero > *:not(.bgart) { position: relative; z-index: 1; }
+  .A6 .jhero > .lede, .A6 .jhero > h1 { max-width: 760px; justify-self: inherit; }
+  .bgart { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; color: var(--draw); }
+  .bgart .dd { position: absolute; width: var(--w); opacity: .16; transform: translate(-50%, -50%) rotate(var(--r, 0deg)); }
+  .lp.dark .bgart .dd { opacity: .13; }
+  .bgart .dd svg.d { width: 100%; height: auto; display: block; --d-w: 2.6; }
+  .bgart .dd.w { display: none; }
+  .bgart.notebook { background: repeating-linear-gradient(to bottom, transparent 0 33px, color-mix(in srgb, var(--line2) 70%, transparent) 33px 34px);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 75%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 75%, transparent); }
+  .bgart.notebook::before { content: ''; position: absolute; top: 0; bottom: 0; left: 18px; border-left: 2px solid color-mix(in srgb, var(--acc) 30%, transparent); }
+  .bgart.notebook::after { content: ''; position: absolute; top: 0; bottom: 0; left: 24px; border-left: 1px solid color-mix(in srgb, var(--acc) 20%, transparent); }
+  .bgart.notebook .hole { position: absolute; left: 6px; width: 7px; height: 7px; border-radius: 4px; background: var(--line2); opacity: .7; }
+  .bgart.glow { background: radial-gradient(ellipse 70% 55% at 50% 48%, color-mix(in srgb, var(--ember) 22%, transparent), transparent 70%); }
+  .lp.dark .bgart.glow { background: radial-gradient(ellipse 70% 55% at 50% 48%, color-mix(in srgb, var(--ember) 16%, transparent), transparent 70%); }
+  .bgart.glow .big { position: absolute; left: 50%; bottom: -6%; width: 520px; transform: translateX(-50%); opacity: .12; }
+  .bgart.glow .big svg.d { width: 100%; height: auto; --d-w: 1.6; }
+  @container (min-width: 760px) {
+    .bgart .dd.w { display: block; }
+    .bgart .dd { opacity: .14; }
+    .bgart.notebook::before { left: 64px; } .bgart.notebook::after { left: 70px; } .bgart.notebook .hole { left: 30px; width: 12px; height: 12px; border-radius: 6px; }
+    .bgart.glow .big { width: 900px; bottom: -22%; }
+  }
+
   /* ---------- drawings ---------- */
   svg.d { overflow: visible; fill: none; stroke: currentColor; stroke-width: var(--d-w, 2.2); stroke-linecap: round; stroke-linejoin: round; }
   svg.d .b { fill: color-mix(in srgb, currentColor 16%, transparent); }
@@ -518,6 +545,7 @@
   <div class="lab" id="lab"></div>
   <button id="next" aria-label="Next direction">&rarr;</button>
   <button class="th" id="th"></button>
+  <button class="th" id="bgb"></button>
 </div>
 <script>
 const D = [
@@ -802,7 +830,7 @@ const STOPS = () => [
   ['Tonight', 'You cook it, one step at a time.', 'Big steps, timers, and it works without a connection.', shotCook()],
   ['Next Eid', 'The whole family has it.', 'Share it with your family Group, or with everyone.', shotGroup()],
 ];
-const jHero = (lede = 'Follow one recipe from a notebook page to the family table.') => `<section class="jhero">${H1}<p class="lede">${lede}</p>${gbtn()}</section>`;
+const jHero = (lede = 'Follow one recipe from a notebook page to the family table.', art = '') => `<section class="jhero">${art}${H1}<p class="lede">${lede}</p>${gbtn()}</section>`;
 const jEnd = () => `<section class="jend">${drawing('plate')}<h2>Hope it tastes the way you remember.</h2>${gbtn()}<p class="fine">Free with your Google account</p></section>`;
 
 function vA5() {
@@ -815,7 +843,7 @@ const ARROW = c => `<svg class="arrow ${c}" viewBox="0 0 60 56" fill="none" stro
 function vA6() {
   const s = STOPS();
   const pg = ([w, h, , a]) => `<div class="pg"><div class="note"><small>${w}</small>${h}</div><div class="art">${a}</div></div>`;
-  return `<div class="page pagelite A6">${liteHdr(false)}${jHero('One recipe, from a notebook page to the family table.')}
+  return `<div class="page pagelite A6">${liteHdr(false)}${jHero('One recipe, from a notebook page to the family table.', bgArt())}
   <section class="book">${pg(s[0])}${ARROW('d')}${pg(s[1])}${ARROW('d')}${pg(s[2])}${ARROW('d')}${pg(s[3])}${ARROW('r')}${ARROW('dn')}${ARROW('l')}</section>
   ${jEnd()}</div>`;
 }
@@ -841,6 +869,21 @@ function syncStories(sc) {
     st.querySelectorAll('.cp').forEach((c, i) => { const r = c.getBoundingClientRect(), d = Math.abs(r.top + r.height / 2 - line); if (d < bd) { bd = d; best = i; } });
     st.dataset.on = best;
   });
+}
+
+/* round 6: hero backgrounds */
+const BGS = ['doodles', 'notebook', 'glow'];
+let bg = BGS.find(b => b === new URLSearchParams(location.search).get('bg')) || 'doodles';
+// [drawing, x%, y%, width px, rotation, desktop only]
+const DOODLES = [
+  ['pot', 12, 13, 92, -8], ['knife', 86, 11, 96, 10], ['bowl', 10, 88, 100, 6], ['pan', 88, 89, 104, -10], ['sprinkle', 52, 96, 80, 0],
+  ['roll', 7, 46, 120, -6, 1], ['oven', 92, 44, 104, 8, 1], ['grate', 24, 24, 74, 12, 1], ['pour', 76, 25, 92, -12, 1],
+  ['blend', 22, 72, 78, -10, 1], ['fridge', 79, 70, 72, 6, 1], ['plate', 38, 8, 84, 0, 1], ['wait', 63, 8, 60, 14, 1],
+];
+function bgArt() {
+  if (bg === 'notebook') return `<div class="bgart notebook">${[18, 50, 82].map(y => `<i class="hole" style="top:${y}%"></i>`).join('')}</div>`;
+  if (bg === 'glow') return `<div class="bgart glow"><div class="big">${drawing('pot')}</div></div>`;
+  return `<div class="bgart doodles">${DOODLES.map(([k, x, y, w, r, wide]) => `<div class="dd${wide ? ' w' : ''}" style="left:${x}%;top:${y}%;--w:${w}px;--r:${r}deg">${drawing(k)}</div>`).join('')}</div>`;
 }
 
 /* ================= board ================= */
@@ -877,6 +920,8 @@ function render() {
     fit();
   }
   document.getElementById('lab').textContent = `${cur} · ${v.name}`;
+  document.getElementById('bgb').textContent = 'Background: ' + bg;
+  document.getElementById('bgb').style.display = cur === 'A6' ? '' : 'none';
   document.getElementById('th').textContent = { auto: 'Theme: device', light: 'Theme: light', dark: 'Theme: dark' }[theme];
 }
 function fit() {
@@ -884,10 +929,11 @@ function fit() {
   const s = Math.min(1, (innerWidth - 32 - 20 - 390 - 2) / 1280);
   d.style.transform = `scale(${s})`; d.parentElement.style.width = 1280 * s + 'px'; d.parentElement.style.height = 800 * s + 'px';
 }
-function push() { qs.set('v', cur); theme === 'auto' ? qs.delete('theme') : qs.set('theme', theme); history.replaceState(null, '', '?' + qs); render(); }
+function push() { bg === 'doodles' ? qs.delete('bg') : qs.set('bg', bg); qs.set('v', cur); theme === 'auto' ? qs.delete('theme') : qs.set('theme', theme); history.replaceState(null, '', '?' + qs); render(); }
 function step(d) { const k = KEYS.indexOf(cur); cur = KEYS[((k < 0 ? 0 : k) + d + KEYS.length) % KEYS.length]; push(); }
 document.getElementById('prev').onclick = () => step(-1);
 document.getElementById('next').onclick = () => step(1);
+document.getElementById('bgb').onclick = () => { bg = BGS[(BGS.indexOf(bg) + 1) % BGS.length]; push(); };
 document.getElementById('th').onclick = () => { theme = { auto: 'light', light: 'dark', dark: 'auto' }[theme]; push(); };
 addEventListener('keydown', e => { if (e.target.closest('input,textarea,[contenteditable]')) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
 addEventListener('resize', () => { const solo = !!document.querySelector('.solo'); if (solo !== innerWidth < 900) render(); else fit(); });

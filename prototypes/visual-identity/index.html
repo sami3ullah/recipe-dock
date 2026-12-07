@@ -9,6 +9,9 @@
   Each direction is applied to the same real screens: Sign in, My Recipes, Recipe Overview, Cook Mode dark,
   Cook Mode light. Below them: the words for key moments, and the proposed 15 Cook Mode technique drawings
   with the Step words that pick each one (type a Step into the box to test the picker).
+  Round 2: the owner picked a mix, now ?v=E and the default: Hearth colours, Supper club type, Fresh market
+  logo and drawings, Family notebook words. Knead / roll redrawn (the pin rests on the dough and spreads it).
+  Google button uses the official four-colour G and Google's dark button colours.
   Starting point: the shared look of the Cook Mode and editor prototypes (cream, white cards, serif headings,
   one warm orange accent, line icons) is direction A, tidied up.
   Fonts come from Google Fonts for speed of trying; the product would self-host the chosen pair.
@@ -81,8 +84,8 @@
   .signin .art svg { width: 240px; }
   .signin h2 { margin: 0 0 10px; font-size: 32px; line-height: 1.1; }
   .signin p { margin: 0 0 26px; }
-  .gbtn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 54px; border-radius: var(--r-btn); background: var(--ink); color: var(--bg); font-weight: 600; font-size: 16px; }
-  .gbtn .g { width: 22px; height: 22px; border-radius: 50%; background: #fff; display: grid; place-items: center; font: 700 14px Arial, sans-serif; color: #4285f4; }
+  /* Google's own "Sign in with Google" dark button: #131314 fill, #8E918F border, #E3E3E3 label, standard four-colour G */
+  .gbtn { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; height: 54px; border-radius: var(--r-btn); background: #131314; color: #E3E3E3; border: 1px solid #8E918F; font: 500 16px Roboto, "Google Sans", system-ui, sans-serif; }
   .fine { text-align: center; font-size: 12px; margin-top: 14px; }
 
   /* home */
@@ -201,7 +204,9 @@
   @keyframes flip { 0%, 80% { transform: rotate(0); } 95%, 100% { transform: rotate(180deg); } }
   .sand { stroke-dasharray: 4 6; animation: sand .6s linear infinite; } @keyframes sand { to { stroke-dashoffset: -10; } }
   .snow { transform-box: fill-box; transform-origin: center; animation: spin 6s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
-  .roll { transform-box: view-box; animation: roll 2.2s ease-in-out infinite; } @keyframes roll { 0%, 100% { transform: translateX(-22px); } 50% { transform: translateX(22px); } }
+  .roll { transform-box: view-box; animation: roll 2.4s ease-in-out infinite; } @keyframes roll { 0%, 100% { transform: translateX(-26px); } 50% { transform: translateX(26px); } }
+  .grain { stroke-dasharray: 4 8; animation: grain 2.4s ease-in-out infinite; } @keyframes grain { 0%, 100% { stroke-dashoffset: 0; } 50% { stroke-dashoffset: 36; } }
+  .spread { transform-box: view-box; transform-origin: 100px 130px; animation: spread 2.4s ease-in-out infinite; } @keyframes spread { 0%, 50%, 100% { transform: scale(1.07, .9); } 25%, 75% { transform: scale(1, 1); } }
   .shake { transform-box: view-box; transform-origin: 100px 130px; animation: shake .25s linear infinite; } @keyframes shake { 0%, 100% { transform: rotate(-.8deg); } 50% { transform: rotate(.8deg); } }
   .stream { stroke-dasharray: 8 8; animation: flow .5s linear infinite; } @keyframes flow { to { stroke-dashoffset: -16; } }
   .rub { transform-box: view-box; animation: rub 1s ease-in-out infinite; } @keyframes rub { 0%, 100% { transform: translateY(-14px); } 50% { transform: translateY(14px); } }
@@ -232,8 +237,11 @@
 </div>
 <script>
 /* ================= the four directions ================= */
-const KEYS = ['A', 'B', 'C', 'D'];
+const KEYS = ['E', 'A', 'B', 'C', 'D'];
+const BASE = ['A', 'B', 'C', 'D'];
+const MIX = { E: { palette: 'A', type: 'D', logo: 'C', tone: 'B', draw: 'C' } };
 const DIRS = {
+  E: { name: 'Chosen mix', idea: 'The owner\'s pick from round 1: Hearth colours (cream, terracotta, ember), Supper club type (DM Serif Display + Figtree), Fresh market logo and line-and-tint drawings, Family notebook words (personal, gentle).' },
   A: { name: 'Hearth', idea: 'Today\'s look, made deliberate. Warm cream and terracotta, a soft characterful serif, friendly plain words. Feels like a well-loved kitchen, not a magazine.' },
   B: { name: 'Family notebook', idea: 'Leans into rescued family recipes. Paper tones, fountain-pen ink blue with a mustard highlight, an old-style serif plus a handwritten touch for Tips and the author\'s voice. Gentle, personal words.' },
   C: { name: 'Fresh market', idea: 'Calm and modern. Near-white with herb green and a saffron second colour for Timers, one confident grotesque, line-and-tint drawings. Short, clear, practical words.' },
@@ -381,8 +389,11 @@ const D = [
       <rect class="rub b" x="132" y="64" width="34" height="24" rx="4"/>
       <path class="piece fillw soft" d="M40 132c4-3 8-3 12 0"/><path class="piece d2" d="M150 132c4-3 8-3 12 0"/>` },
   { key: 'roll', name: 'Knead / roll', words: 'knead, roll out, dough, shape, stretch', re: /knead|roll (it )?out|\broll\b|dough|shape|stretch/,
-    svg: `<path class="b" d="M30 114c0-12 30-18 70-18s70 6 70 18-30 18-70 18-70-6-70-18z"/>
-      <g class="roll"><rect class="b" x="58" y="74" width="84" height="20" rx="10"/><path d="M58 84H36M142 84h22"/></g>` },
+    svg: `<path class="soft" d="M18 136h164"/>
+      <g class="spread"><path class="b" d="M30 116c0-5 31-8 70-8s70 3 70 8v6c0 5-31 8-70 8s-70-3-70-8z"/><path class="soft" d="M30 116c0 5 31 8 70 8s70-3 70-8"/></g>
+      <g class="roll"><rect class="b" x="62" y="90" width="76" height="18" rx="9"/><path d="M62 99H42M138 99h20"/>
+        <path class="grain soft" d="M70 99h60"/></g>
+      <circle class="sizzle fillw soft" cx="40" cy="108" r="2" style="--sx:-10px"/><circle class="sizzle d2 fillw soft" cx="160" cy="108" r="2" style="--sx:10px"/>` },
   { key: 'wait', name: 'Rest / marinate', words: 'rest, wait, marinate, proof, rise, leave, cool', re: /\brest|wait|marinat|proof|\brise|leave (it|to)|cool/,
     svg: `<g class="glass"><path d="M72 26h56M72 124h56"/><path class="b" d="M78 26c0 34 44 36 44 49s-44 15-44 49M122 26c0 34-44 36-44 49s44 15 44 49"/>
       <path class="sand" d="M100 76v38"/><path class="soft fillw" d="M86 118c4-8 24-8 28 0z"/></g>` },
@@ -422,9 +433,10 @@ const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24">${ICONS[n]}</
 const qs = new URLSearchParams(location.search);
 const S = {};
 function load() {
-  const v = KEYS.includes(qs.get('v')) ? qs.get('v') : 'A';
+  const v = KEYS.includes(qs.get('v')) ? qs.get('v') : 'E';
   S.v = v;
-  for (const ax of ['palette', 'type', 'logo', 'tone', 'draw']) S[ax] = KEYS.includes(qs.get(ax)) ? qs.get(ax) : v;
+  const base = MIX[v] || {};
+  for (const ax of ['palette', 'type', 'logo', 'tone', 'draw']) S[ax] = BASE.includes(qs.get(ax)) ? qs.get(ax) : (base[ax] || v);
   S.p = PALETTES[S.palette]; S.t = TYPES[S.type]; S.tn = TONES[S.tone]; S.dr = DRAWS[S.draw]; S.sh = SHAPES[S.type];
 }
 function applyVars() {
@@ -454,7 +466,7 @@ function scrSignin() {
     <div class="lockup" style="margin:0 0 18px">${logoMark(S.logo, PALETTES[S.palette], 48)}${wordmark(S.logo, p, S.t)}</div>
     <h2 class="h">${S.tn.tagline}</h2>
     <p class="muted">${S.tn.signinSub}</p>
-    <button class="gbtn"><span class="g">G</span>Continue with Google</button>
+    <button class="gbtn"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</button>
     <div class="fine muted">16 or older · No tracking cookies</div>
   </div></div>`;
 }
@@ -503,11 +515,11 @@ function scrCook(dark) {
 /* ================= page ================= */
 function render() {
   load(); applyVars();
-  const p = S.p, mixed = ['palette', 'type', 'logo', 'tone', 'draw'].some(a => S[a] !== S.v);
+  const p = S.p, mixed = ['palette', 'type', 'logo', 'tone', 'draw'].some(a => S[a] !== ((MIX[S.v] || {})[a] || S.v));
   const sw = (k) => `<div class="sw"><i style="background:${p[k]}"></i><span><b>${p.names[k] || k}</b><code>${p[k]}</code></span></div>`;
   document.getElementById('board').innerHTML = `
     <svg width="0" height="0" style="position:absolute"><filter id="pencil"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="3.2"/></filter></svg>
-    <div class="vhead"><span class="key">${S.v}</span><h1>${DIRS[S.v].name}</h1>${mixed ? `<span class="muted" style="color:#7a5">mixed: palette ${S.palette} · type ${S.type} · logo ${S.logo} · words ${S.tone} · drawings ${S.draw}</span>` : ''}</div>
+    <div class="vhead"><span class="key">${S.v}</span><h1>${DIRS[S.v].name}</h1>${mixed || MIX[S.v] ? `<span class="muted" style="color:#7a5">${mixed ? 'mixed' : 'made of'}: palette ${S.palette} · type ${S.type} · logo ${S.logo} · words ${S.tone} · drawings ${S.draw}</span>` : ''}</div>
     <p class="videa">${DIRS[S.v].idea}</p>
 
     <div class="sec">Brand</div>
@@ -585,9 +597,9 @@ document.addEventListener('keydown', e => {
 function renderMix() {
   const labels = { palette: 'Colours', type: 'Type', logo: 'Logo', tone: 'Words', draw: 'Drawings' };
   const el = document.getElementById('mix');
-  el.innerHTML = Object.entries(labels).map(([a, l]) => `<label>${l}</label><select data-ax="${a}">${KEYS.map(k => `<option value="${k}" ${S[a] === k ? 'selected' : ''}>${k} · ${DIRS[k].name}</option>`).join('')}</select>`).join('')
+  el.innerHTML = Object.entries(labels).map(([a, l]) => `<label>${l}</label><select data-ax="${a}">${BASE.map(k => `<option value="${k}" ${S[a] === k ? 'selected' : ''}>${k} · ${DIRS[k].name}</option>`).join('')}</select>`).join('')
     + `<button class="rst" id="rst">Reset to ${S.v}</button>`;
-  el.querySelectorAll('select').forEach(s => s.onchange = () => { if (s.value === S.v) qs.delete(s.dataset.ax); else qs.set(s.dataset.ax, s.value); push(); });
+  el.querySelectorAll('select').forEach(s => s.onchange = () => { if (s.value === ((MIX[S.v] || {})[s.dataset.ax] || S.v)) qs.delete(s.dataset.ax); else qs.set(s.dataset.ax, s.value); push(); });
   el.querySelector('#rst').onclick = () => go(S.v);
 }
 render();

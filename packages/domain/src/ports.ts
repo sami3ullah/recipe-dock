@@ -50,13 +50,30 @@ export class RecipeStore extends Context.Service<
      * devices can never silently overwrite each other.
      */
     readonly update: (recipe: Recipe, baseVersion: number) => Effect.Effect<"written" | "stale">
-    /** The owner's Recipes, most recently edited first. */
+    /** The owner's Recipes, Deleted Recipes left out, most recently edited first. */
     readonly listOwnedBy: (
       ownerId: MemberId,
       page: { readonly cursor: string | null; readonly limit: number },
     ) => Effect.Effect<RecipePage>
     /** The Visibility of the owner's most recently published Recipe, if any. */
     readonly lastUsedVisibility: (ownerId: MemberId) => Effect.Effect<Visibility | null>
+    /** Up to `limit` Recipes deleted at or before `deletedBy`, oldest deletion first. */
+    readonly listDeletedBefore: (
+      deletedBy: number,
+      limit: number,
+    ) => Effect.Effect<ReadonlyArray<RecipeId>>
+    /**
+     * Erases Recipes for good, with everything stored about them (Comments,
+     * Likes, Favorites, Reports, Notifications: their tables cascade from the
+     * Recipe row). Photo objects are the PhotoStore's, erased separately.
+     */
+    readonly erase: (ids: ReadonlyArray<RecipeId>) => Effect.Effect<void>
+    /** The owner's Deleted Recipes, most recently deleted first. */
+    readonly listDeletedBy: (
+      ownerId: MemberId,
+    ) => Effect.Effect<
+      ReadonlyArray<Pick<Recipe, "id" | "title" | "state"> & { readonly deletedAt: number }>
+    >
   }
 >()("recipe-dock/RecipeStore") {}
 
@@ -104,6 +121,22 @@ export class EngagementStore extends Context.Service<
     readonly commentsPostedSince: (author: MemberId, since: number) => Effect.Effect<number>
   }
 >()("recipe-dock/EngagementStore") {}
+
+/**
+ * Photo objects (Cover Photos; later Import Originals). Implemented on R2.
+ * The upload side (presigned URLs, confirming stored objects) arrives with
+ * Cover Photos.
+ */
+export class PhotoStore extends Context.Service<
+  PhotoStore,
+  {
+    /**
+     * Deletes every photo object of a Recipe: its Cover Photo copies, current
+     * and replaced. Deleting what isn't there is not an error.
+     */
+    readonly deleteRecipePhotos: (id: RecipeId) => Effect.Effect<void>
+  }
+>()("recipe-dock/PhotoStore") {}
 
 /**
  * The Clock port. Every time-based rule reads time through Effect's `Clock`

@@ -9,6 +9,7 @@ export default defineConfig({
         compatibilityDate: "2026-11-17",
         compatibilityFlags: ["nodejs_compat"],
         d1Databases: ["DB"],
+        r2Buckets: ["PHOTOS"],
         bindings: {
           STAGE: "test",
           BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-0123",

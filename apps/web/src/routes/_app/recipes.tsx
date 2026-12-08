@@ -1,12 +1,13 @@
 import { Badge } from "@recipe-dock/ui/components/badge"
 import { GlobeIcon, LockIcon } from "@recipe-dock/ui/components/icons"
 import { Button } from "@recipe-dock/ui/components/button"
-import { useInfiniteQuery } from "@tanstack/react-query"
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 
 import { PageTitle } from "../../components/app-shell.tsx"
 import { EmptyState } from "../../components/empty-state.tsx"
-import { myRecipesQuery, type RecipeSummary } from "../../lib/api.ts"
+import { RecentlyDeletedList } from "../../components/recently-deleted.tsx"
+import { myRecipesQuery, recentlyDeletedQuery, type RecipeSummary } from "../../lib/api.ts"
 import { timeText, yieldText } from "../../lib/recipe-text.ts"
 
 const rowClass =
@@ -50,6 +51,25 @@ const RecipeRow = ({ recipe }: { readonly recipe: RecipeSummary }) => {
   )
 }
 
+/**
+ * Recently deleted, folded at the foot of My Recipes on phone. Desktop has
+ * its own page instead, from the sidebar.
+ */
+const RecentlyDeletedFoot = () => {
+  const { data } = useQuery(recentlyDeletedQuery)
+  if (data === undefined || data.recipes.length === 0) return null
+  return (
+    <details className="group flex flex-col gap-3 pt-4 md:hidden">
+      <summary className="cursor-pointer list-none py-2 font-medium text-muted-foreground marker:hidden">
+        Recently deleted ({data.recipes.length})
+      </summary>
+      <div className="flex flex-col gap-2 pt-2">
+        <RecentlyDeletedList />
+      </div>
+    </details>
+  )
+}
+
 /** My Recipes: the Member's own Recipes, Drafts badged, most recently edited first. */
 const MyRecipes = () => {
   const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
@@ -88,6 +108,7 @@ const MyRecipes = () => {
           Show more
         </Button>
       ) : null}
+      <RecentlyDeletedFoot />
     </>
   )
 }

@@ -5,10 +5,11 @@
  * `makeWorker` takes the swappable ports (AuthSession, Clock, later AiReader)
  * so tests build the same Worker with fakes; `worker` is production.
  */
-import { Layer } from "effect"
+import { Effect, Layer } from "effect"
 import { HttpRouter } from "effect/http"
 
 import type { AuthSession } from "@recipe-dock/domain"
+import { dailyCleanup } from "@recipe-dock/domain"
 
 import { AuthSessionLive } from "./auth/auth-session-live.ts"
 import { getAuth } from "./auth/auth.ts"
@@ -17,6 +18,7 @@ import { EngagementStoreD1 } from "./engagement/engagement-store-d1.ts"
 import type { Env } from "./env.ts"
 import { ApiLive } from "./handlers.ts"
 import { MemberStoreD1 } from "./members/member-store-d1.ts"
+import { PhotoStoreR2 } from "./photos/photo-store-r2.ts"
 import { RecipeStoreD1 } from "./recipes/recipe-store-d1.ts"
 
 /** Ports that differ between production and tests. Clock defaults to the live clock. */
@@ -35,6 +37,13 @@ export const isApiPath = (pathname: string) => pathname === "/api" || pathname.s
 const isAuthPath = (pathname: string) =>
   pathname === "/api/auth" || pathname.startsWith("/api/auth/")
 
+/** The adapters behind the domain's stores, on this Worker's bindings. */
+const adapters = (env: Env) =>
+  Layer.mergeAll(MemberStoreD1, RecipeStoreD1, EngagementStoreD1).pipe(
+    Layer.provide(DbLive(env.DB)),
+    Layer.merge(PhotoStoreR2(env.PHOTOS)),
+  )
+
 export const makeWorker = (ports: Ports) => {
   // Built once per isolate (per env), never per request: layer construction
   // does no I/O, and D1 is a binding rather than a connection.
@@ -43,11 +52,8 @@ export const makeWorker = (ports: Ports) => {
   const apiHandler = (env: Env): WebHandler => {
     const existing = handlers.get(env)
     if (existing !== undefined) return existing
-    const adapters = Layer.mergeAll(MemberStoreD1, RecipeStoreD1, EngagementStoreD1).pipe(
-      Layer.provide(DbLive(env.DB)),
-    )
     const { handler } = HttpRouter.toWebHandler(
-      ApiLive.pipe(Layer.provide([adapters, ports(env)])),
+      ApiLive.pipe(Layer.provide([adapters(env), ports(env)])),
       { disableLogger: true },
     )
     handlers.set(env, handler)
@@ -68,8 +74,16 @@ export const makeWorker = (ports: Ports) => {
       batch.ackAll()
     },
 
-    /** Daily cleanup arrives in a later ticket. */
-    async scheduled(_controller: ScheduledController, _env: Env, _ctx: ExecutionContext) {},
+    /**
+     * The daily Cron Trigger: erases what Recipe Dock promised to erase
+     * (`dailyCleanup` in the domain lists the tasks). Time comes from the
+     * Clock port, so tests run it at any date.
+     */
+    async scheduled(_controller: ScheduledController, env: Env, _ctx: ExecutionContext) {
+      await Effect.runPromise(
+        dailyCleanup.pipe(Effect.provide(Layer.mergeAll(adapters(env), ports(env)))),
+      )
+    },
 
     /** True when the request carries a live session (used to send Members past the landing page). */
     async hasSession(request: Request, env: Env): Promise<boolean> {

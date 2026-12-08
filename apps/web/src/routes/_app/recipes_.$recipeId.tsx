@@ -9,10 +9,11 @@ import { PageTitle } from "../../components/app-shell.tsx"
 import { Comments } from "../../components/engagement/comments.tsx"
 import { EngagementBar } from "../../components/engagement/engagement-bar.tsx"
 import { MemberLink } from "../../components/member-link.tsx"
+import { RecipeMenu } from "../../components/recipe-menu.tsx"
 import { RecipeNotLoaded } from "../../components/recipe-not-available.tsx"
 import { type Recipe, recipeQuery } from "../../lib/api.ts"
 import { countryName } from "../../lib/countries.ts"
-import { ingredientText, timeText, yieldText } from "../../lib/recipe-text.ts"
+import { ingredientText, timeText, updatedText, yieldText } from "../../lib/recipe-text.ts"
 
 type Ingredient = Recipe["ingredients"][number]
 
@@ -80,10 +81,17 @@ const RecipeOverview = () => {
     { Icon: ClockIcon, text: timeText(recipe.totalTime) },
   ].filter(({ text }) => text !== "")
 
+  const updated = updatedText(recipe)
+
   return (
     <article className="flex flex-col gap-6">
       <header className="flex flex-col gap-3">
-        {recipe.state === "draft" ? <Badge variant="secondary">Draft</Badge> : null}
+        {recipe.state === "draft" || isOwner ? (
+          <div className="flex min-h-9 items-center justify-between gap-3">
+            {recipe.state === "draft" ? <Badge variant="secondary">Draft</Badge> : <span />}
+            {isOwner ? <RecipeMenu recipe={recipe} className="-mr-2" /> : null}
+          </div>
+        ) : null}
         <PageTitle>{recipe.title.trim() === "" ? "Untitled recipe" : recipe.title}</PageTitle>
         {recipe.description === "" ? null : (
           <p className="text-lg text-muted-foreground">{recipe.description}</p>
@@ -92,6 +100,7 @@ const RecipeOverview = () => {
           by <MemberLink memberId={author.id}>{author.displayName}</MemberLink>
           {author.country === null ? null : ` · ${countryName(author.country)}`}
         </p>
+        {updated === null ? null : <p className="text-sm text-muted-foreground">{updated}</p>}
         {meta.length === 0 ? null : (
           <ul aria-label="At a glance" className="flex flex-wrap gap-x-5 gap-y-1">
             {meta.map(({ Icon, text }) => (

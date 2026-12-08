@@ -1,8 +1,15 @@
-import { and, desc, eq, isNotNull, lt, or } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
-import type { MemberId, RecipeId } from "@recipe-dock/domain"
-import { Recipe, RecipeStore, RecipeSummary, Visibility } from "@recipe-dock/domain"
+import type { MemberId } from "@recipe-dock/domain"
+import {
+  Recipe,
+  RecipeId,
+  RecipeState,
+  RecipeStore,
+  RecipeSummary,
+  Visibility,
+} from "@recipe-dock/domain"
 
 import { Db } from "../db/db.ts"
 import { recipe as table } from "../db/schema.ts"
@@ -12,6 +19,9 @@ type Row = typeof table.$inferSelect
 const decodeRecipe = Schema.decodeUnknownSync(Recipe)
 const decodeSummary = Schema.decodeUnknownSync(RecipeSummary)
 const decodeVisibility = Schema.decodeUnknownSync(Schema.NullOr(Visibility))
+const decodeDeleted = Schema.decodeUnknownSync(
+  Schema.Struct({ id: RecipeId, title: Schema.String, state: RecipeState, deletedAt: Schema.Int }),
+)
 
 const yieldOf = (row: Pick<Row, "yieldCount" | "yieldNoun">) =>
   row.yieldCount === null || row.yieldNoun === null
@@ -37,6 +47,7 @@ const fromRow = (row: Row): Recipe =>
     firstPublishedAt: row.firstPublishedAt,
     firstPublicAt: row.firstPublicAt,
     lastPublishedAt: row.lastPublishedAt,
+    deletedAt: row.deletedAt,
   })
 
 const toRow = (recipe: Recipe): Row => ({
@@ -58,7 +69,10 @@ const toRow = (recipe: Recipe): Row => ({
   firstPublishedAt: recipe.firstPublishedAt,
   firstPublicAt: recipe.firstPublicAt,
   lastPublishedAt: recipe.lastPublishedAt,
+  deletedAt: recipe.deletedAt,
 })
+
+const ERASE_CHUNK = 90
 
 /** An opaque list position: the last row's `updatedAt` and `id`. */
 const encodeCursor = (row: { readonly updatedAt: number; readonly id: string }) =>
@@ -117,6 +131,7 @@ export const RecipeStoreD1 = Layer.effect(
           .where(
             and(
               eq(table.ownerId, ownerId),
+              isNull(table.deletedAt),
               after === null
                 ? undefined
                 : or(
@@ -152,6 +167,45 @@ export const RecipeStoreD1 = Layer.effect(
           .pipe(
             Effect.orDie,
             Effect.map(([row]) => decodeVisibility(row?.visibility ?? null)),
+          ),
+
+      listDeletedBefore: (deletedBy, limit) =>
+        db
+          .select({ id: table.id })
+          .from(table)
+          .where(lte(table.deletedAt, deletedBy))
+          .orderBy(asc(table.deletedAt), asc(table.id))
+          .limit(limit)
+          .pipe(
+            Effect.orDie,
+            Effect.map((rows) => rows.map(({ id }) => RecipeId.make(id))),
+          ),
+
+      // What hangs off a Recipe row cascades with it. Chunked: D1 binds at
+      // most 100 parameters per statement.
+      erase: (ids) =>
+        Effect.forEach(
+          Array.from({ length: Math.ceil(ids.length / ERASE_CHUNK) }, (_, i) =>
+            ids.slice(i * ERASE_CHUNK, (i + 1) * ERASE_CHUNK),
+          ),
+          (chunk) => db.delete(table).where(inArray(table.id, chunk)).pipe(Effect.orDie),
+          { discard: true },
+        ),
+
+      listDeletedBy: (ownerId) =>
+        db
+          .select({
+            id: table.id,
+            title: table.title,
+            state: table.state,
+            deletedAt: table.deletedAt,
+          })
+          .from(table)
+          .where(and(eq(table.ownerId, ownerId), isNotNull(table.deletedAt)))
+          .orderBy(desc(table.deletedAt), desc(table.id))
+          .pipe(
+            Effect.orDie,
+            Effect.map((rows) => rows.map((row) => decodeDeleted(row))),
           ),
     })
   }),

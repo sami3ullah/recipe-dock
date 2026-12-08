@@ -114,6 +114,11 @@ export const Recipe = Schema.Struct({
   firstPublicAt: Schema.NullOr(Millis),
   /** The latest publish, which makes its Visibility the owner's last-used choice. */
   lastPublishedAt: Schema.NullOr(Millis),
+  /**
+   * Set while the Recipe is a Deleted Recipe, in Recently deleted. It keeps
+   * its state and Visibility underneath, for restoring.
+   */
+  deletedAt: Schema.NullOr(Millis),
 })
 export type Recipe = typeof Recipe.Type
 
@@ -137,3 +142,18 @@ export const RecipePage = Schema.Struct({
   nextCursor: Schema.NullOr(Schema.String),
 })
 export type RecipePage = typeof RecipePage.Type
+
+/** A row of Recently deleted. */
+export const DeletedRecipe = Schema.Struct({
+  id: RecipeId,
+  title: Schema.String,
+  state: RecipeState,
+  deletedAt: Millis,
+  /** When the daily cleanup erases it. */
+  purgeAt: Millis,
+})
+export type DeletedRecipe = typeof DeletedRecipe.Type
+
+/** The owner's Recently deleted list, most recently deleted first. */
+export const RecentlyDeleted = Schema.Struct({ recipes: Schema.Array(DeletedRecipe) })
+export type RecentlyDeleted = typeof RecentlyDeleted.Type

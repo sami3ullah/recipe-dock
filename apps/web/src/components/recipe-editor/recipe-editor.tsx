@@ -24,6 +24,7 @@ import {
   screenProblem,
   screens,
 } from "./editor-model.ts"
+import { RecipeMenu } from "../recipe-menu.tsx"
 import { IngredientsScreen } from "./ingredients-screen.tsx"
 import { NameScreen, PhotoScreen, ServingsScreen, TimeScreen } from "./question-screens.tsx"
 import { ReviewScreen } from "./review-screen.tsx"
@@ -59,7 +60,16 @@ interface Base {
   readonly id: string
   readonly version: number
   readonly state: Recipe["state"]
+  /** The Visibility it is published with, or kept for republishing. */
+  readonly visibility: Recipe["visibility"]
 }
+
+const baseOf = ({ id, version, state, visibility }: Recipe): Base => ({
+  id,
+  version,
+  state,
+  visibility,
+})
 
 /** A segment per question; finished questions are filled. */
 const Progress = ({ screen }: { readonly screen: Screen }) => {
@@ -100,9 +110,7 @@ export const RecipeEditor = ({
     detail === null ? emptyContent() : contentOf(detail.recipe),
   )
   const [base, setBase] = useState<Base | null>(() =>
-    detail === null
-      ? null
-      : { id: detail.recipe.id, version: detail.recipe.version, state: detail.recipe.state },
+    detail === null ? null : baseOf(detail.recipe),
   )
   const [dirty, setDirty] = useState(false)
   const [problem, setProblem] = useState<Problem | null>(null)
@@ -140,7 +148,7 @@ export const RecipeEditor = ({
     try {
       if (base === null) {
         const created = await api.recipes.create({ payload: savable(content) })
-        const next = { id: created.id, version: created.version, state: created.state }
+        const next = baseOf(created)
         setBase(next)
         setDirty(false)
         void queryClient.invalidateQueries({ queryKey: ["recipes"] })
@@ -151,7 +159,7 @@ export const RecipeEditor = ({
         params: { recipeId: base.id },
         payload: { baseVersion: base.version, content: savable(content) },
       })
-      const next = { id: saved.id, version: saved.version, state: saved.state }
+      const next = baseOf(saved)
       setBase(next)
       setDirty(false)
       void queryClient.invalidateQueries({ queryKey: ["recipes"] })
@@ -221,7 +229,7 @@ export const RecipeEditor = ({
       const saved = await persist()
       if (saved === null) return
       // A Published Recipe's edit went live on save; only a new Visibility needs publishing.
-      if (saved.state === "published" && detail?.recipe.visibility === visibility) {
+      if (saved.state === "published" && saved.visibility === visibility) {
         await queryClient.invalidateQueries({ queryKey: ["recipes"] })
         void navigate({ to: "/recipes/$recipeId", params: { recipeId: saved.id } })
         return
@@ -247,7 +255,7 @@ export const RecipeEditor = ({
 
   const resolveConflict = (choice: "latest" | "mine") => {
     if (conflict === null) return
-    setBase({ id: conflict.id, version: conflict.version, state: conflict.state })
+    setBase(baseOf(conflict))
     if (choice === "latest") {
       setContent(contentOf(conflict))
       setDirty(false)
@@ -283,6 +291,17 @@ export const RecipeEditor = ({
             <XIcon className="size-5" />
           </Button>
           <Progress screen={screen} />
+          {base === null ? null : (
+            <RecipeMenu
+              recipe={{ ...base, title: content.title }}
+              className="-mr-2"
+              onChange={(changed) => {
+                // Unpublished or made Private: carry on from its new version and state.
+                setBase(baseOf(changed))
+                if (changed.visibility !== null) setVisibility(changed.visibility)
+              }}
+            />
+          )}
         </div>
       </header>
 

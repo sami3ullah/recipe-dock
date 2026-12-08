@@ -1,5 +1,6 @@
 /**
- * Recipe Dock infrastructure: one Worker (ADR 0001) plus its D1 database.
+ * Recipe Dock infrastructure: one Worker (ADR 0001) plus its D1 database and
+ * R2 photo bucket.
  *
  * Stages (always set ALCHEMY_STAGE or --stage explicitly; see package.json):
  * - `local`: `pnpm dev`. Local workerd and simulated D1, state in `.alchemy/`.
@@ -29,6 +30,9 @@ export const Database = Cloudflare.D1.Database("Database", {
   migrations: "../packages/server/drizzle",
 })
 
+/** Photo objects: Cover Photos (and later Import Originals). */
+export const Photos = Cloudflare.R2.Bucket("Photos")
+
 /** Hosts Better Auth accepts per stage. Previews live on workers.dev. */
 const authHosts = (s: string) => {
   if (s === "local") return `localhost:${LOCAL_PORT},127.0.0.1:${LOCAL_PORT}`
@@ -54,6 +58,7 @@ export const Web = Cloudflare.Website.Vite(
       dev: { port: LOCAL_PORT, strictPort: true },
       env: {
         DB: Database,
+        PHOTOS: Photos,
         STAGE: stage,
         AUTH_ALLOWED_HOSTS: authHosts(stage),
         BETTER_AUTH_SECRET: secret(
@@ -84,7 +89,7 @@ export const Web = Cloudflare.Website.Vite(
     return {
       ...base,
       name: `${APP}-${stage}`,
-      // Daily cleanup (stub until the retention ticket).
+      // The daily cleanup (packages/domain/src/daily-cleanup.ts).
       crons: stage === "local" ? [] : ["0 3 * * *"],
     }
   }),

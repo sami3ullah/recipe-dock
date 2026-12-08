@@ -9,10 +9,16 @@
  * sessions in D1) for tests about signing in and out. `setup({ env })`
  * overrides bindings, e.g. `STAGE: "prod"`.
  *
- * D1 is the real local D1 from the Workers Vitest plugin, with the same
- * drizzle-kit migrations that deploy applies.
+ * `runDailyCleanup()` invokes the Worker's `scheduled` handler directly.
+ *
+ * D1 and R2 are the real local bindings from the Workers Vitest plugin, with
+ * the same drizzle-kit migrations that deploy applies.
  */
-import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test"
+import {
+  createExecutionContext,
+  createScheduledController,
+  waitOnExecutionContext,
+} from "cloudflare:test"
 import { env } from "cloudflare:workers"
 import type { Duration } from "effect"
 import { Clock, Effect, Layer, Scope } from "effect"
@@ -97,5 +103,12 @@ export const setup = ({ sessions = "fake", env: bindings = env }: SetupOptions =
     return memberId
   }
 
-  return { call, clock, signUpWithGoogle, worker }
+  /** Runs the daily scheduled job, as the Cron Trigger does, at the test clock's time. */
+  const runDailyCleanup = async () => {
+    const ctx = createExecutionContext()
+    await worker.scheduled(createScheduledController({ cron: "0 3 * * *" }), bindings, ctx)
+    await waitOnExecutionContext(ctx)
+  }
+
+  return { call, clock, runDailyCleanup, signUpWithGoogle, worker }
 }

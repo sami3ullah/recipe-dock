@@ -13,6 +13,7 @@ export const notificationKinds = [
   "group_joined",
   "group_admin",
   "group_recipe_removed",
+  "import_done",
 ] as const
 
 export type NotificationKind = (typeof notificationKinds)[number]
@@ -59,6 +60,10 @@ export const formatNotification = (notification: FormattableNotification): strin
       return `You are now Group Admin of ${group}`
     case "group_recipe_removed":
       return `${title} was removed from ${group}`
+    case "import_done":
+      return notification.targetTitle !== null && notification.targetTitle.trim() !== ""
+        ? `Your imported recipe "${notification.targetTitle}" is ready to check`
+        : "Your imported recipe is ready to check"
     default:
       return `${actor} updated ${title}`
   }

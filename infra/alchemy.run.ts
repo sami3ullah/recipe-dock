@@ -48,6 +48,9 @@ export const Photos = Cloudflare.R2.Bucket("Photos", {
   ],
 })
 
+/** Background Import queue (consumed by the same Worker, ADR 0001). */
+export const ImportQueue = Cloudflare.Queues.Queue("ImportQueue")
+
 /** Hosts Better Auth accepts per stage. Previews live on workers.dev. */
 const authHosts = (s: string) => {
   if (s === "local") return `localhost:${LOCAL_PORT},127.0.0.1:${LOCAL_PORT}`
@@ -76,6 +79,8 @@ export const Web = Cloudflare.Website.Vite(
         PHOTOS: Photos,
         // S3 credentials scoped to the bucket, minted by Alchemy (local R2 under `alchemy dev`).
         PHOTOS_S3: Cloudflare.R2.S3Credentials(Photos, { access: "read-write" }),
+        IMPORT_QUEUE: ImportQueue,
+        ...(isLocal ? {} : { AI: Cloudflare.Workers.AI() }),
         STAGE: stage,
         AUTH_ALLOWED_HOSTS: authHosts(stage),
         BETTER_AUTH_SECRET: secret(
@@ -120,6 +125,15 @@ export default Alchemy.Stack(
   },
   Effect.gen(function* () {
     const web = yield* Web
+    const { stage } = yield* Alchemy.Stack
+    if (!isPreview(stage)) {
+      const importQueue = yield* ImportQueue
+      yield* Cloudflare.Queues.Consumer("ImportConsumer", {
+        queueId: importQueue.queueId,
+        scriptName: web.workerName,
+        settings: { batchSize: 1, maxRetries: 3 },
+      })
+    }
     return { url: web.url }
   }),
 )

@@ -8,6 +8,7 @@ import * as Schema from "effect/Schema"
 
 import type { GroupId } from "./group.ts"
 import { NotInGroup } from "./group.ts"
+import { Original } from "./import.ts"
 import type { MemberId } from "./member.ts"
 import { MemberProfile } from "./member.ts"
 import {
@@ -20,6 +21,7 @@ import { coverPhotoKey, eraseCoverPhoto, requireUploaded } from "./photos.ts"
 import {
   EngagementStore,
   GroupStore,
+  ImportStore,
   MemberStore,
   now,
   PhotoStore,
@@ -115,6 +117,10 @@ export const RecipeDetail = Schema.Struct({
   suggestedVisibility: Schema.NullOr(Visibility),
   /** For the owner, the Groups the publish screen preselects, alongside `suggestedVisibility`. */
   suggestedGroupIds: Schema.NullOr(GroupIds),
+  /** For the owner only: the Original (photos or text) this Recipe was imported from. */
+  original: Schema.NullOr(Original).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  /** For the owner only: Tags suggested by Import (never applied automatically). */
+  suggestedImportTags: Schema.Array(Tag).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
 })
 export type RecipeDetail = typeof RecipeDetail.Type
 
@@ -211,6 +217,8 @@ export const createDraft = Effect.fn("createDraft")(function* (
     firstPublicAt: null,
     lastPublishedAt: null,
     deletedAt: null,
+    originalId: null,
+    importId: null,
   }
   yield* store.insert(recipe)
   return recipe
@@ -412,13 +420,24 @@ export const viewRecipe = Effect.fn("viewRecipe")(function* (viewer: MemberId, i
   const { linkedRecipes, shown } = yield* linksAsSeenBy(viewer, recipe, viewerGroupIds)
   if (viewer !== recipe.ownerId) {
     return {
-      recipe: shown,
+      recipe: { ...shown, originalId: null, importId: null },
       author,
       linkedRecipes,
       suggestedVisibility: null,
       suggestedGroupIds: null,
+      original: null,
+      suggestedImportTags: [],
     }
   }
+  const imports = yield* ImportStore
+  const original =
+    recipe.originalId === null
+      ? null
+      : Option.getOrNull(yield* imports.findOriginal(recipe.originalId))
+  const ownOriginal = original !== null && original.ownerId === viewer ? original : null
+  const imp =
+    recipe.importId === null ? null : Option.getOrNull(yield* imports.findImport(recipe.importId))
+  const suggestedImportTags = imp !== null && imp.ownerId === viewer ? imp.suggestedTags : []
   const suggested = (recipe.visibility === null
     ? yield* store.lastUsedSharing(viewer)
     : recipe) ?? { visibility: "private", groupIds: [] }
@@ -433,6 +452,8 @@ export const viewRecipe = Effect.fn("viewRecipe")(function* (viewer: MemberId, i
     linkedRecipes,
     suggestedVisibility: visibility ?? "private",
     suggestedGroupIds: groupIds,
+    original: ownOriginal,
+    suggestedImportTags,
   }
 })
 

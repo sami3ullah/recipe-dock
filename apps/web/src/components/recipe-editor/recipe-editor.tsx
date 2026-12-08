@@ -45,6 +45,7 @@ import {
 } from "./editor-model.ts"
 import { RecipeMenu } from "../recipe-menu.tsx"
 import { IngredientsScreen, type LinkTitles } from "./ingredients-screen.tsx"
+import { OriginalPanel } from "./original-panel.tsx"
 import { PhotoScreen } from "./photo-screen.tsx"
 import { NameScreen, ServingsScreen, TimeScreen } from "./question-screens.tsx"
 import { ReviewScreen, WhoCanSeeIt } from "./review-screen.tsx"
@@ -256,6 +257,10 @@ export const RecipeEditor = ({
     readonly links: ReadonlyArray<Recipe>
   } | null>(null)
   const [narrowing, setNarrowing] = useState<VisibilityNarrowing | null>(null)
+  const [originalId, setOriginalId] = useState<string | null>(
+    () => detail?.recipe.originalId ?? null,
+  )
+  const [sideTab, setSideTab] = useState<"original" | "preview">("original")
   const { data: myGroups } = useQuery(myGroupsQuery)
   const published = base?.state === "published"
 
@@ -620,6 +625,9 @@ export const RecipeEditor = ({
                 {desktop ? null : whoCanSeeIt}
               </ReviewScreen>
             ) : null}
+            {!desktop && originalId !== null ? (
+              <OriginalPanel originalId={originalId} onDeleted={() => setOriginalId(null)} />
+            ) : null}
           </main>
 
           <footer className="sticky bottom-0 z-20 bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
@@ -652,7 +660,46 @@ export const RecipeEditor = ({
         {desktop ? (
           <div className="pt-4">
             {screen === "review" ? (
-              <div className="sticky top-20">{whoCanSeeIt}</div>
+              <div className="sticky top-20 flex max-h-[calc(100dvh-6rem)] flex-col gap-4 overflow-y-auto">
+                {whoCanSeeIt}
+                {originalId !== null ? (
+                  <OriginalPanel originalId={originalId} onDeleted={() => setOriginalId(null)} />
+                ) : null}
+              </div>
+            ) : originalId !== null ? (
+              <div className="sticky top-20 flex max-h-[calc(100dvh-6rem)] flex-col gap-3 overflow-y-auto">
+                <div className="flex gap-1 rounded-xl border bg-card p-1">
+                  <button
+                    type="button"
+                    onClick={() => setSideTab("original")}
+                    className={cn(
+                      "flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+                      sideTab === "original"
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    Original
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSideTab("preview")}
+                    className={cn(
+                      "flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+                      sideTab === "preview"
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    Preview
+                  </button>
+                </div>
+                {sideTab === "original" ? (
+                  <OriginalPanel originalId={originalId} onDeleted={() => setOriginalId(null)} />
+                ) : (
+                  <Preview content={content} recipeId={base?.id ?? null} />
+                )}
+              </div>
             ) : (
               <Preview content={content} recipeId={base?.id ?? null} />
             )}

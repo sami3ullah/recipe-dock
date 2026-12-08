@@ -19,6 +19,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AppExploreRouteImport } from './routes/_app/explore'
 import { Route as AppFavoritesRouteImport } from './routes/_app/favorites'
 import { Route as AppGroupsRouteImport } from './routes/_app/groups'
+import { Route as AppImportRouteImport } from './routes/_app/import'
 import { Route as AppRecentlyDeletedRouteImport } from './routes/_app/recently-deleted'
 import { Route as AppRecipesRouteImport } from './routes/_app/recipes'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
@@ -77,6 +78,11 @@ const AppGroupsRoute = AppGroupsRouteImport.update({
   path: '/groups',
   getParentRoute: () => AppRoute,
 } as any)
+const AppImportRoute = AppImportRouteImport.update({
+  id: '/import',
+  path: '/import',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppRecentlyDeletedRoute = AppRecentlyDeletedRouteImport.update({
   id: '/recently-deleted',
   path: '/recently-deleted',
@@ -133,6 +139,7 @@ export interface FileRoutesByFullPath {
   '/explore': typeof AppExploreRoute
   '/favorites': typeof AppFavoritesRoute
   '/groups': typeof AppGroupsRoute
+  '/import': typeof AppImportRoute
   '/recently-deleted': typeof AppRecentlyDeletedRoute
   '/recipes': typeof AppRecipesRoute
   '/settings': typeof AppSettingsRoute
@@ -152,6 +159,7 @@ export interface FileRoutesByTo {
   '/explore': typeof AppExploreRoute
   '/favorites': typeof AppFavoritesRoute
   '/groups': typeof AppGroupsRoute
+  '/import': typeof AppImportRoute
   '/recently-deleted': typeof AppRecentlyDeletedRoute
   '/recipes': typeof AppRecipesRoute
   '/settings': typeof AppSettingsRoute
@@ -174,6 +182,7 @@ export interface FileRoutesById {
   '/_app/explore': typeof AppExploreRoute
   '/_app/favorites': typeof AppFavoritesRoute
   '/_app/groups': typeof AppGroupsRoute
+  '/_app/import': typeof AppImportRoute
   '/_app/recently-deleted': typeof AppRecentlyDeletedRoute
   '/_app/recipes': typeof AppRecipesRoute
   '/_app/settings': typeof AppSettingsRoute
@@ -195,6 +204,7 @@ export interface FileRouteTypes {
     | '/explore'
     | '/favorites'
     | '/groups'
+    | '/import'
     | '/recently-deleted'
     | '/recipes'
     | '/settings'
@@ -214,6 +224,7 @@ export interface FileRouteTypes {
     | '/explore'
     | '/favorites'
     | '/groups'
+    | '/import'
     | '/recently-deleted'
     | '/recipes'
     | '/settings'
@@ -235,6 +246,7 @@ export interface FileRouteTypes {
     | '/_app/explore'
     | '/_app/favorites'
     | '/_app/groups'
+    | '/_app/import'
     | '/_app/recently-deleted'
     | '/_app/recipes'
     | '/_app/settings'
@@ -329,6 +341,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppGroupsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/import': {
+      id: '/_app/import'
+      path: '/import'
+      fullPath: '/import'
+      preLoaderRoute: typeof AppImportRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/recently-deleted': {
       id: '/_app/recently-deleted'
       path: '/recently-deleted'
@@ -399,6 +418,7 @@ interface AppRouteChildren {
   AppExploreRoute: typeof AppExploreRoute
   AppFavoritesRoute: typeof AppFavoritesRoute
   AppGroupsRoute: typeof AppGroupsRoute
+  AppImportRoute: typeof AppImportRoute
   AppRecentlyDeletedRoute: typeof AppRecentlyDeletedRoute
   AppRecipesRoute: typeof AppRecipesRoute
   AppSettingsRoute: typeof AppSettingsRoute
@@ -411,6 +431,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppExploreRoute: AppExploreRoute,
   AppFavoritesRoute: AppFavoritesRoute,
   AppGroupsRoute: AppGroupsRoute,
+  AppImportRoute: AppImportRoute,
   AppRecentlyDeletedRoute: AppRecentlyDeletedRoute,
   AppRecipesRoute: AppRecipesRoute,
   AppSettingsRoute: AppSettingsRoute,

@@ -4,6 +4,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 
 import { GroupId } from "./group.ts"
 import { groupLimits } from "./group-limits.ts"
+import { ImportId, OriginalId } from "./import-ids.ts"
 import { MemberId } from "./member.ts"
 import { sharingProblem } from "./recipe-access.ts"
 import { storageLimits, tipLimits, yieldLimits } from "./recipe-limits.ts"
@@ -183,6 +184,10 @@ export const Recipe = Schema.Struct({
    * its state and Visibility underneath, for restoring.
    */
   deletedAt: Schema.NullOr(Millis),
+  /** Originating Original (photos or text) if this Recipe came from an Import. */
+  originalId: Schema.NullOr(OriginalId).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  /** Originating Import if this Recipe came from an Import. */
+  importId: Schema.NullOr(ImportId).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 export type Recipe = typeof Recipe.Type
 

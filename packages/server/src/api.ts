@@ -24,6 +24,7 @@ import {
   ConfirmedPhoto,
   CoverUpload,
   CoverUploadRequest,
+  CreateImportRequest,
   Engagement,
   GroupChanges,
   GroupDetail,
@@ -34,6 +35,12 @@ import {
   GroupNameMismatch,
   GroupNotAvailable,
   GroupSummary,
+  ImportCannotCancel,
+  ImportCannotRetry,
+  ImportId,
+  ImportInvalidInput,
+  ImportNotAvailable,
+  ImportView,
   InviteNotValid,
   LikersAreOwnerOnly,
   NewComment,
@@ -48,6 +55,11 @@ import {
   NotGroupAdmin,
   NotInGroup,
   NotSignedIn,
+  Original,
+  OriginalId,
+  OriginalNotAvailable,
+  OriginalPhotoUpload,
+  OriginalPhotoUploadRequest,
   PhotoCopy,
   PhotoId,
   PhotoNotUploaded,
@@ -490,6 +502,102 @@ export class NotificationsGroup extends HttpApiGroup.make("notifications")
   )
   .middleware(Authentication) {}
 
+export const ImportNotAvailableError = ImportNotAvailable.pipe(HttpApiSchema.status(404))
+export const OriginalNotAvailableError = OriginalNotAvailable.pipe(HttpApiSchema.status(404))
+export const ImportCannotCancelError = ImportCannotCancel.pipe(HttpApiSchema.status(409))
+export const ImportCannotRetryError = ImportCannotRetry.pipe(HttpApiSchema.status(409))
+export const ImportInvalidInputError = ImportInvalidInput.pipe(HttpApiSchema.status(422))
+
+/**
+ * Import from photos (1-5) or pasted text (up to ~10,000 chars), plus
+ * owner-only Original viewing, deletion and "Import again".
+ */
+export class ImportsGroup extends HttpApiGroup.make("imports")
+  .add(
+    HttpApiEndpoint.post("requestOriginalPhotoUpload", "/photos/originals", {
+      payload: OriginalPhotoUploadRequest,
+      success: OriginalPhotoUpload,
+      error: PhotoRefusedError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("confirmOriginalPhoto", "/photos/originals/:photoId/confirm", {
+      params: { photoId: PhotoId },
+      success: ConfirmedPhoto,
+      error: PhotoNotUploadedError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("create", "/imports", {
+      payload: CreateImportRequest,
+      success: ImportView,
+      error: [ImportInvalidInputError, PhotoNotUploadedError],
+    }),
+  )
+  .add(HttpApiEndpoint.get("list", "/me/imports", { success: Schema.Array(ImportView) }))
+  .add(
+    HttpApiEndpoint.get("get", "/imports/:importId", {
+      params: { importId: ImportId },
+      success: ImportView,
+      error: ImportNotAvailableError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("cancel", "/imports/:importId/cancel", {
+      params: { importId: ImportId },
+      success: ImportView,
+      error: [ImportNotAvailableError, ImportCannotCancelError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("retry", "/imports/:importId/retry", {
+      params: { importId: ImportId },
+      success: ImportView,
+      error: [ImportNotAvailableError, ImportCannotRetryError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("dismiss", "/imports/:importId/dismiss", {
+      params: { importId: ImportId },
+      error: [ImportNotAvailableError, ImportCannotRetryError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("typeItMyself", "/imports/:importId/type-it-myself", {
+      params: { importId: ImportId },
+      success: Recipe,
+      error: [ImportNotAvailableError, ImportCannotRetryError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("getOriginal", "/originals/:originalId", {
+      params: { originalId: OriginalId },
+      success: Original,
+      error: OriginalNotAvailableError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("originalPhoto", "/originals/:originalId/photos/:photoId", {
+      params: { originalId: OriginalId, photoId: PhotoId },
+      success: Schema.Void,
+      error: OriginalNotAvailableError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.delete("deleteOriginal", "/originals/:originalId", {
+      params: { originalId: OriginalId },
+      error: OriginalNotAvailableError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("importAgain", "/originals/:originalId/import-again", {
+      params: { originalId: OriginalId },
+      success: ImportView,
+      error: OriginalNotAvailableError,
+    }),
+  )
+  .middleware(Authentication) {}
+
 export class Api extends HttpApi.make("recipe-dock")
   .add(SystemGroup)
   .add(MembersGroup)
@@ -500,4 +608,5 @@ export class Api extends HttpApi.make("recipe-dock")
   .add(PublicGroup)
   .add(EngagementGroup)
   .add(NotificationsGroup)
+  .add(ImportsGroup)
   .prefix("/api") {}

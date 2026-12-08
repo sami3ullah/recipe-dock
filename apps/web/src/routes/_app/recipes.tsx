@@ -6,6 +6,7 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 
 import { PageTitle } from "../../components/app-shell.tsx"
 import { EmptyState } from "../../components/empty-state.tsx"
+import { ImportCards, useImportCards } from "../../components/import-cards.tsx"
 import { RecentlyDeletedList } from "../../components/recently-deleted.tsx"
 import { CoverPhoto } from "../../components/recipe-view.tsx"
 import { myRecipesQuery, recentlyDeletedQuery, type RecipeSummary } from "../../lib/api.ts"
@@ -85,17 +86,19 @@ const RecentlyDeletedFoot = () => {
 const MyRecipes = () => {
   const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useInfiniteQuery(myRecipesQuery)
+  const importCards = useImportCards()
   const recipes = data?.pages.flatMap((page) => page.recipes)
   return (
     <>
       <PageTitle>My Recipes</PageTitle>
+      <ImportCards items={importCards} />
       {isPending ? <p className="text-muted-foreground">Opening your notebook...</p> : null}
       {isError ? (
         <EmptyState technique="wait" title="Your recipes didn't load.">
           Please try again in a moment.
         </EmptyState>
       ) : null}
-      {recipes?.length === 0 ? (
+      {recipes?.length === 0 && importCards.length === 0 ? (
         <EmptyState technique="pan" title="Your notebook is empty.">
           Start with a dish someone taught you.
         </EmptyState>

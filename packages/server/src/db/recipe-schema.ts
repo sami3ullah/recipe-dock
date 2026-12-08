@@ -41,11 +41,16 @@ export const recipe = sqliteTable(
     lastPublishedAt: integer("last_published_at"),
     /** Set while the Recipe is in Recently deleted; the daily cleanup purges it 30 days on. */
     deletedAt: integer("deleted_at"),
+    /** Originating Original (photos or text) when imported. */
+    originalId: text("original_id"),
+    /** Originating Import id when imported. */
+    importId: text("import_id"),
   },
   (table) => [
     index("recipe_owner_updated_idx").on(table.ownerId, table.updatedAt, table.id),
     index("recipe_owner_published_idx").on(table.ownerId, table.lastPublishedAt),
     index("recipe_deleted_idx").on(table.deletedAt),
+    index("recipe_original_idx").on(table.originalId),
     index("recipe_public_feed_idx").on(
       table.state,
       table.visibility,

@@ -1,19 +1,21 @@
-import { buttonVariants } from "@recipe-dock/ui/components/button"
+import { Button, buttonVariants } from "@recipe-dock/ui/components/button"
 import {
   BookOpenIcon,
   CompassIcon,
   HeartIcon,
   PenLineIcon,
   Trash2Icon,
+  UploadIcon,
   UsersIcon,
 } from "@recipe-dock/ui/components/icons"
 import { Logo } from "@recipe-dock/ui/components/logo"
 import { cn } from "@recipe-dock/ui/lib/utils"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import type { ReactNode } from "react"
+import { type ReactNode, useState } from "react"
 
 import { meQuery } from "../lib/api.ts"
+import { ImportChooserSheet } from "./import-chooser-sheet.tsx"
 import { MemberAvatar } from "./member-avatar.tsx"
 import { NotificationBell, NotificationsProvider } from "./notifications.tsx"
 import { UndoToaster } from "./undo-toast.tsx"
@@ -58,89 +60,119 @@ const WriteRecipeLink = ({ className }: { readonly className?: string }) => (
   </Link>
 )
 
+const ImportButton = ({
+  className,
+  onClick,
+}: {
+  readonly className?: string
+  readonly onClick: () => void
+}) => (
+  <Button
+    type="button"
+    variant="outline"
+    size="lg"
+    onClick={onClick}
+    className={cn("h-11 gap-2 rounded-full bg-card px-5 text-base", className)}
+  >
+    <UploadIcon className="size-5" aria-hidden="true" />
+    Import
+  </Button>
+)
+
 /**
  * The signed-in frame: a sidebar on desktop (md and up), and on phone a top
- * bar with the avatar, four bottom tabs and a floating "Write a recipe".
+ * bar with the avatar, four bottom tabs and floating "Import" + "Write a recipe".
  * Pages render inside `children` and start with their own `<h1>`.
  */
-export const AppShell = ({ children }: { readonly children: ReactNode }) => (
-  <NotificationsProvider>
-    <div className="min-h-dvh md:grid md:grid-cols-[248px_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r bg-card px-4 py-5 md:flex">
-        <div className="flex items-center justify-between gap-2">
-          <Link to="/recipes" className="px-2 py-1" aria-label="Recipe Dock, My Recipes">
-            <Logo />
-          </Link>
-          <NotificationBell />
-        </div>
-        <WriteRecipeLink />
-        <nav aria-label="Main">
-          <ul className="flex flex-col gap-1">
-            {tabs.map(({ to, label, Icon }) => (
-              <li key={to}>
-                <Link
-                  to={to}
-                  className="flex h-11 items-center gap-3 rounded-xl px-3 font-medium text-muted-foreground hover:bg-muted hover:text-foreground data-[status=active]:bg-blush data-[status=active]:text-brand-text dark:data-[status=active]:bg-accent"
-                >
-                  <Icon className="size-5" aria-hidden="true" />
-                  {label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="mt-auto flex flex-col gap-3">
-          <Link
-            to="/recently-deleted"
-            className="flex h-11 items-center gap-3 rounded-xl px-3 font-medium text-muted-foreground hover:bg-muted hover:text-foreground data-[status=active]:bg-blush data-[status=active]:text-brand-text dark:data-[status=active]:bg-accent"
-          >
-            <Trash2Icon className="size-5" aria-hidden="true" />
-            Recently deleted
-          </Link>
-          <SettingsLink withName />
-        </div>
-      </aside>
+export const AppShell = ({ children }: { readonly children: ReactNode }) => {
+  const [importOpen, setImportOpen] = useState(false)
 
-      <div className="flex min-h-dvh flex-col">
-        <header className="flex items-center justify-between px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-2 md:hidden">
-          <Link to="/recipes" aria-label="Recipe Dock, My Recipes">
-            <Logo />
-          </Link>
-          <div className="flex items-center gap-1">
+  return (
+    <NotificationsProvider>
+      <div className="min-h-dvh md:grid md:grid-cols-[248px_minmax(0,1fr)]">
+        <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r bg-card px-4 py-5 md:flex">
+          <div className="flex items-center justify-between gap-2">
+            <Link to="/recipes" className="px-2 py-1" aria-label="Recipe Dock, My Recipes">
+              <Logo />
+            </Link>
             <NotificationBell />
-            <SettingsLink />
           </div>
-        </header>
+          <div className="flex flex-col gap-2">
+            <WriteRecipeLink />
+            <ImportButton onClick={() => setImportOpen(true)} />
+          </div>
+          <nav aria-label="Main">
+            <ul className="flex flex-col gap-1">
+              {tabs.map(({ to, label, Icon }) => (
+                <li key={to}>
+                  <Link
+                    to={to}
+                    className="flex h-11 items-center gap-3 rounded-xl px-3 font-medium text-muted-foreground hover:bg-muted hover:text-foreground data-[status=active]:bg-blush data-[status=active]:text-brand-text dark:data-[status=active]:bg-accent"
+                  >
+                    <Icon className="size-5" aria-hidden="true" />
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="mt-auto flex flex-col gap-3">
+            <Link
+              to="/recently-deleted"
+              className="flex h-11 items-center gap-3 rounded-xl px-3 font-medium text-muted-foreground hover:bg-muted hover:text-foreground data-[status=active]:bg-blush data-[status=active]:text-brand-text dark:data-[status=active]:bg-accent"
+            >
+              <Trash2Icon className="size-5" aria-hidden="true" />
+              Recently deleted
+            </Link>
+            <SettingsLink withName />
+          </div>
+        </aside>
 
-        <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 pt-4 pb-40 md:px-10 md:pt-10 md:pb-16">
-          {children}
-        </main>
+        <div className="flex min-h-dvh flex-col">
+          <header className="flex items-center justify-between px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-2 md:hidden">
+            <Link to="/recipes" aria-label="Recipe Dock, My Recipes">
+              <Logo />
+            </Link>
+            <div className="flex items-center gap-1">
+              <NotificationBell />
+              <SettingsLink />
+            </div>
+          </header>
 
-        <WriteRecipeLink className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] shadow-lg md:hidden" />
+          <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 pt-4 pb-40 md:px-10 md:pt-10 md:pb-16">
+            {children}
+          </main>
 
-        <nav
-          aria-label="Main"
-          className="fixed inset-x-0 bottom-0 z-10 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
-        >
-          <ul className="flex">
-            {tabs.map(({ to, label, Icon }) => (
-              <li key={to} className="flex-1">
-                <Link
-                  to={to}
-                  className="flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground data-[status=active]:font-bold data-[status=active]:text-brand-text"
-                >
-                  <Icon className="size-5" aria-hidden="true" />
-                  {label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+          <div className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] flex items-center gap-2 md:hidden">
+            <ImportButton className="shadow-lg" onClick={() => setImportOpen(true)} />
+            <WriteRecipeLink className="shadow-lg" />
+          </div>
+
+          <nav
+            aria-label="Main"
+            className="fixed inset-x-0 bottom-0 z-10 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+          >
+            <ul className="flex">
+              {tabs.map(({ to, label, Icon }) => (
+                <li key={to} className="flex-1">
+                  <Link
+                    to={to}
+                    className="flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground data-[status=active]:font-bold data-[status=active]:text-brand-text"
+                  >
+                    <Icon className="size-5" aria-hidden="true" />
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+        <ImportChooserSheet open={importOpen} onClose={() => setImportOpen(false)} />
+        <UndoToaster />
       </div>
-      <UndoToaster />
-    </div>
-  </NotificationsProvider>
-)
+    </NotificationsProvider>
+  )
+}
 
 /** A page's title row. Every signed-in page starts with one. */
 export const PageTitle = ({ children }: { readonly children: ReactNode }) => (

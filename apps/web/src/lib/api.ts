@@ -178,6 +178,26 @@ export const api = {
       "/api/me/notifications/:notificationId/read",
     ),
   },
+  imports: {
+    requestOriginalPhotoUpload: route<"imports", "requestOriginalPhotoUpload">(
+      "POST",
+      "/api/photos/originals",
+    ),
+    confirmOriginalPhoto: route<"imports", "confirmOriginalPhoto">(
+      "POST",
+      "/api/photos/originals/:photoId/confirm",
+    ),
+    create: route<"imports", "create">("POST", "/api/imports"),
+    list: route<"imports", "list">("GET", "/api/me/imports"),
+    get: route<"imports", "get">("GET", "/api/imports/:importId"),
+    cancel: route<"imports", "cancel">("POST", "/api/imports/:importId/cancel"),
+    retry: route<"imports", "retry">("POST", "/api/imports/:importId/retry"),
+    dismiss: route<"imports", "dismiss">("POST", "/api/imports/:importId/dismiss"),
+    typeItMyself: route<"imports", "typeItMyself">("POST", "/api/imports/:importId/type-it-myself"),
+    getOriginal: route<"imports", "getOriginal">("GET", "/api/originals/:originalId"),
+    deleteOriginal: route<"imports", "deleteOriginal">("DELETE", "/api/originals/:originalId"),
+    importAgain: route<"imports", "importAgain">("POST", "/api/originals/:originalId/import-again"),
+  },
   /** Better Auth owns `/api/auth/*`; these are the only calls the app makes to it. */
   auth: {
     signInWithGoogle: async (returnTo: string) => {
@@ -371,3 +391,24 @@ export const notificationsQuery = queryOptions({
   queryKey: ["notifications"] as const,
   queryFn: () => api.notifications.list(),
 })
+
+export type ImportView = Success<"imports", "list">[number]
+export type OriginalView = Success<"imports", "getOriginal">
+
+/** The Member's Imports, newest first. */
+export const myImportsQuery = queryOptions({
+  queryKey: ["imports", "mine"] as const,
+  queryFn: () => api.imports.list(),
+})
+
+/** An owner-only Original (photos or text). */
+export const originalQuery = (originalId: string) =>
+  queryOptions({
+    queryKey: ["originals", originalId] as const,
+    queryFn: () => api.imports.getOriginal({ params: { originalId } }),
+    retry: false,
+  })
+
+/** One photo from an owner-only Original. */
+export const originalPhotoUrl = (originalId: string, photoId: string) =>
+  `/api/originals/${encodeURIComponent(originalId)}/photos/${encodeURIComponent(photoId)}`

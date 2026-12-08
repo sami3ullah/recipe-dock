@@ -21,4 +21,8 @@ export interface Env {
   readonly AUTH_ALLOWED_HOSTS: string
   /** Enables the test-only sign-in endpoint. Never set on prod. */
   readonly TEST_SIGNIN_SECRET?: string
+  /** Cloudflare Queue for background Import jobs. */
+  readonly IMPORT_QUEUE?: Queue
+  /** Workers AI binding for Gemma 4 26B Import reader. */
+  readonly AI?: Ai
 }

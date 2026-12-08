@@ -244,6 +244,71 @@ export const RecipeStoreD1 = Layer.effect(
       listOwnedBy: (ownerId: MemberId, page) =>
         listPage(and(eq(table.ownerId, ownerId), isNull(table.deletedAt)), page),
 
+      listPublic: ({ cursor, limit }) => {
+        const after = decodeCursor(cursor)
+        return db
+          .select({ ...summaryColumns, firstPublicAt: table.firstPublicAt })
+          .from(table)
+          .where(
+            and(
+              eq(table.state, "published"),
+              eq(table.visibility, "public"),
+              isNull(table.deletedAt),
+              isNotNull(table.firstPublicAt),
+              after === null
+                ? undefined
+                : or(
+                    lt(table.firstPublicAt, after.at),
+                    and(eq(table.firstPublicAt, after.at), lt(table.id, after.id)),
+                  ),
+            ),
+          )
+          .orderBy(desc(table.firstPublicAt), desc(table.id))
+          .limit(limit + 1)
+          .pipe(
+            Effect.orDie,
+            Effect.map((rows) => {
+              const page = rows.slice(0, limit)
+              const last = page.at(-1)
+              return {
+                entries: page.flatMap(({ firstPublicAt, ...row }) =>
+                  firstPublicAt === null ? [] : [{ recipe: summaryOf(row), firstPublicAt }],
+                ),
+                nextCursor:
+                  rows.length > limit && last !== undefined && last.firstPublicAt !== null
+                    ? encodeCursor(last.firstPublicAt, last.id)
+                    : null,
+              }
+            }),
+          )
+      },
+
+      listPublicSitemap: () =>
+        db
+          .select({
+            id: table.id,
+            updatedAt: table.updatedAt,
+            firstPublicAt: table.firstPublicAt,
+          })
+          .from(table)
+          .where(
+            and(
+              eq(table.state, "published"),
+              eq(table.visibility, "public"),
+              isNull(table.deletedAt),
+              isNotNull(table.firstPublicAt),
+            ),
+          )
+          .orderBy(desc(table.firstPublicAt), desc(table.id))
+          .pipe(
+            Effect.orDie,
+            Effect.map((rows) =>
+              rows.flatMap(({ id, updatedAt, firstPublicAt }) =>
+                firstPublicAt === null ? [] : [{ id: RecipeId.make(id), updatedAt, firstPublicAt }],
+              ),
+            ),
+          ),
+
       // Mirrors `recipeAccess` for a signed-in Member: their own, Published and Public,
       // or Published and shared to a Group they are in (never Deleted).
       listLinkable: (member, { query, ...page }) => {

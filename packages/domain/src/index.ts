@@ -46,7 +46,15 @@ export {
   viewGroup,
   viewInvite,
 } from "./groups.ts"
-export { AuthSession, GroupStore, MemberStore, now, PhotoStore, RecipeStore } from "./ports.ts"
+export {
+  AuthSession,
+  GroupStore,
+  MemberStore,
+  now,
+  PhotoStore,
+  RecipeStore,
+  TeaserCache,
+} from "./ports.ts"
 export {
   failingChecks,
   type PublishCheck,
@@ -87,6 +95,8 @@ export {
   type RecipeAccess,
   recipeAccess,
   sharingProblem,
+  type VisibilityNarrowing,
+  visibilityNarrowing,
   withoutGroups,
 } from "./recipe-access.ts"
 export { recipeLimits, storageLimits, yieldLimits, yieldNouns } from "./recipe-limits.ts"
@@ -103,17 +113,24 @@ export {
   linksToShare,
   myRecipes,
   NoAccessToRecipe,
+  PublicFeedPage,
+  PublicFeedRecipe,
+  publicFeed,
+  publicSitemap,
   PublishChecksFailed,
   publishRecipe,
   purgeExpiredRecipes,
   RecipeDetail,
   RecipeNotAvailable,
+  RecipeTeaser,
+  RecipeTeaserGone,
   recentlyDeleted,
   restoreRecipe,
   saveRecipe,
   StaleRecipe,
   unpublishRecipe,
   viewRecipe,
+  viewTeaser,
 } from "./recipes.ts"
 export { type EngagementCounts, EngagementStore } from "./ports.ts"
 export {

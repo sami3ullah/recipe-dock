@@ -79,7 +79,7 @@ const visibilityChoices: ReadonlyArray<{
   {
     value: "public",
     label: "Public",
-    detail: "Every member. Search engines can show its name, photo and description.",
+    detail: "Every member. Can appear on Google with its name, photo and description.",
     Icon: GlobeIcon,
   },
 ]

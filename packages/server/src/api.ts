@@ -44,6 +44,7 @@ import {
   NotInGroup,
   NotSignedIn,
   ProfileChanges,
+  PublicFeedPage,
   PublishChecksFailed,
   Recipe,
   RecipeContent,
@@ -111,6 +112,12 @@ export class RecipesGroup extends HttpApiGroup.make("recipes")
     HttpApiEndpoint.get("myRecipes", "/me/recipes", {
       query: { cursor: Schema.optional(Schema.String) },
       success: RecipePage,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("publicFeed", "/public-feed", {
+      query: { cursor: Schema.optional(Schema.String) },
+      success: PublicFeedPage,
     }),
   )
   .add(

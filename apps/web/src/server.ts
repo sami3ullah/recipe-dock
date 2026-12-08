@@ -5,13 +5,24 @@
  * `fetch`.
  */
 import type { Env } from "@recipe-dock/server/env"
-import { isApiPath, worker } from "@recipe-dock/server/worker"
+import { isApiPath, publicRecipeId, worker } from "@recipe-dock/server/worker"
 import startEntry from "@tanstack/react-start/server-entry"
 
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url)
-    if (isApiPath(pathname)) return worker.fetch(request, env, ctx)
+    if (isApiPath(pathname) || pathname === "/sitemap.xml") {
+      return worker.fetch(request, env, ctx)
+    }
+    // Logged-out visitors on a Recipe URL get the server-rendered, edge-cached
+    // teaser (if Public), 410 Gone (if it stopped being Public), or a redirect to sign-in.
+    if (
+      (request.method === "GET" || request.method === "HEAD") &&
+      publicRecipeId(pathname) !== null &&
+      !(await worker.hasSession(request, env))
+    ) {
+      return worker.fetch(request, env, ctx)
+    }
     // Signed-in Members go straight to My Recipes, never the landing page.
     if (pathname === "/" && (await worker.hasSession(request, env))) {
       return new Response(null, {

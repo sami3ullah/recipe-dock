@@ -2,7 +2,13 @@ import { Effect, Layer } from "effect"
 import { HttpServer, HttpServerRequest } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 
-import type { GroupStore, MemberId, PhotoStore, RecipeStore } from "@recipe-dock/domain"
+import type {
+  GroupStore,
+  MemberId,
+  PhotoStore,
+  RecipeStore,
+  TeaserCache,
+} from "@recipe-dock/domain"
 import {
   AuthSession,
   createDraft,
@@ -20,6 +26,7 @@ import {
   myGroups,
   myRecipes,
   now,
+  publicFeed,
   publishRecipe,
   recentlyDeleted,
   removeGroupRecipe,
@@ -81,7 +88,7 @@ const MembersHandlers = HttpApiBuilder.group(
 )
 
 /** The stores the use cases read from context. */
-type Stores = RecipeStore | MemberStore | GroupStore | PhotoStore
+type Stores = RecipeStore | MemberStore | GroupStore | PhotoStore | TeaserCache
 
 /**
  * Captures the stores once, so a handler can run a use case as the signed-in
@@ -102,6 +109,7 @@ const RecipesHandlers = HttpApiBuilder.group(
       .handle("myRecipes", ({ query }) =>
         asMember((member) => myRecipes(member, query.cursor ?? null)),
       )
+      .handle("publicFeed", ({ query }) => asMember(() => publicFeed(query.cursor ?? null)))
       .handle("linkable", ({ query }) =>
         asMember((member) => linkableRecipes(member, query.q ?? "", query.cursor ?? null)),
       )

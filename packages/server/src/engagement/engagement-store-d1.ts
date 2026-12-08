@@ -55,6 +55,28 @@ export const EngagementStoreD1 = Layer.effect(
             })),
           ),
 
+      counts: (recipeId) =>
+        db
+          .select({
+            likeCount:
+              sql<number>`(select count(*) from ${recipeLike} where ${recipeLike.recipeId} = ${recipeId})`.mapWith(
+                Number,
+              ),
+            commentCount:
+              sql<number>`(select count(*) from ${comment} where ${comment.recipeId} = ${recipeId} and ${comment.deletedAt} is null)`.mapWith(
+                Number,
+              ),
+          })
+          .from(recipe)
+          .where(eq(recipe.id, recipeId))
+          .pipe(
+            Effect.orDie,
+            Effect.map(([row]) => ({
+              likeCount: row?.likeCount ?? 0,
+              commentCount: row?.commentCount ?? 0,
+            })),
+          ),
+
       insertComment: (row) => db.insert(comment).values(row).pipe(Effect.orDie, Effect.asVoid),
 
       findComment: (id) =>

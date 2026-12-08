@@ -64,6 +64,28 @@ export class RecipeStore extends Context.Service<
       page: { readonly cursor: string | null; readonly limit: number },
     ) => Effect.Effect<RecipePage>
     /**
+     * The Public Feed: Published, Public, non-Deleted Recipes, ordered by
+     * `firstPublicAt` descending (newest to become Public first).
+     */
+    readonly listPublic: (page: {
+      readonly cursor: string | null
+      readonly limit: number
+    }) => Effect.Effect<{
+      readonly entries: ReadonlyArray<{
+        readonly recipe: RecipeSummary
+        readonly firstPublicAt: number
+      }>
+      readonly nextCursor: string | null
+    }>
+    /** Every Published, Public, non-Deleted Recipe's id and timestamps, for `/sitemap.xml`. */
+    readonly listPublicSitemap: () => Effect.Effect<
+      ReadonlyArray<{
+        readonly id: RecipeId
+        readonly updatedAt: number
+        readonly firstPublicAt: number
+      }>
+    >
+    /**
      * The Recipes `member` may see (as `recipeAccess` decides), whose title
      * contains `query` (any case), most recently edited first. Offered by
      * "Link a recipe".
@@ -129,6 +151,10 @@ export class EngagementStore extends Context.Service<
   {
     /** Counts over every Member, plus `member`'s own Like and Favorite. */
     readonly engagement: (member: MemberId, recipe: RecipeId) => Effect.Effect<EngagementCounts>
+    /** Public Like and Comment counts for a Recipe (used by the logged-out teaser). */
+    readonly counts: (
+      recipe: RecipeId,
+    ) => Effect.Effect<{ readonly likeCount: number; readonly commentCount: number }>
     /** Idempotent: a second Like keeps the first. */
     readonly like: (member: MemberId, recipe: RecipeId, at: number) => Effect.Effect<void>
     readonly unlike: (member: MemberId, recipe: RecipeId) => Effect.Effect<void>
@@ -208,6 +234,18 @@ export class GroupStore extends Context.Service<
     readonly adminCount: (memberId: MemberId) => Effect.Effect<number>
   }
 >()("recipe-dock/GroupStore") {}
+
+/**
+ * Edge cache for logged-out Public Recipe teasers. Implemented on
+ * Cloudflare's Cache API (`caches.default`); domain use cases purge a
+ * Recipe's teaser the instant it stops being Public or changes.
+ */
+export class TeaserCache extends Context.Service<
+  TeaserCache,
+  {
+    readonly purgeTeaser: (id: RecipeId) => Effect.Effect<void>
+  }
+>()("recipe-dock/TeaserCache") {}
 
 /**
  * The Clock port. Every time-based rule reads time through Effect's `Clock`

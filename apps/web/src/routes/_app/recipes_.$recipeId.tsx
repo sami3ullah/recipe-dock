@@ -1,9 +1,10 @@
-import { buttonVariants } from "@recipe-dock/ui/components/button"
+import { Button, buttonVariants } from "@recipe-dock/ui/components/button"
 import { Badge } from "@recipe-dock/ui/components/badge"
-import { ClockIcon, PenLineIcon, UtensilsIcon } from "@recipe-dock/ui/components/icons"
+import { ClockIcon, Link2Icon, PenLineIcon, UtensilsIcon } from "@recipe-dock/ui/components/icons"
 import { cn } from "@recipe-dock/ui/lib/utils"
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
+import { useState } from "react"
 
 import { PageTitle } from "../../components/app-shell.tsx"
 import { Comments } from "../../components/engagement/comments.tsx"
@@ -25,6 +26,7 @@ const RecipeOverview = () => {
   const { recipeId } = Route.useParams()
   const { data, error, isPending } = useQuery(recipeQuery(recipeId))
   const howToMake = useLinkedRecipeSheet(data?.recipe.title ?? "")
+  const [copiedLink, setCopiedLink] = useState(false)
 
   if (isPending) return <p className="text-muted-foreground">Opening recipe...</p>
   if (data === undefined) return <RecipeNotLoaded error={error} />
@@ -66,8 +68,8 @@ const RecipeOverview = () => {
             ))}
           </ul>
         )}
-        {isOwner ? (
-          <div>
+        <div className="flex flex-wrap gap-2">
+          {isOwner ? (
             <Link
               to="/recipes/$recipeId/edit"
               params={{ recipeId: recipe.id }}
@@ -77,8 +79,24 @@ const RecipeOverview = () => {
               <PenLineIcon className="size-4" />
               {recipe.state === "draft" ? "Carry on writing" : "Edit"}
             </Link>
-          </div>
-        ) : null}
+          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className="h-10 gap-2 px-4"
+            onClick={() => {
+              const url = `${window.location.origin}/recipes/${recipe.id}`
+              void navigator.clipboard.writeText(url).then(
+                () => setCopiedLink(true),
+                () => setCopiedLink(false),
+              )
+            }}
+          >
+            <Link2Icon className="size-4" />
+            {copiedLink ? "Link copied" : "Copy share link"}
+          </Button>
+        </div>
       </header>
 
       {recipe.state === "published" ? (

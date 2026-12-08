@@ -6,6 +6,7 @@
 import { Effect, Option } from "effect"
 import * as Schema from "effect/Schema"
 
+import { viewMemberProfile } from "./account.ts"
 import type { GroupId } from "./group.ts"
 import { NotInGroup } from "./group.ts"
 import { Original } from "./import.ts"
@@ -723,6 +724,27 @@ export const myRecipes = Effect.fn("myRecipes")(function* (
 ) {
   const store = yield* RecipeStore
   return yield* store.listOwnedBy(member, { cursor, limit: MY_RECIPES_PAGE, totalTime })
+})
+
+/**
+ * A Member Profile's Recipes: Published, non-Deleted, non-Moderator-hidden
+ * Recipes owned by `ownerId` that `viewer` may see (own, shared Groups, or
+ * Public), most recently edited first. Fails with `MemberNotFound` if the
+ * owner does not exist, is suspended, or is pending Account Deletion.
+ */
+export const memberRecipes = Effect.fn("memberRecipes")(function* (
+  viewer: MemberId,
+  ownerId: MemberId,
+  cursor: string | null,
+  totalTime: TotalTimeRange | null = null,
+) {
+  yield* viewMemberProfile(ownerId)
+  const store = yield* RecipeStore
+  return yield* store.listVisibleByOwner(ownerId, viewer, {
+    cursor,
+    limit: MY_RECIPES_PAGE,
+    totalTime,
+  })
 })
 
 /** The Public Feed: every Published Public Recipe, newest to become Public first. */

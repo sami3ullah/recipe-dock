@@ -254,11 +254,11 @@ test("Scaling, Linked Recipe yield note, and Timers across Overview and Cook Mod
     localStorage.setItem("rd-cook-timers", JSON.stringify(parsed))
   })
   await page.reload()
-  await expect(page.getByTestId("timer-alarm-overlay")).toBeVisible()
+  await expect(page.getByTestId("timer-done-overlay")).toBeVisible()
   await expect(page.getByRole("heading", { name: "Is it done yet?" })).toBeVisible()
   await expect(page.getByText("Have a look. The Recipe allows up to 18 min.")).toBeVisible()
   await page.getByRole("button", { name: "Yes, it's done" }).click()
-  await expect(page.getByTestId("timer-alarm-overlay")).toBeHidden()
+  await expect(page.getByTestId("timer-done-overlay")).toBeHidden()
 
   // Fast-forward Step 1 Timer to 3 min ago (simulating locked screen) -> "finished 3 min ago".
   await page.evaluate(() => {
@@ -279,10 +279,10 @@ test("Scaling, Linked Recipe yield note, and Timers across Overview and Cook Mod
     localStorage.setItem("rd-cook-timers", JSON.stringify(parsed))
   })
   await page.reload()
-  await expect(page.getByTestId("timer-alarm-overlay")).toBeVisible()
+  await expect(page.getByTestId("timer-done-overlay")).toBeVisible()
   await expect(page.getByRole("heading", { name: /Step 1 timer finished 3 min ago/ })).toBeVisible()
   await page.getByRole("button", { name: "Dismiss" }).click()
-  await expect(page.getByTestId("timer-alarm-overlay")).toBeHidden()
+  await expect(page.getByTestId("timer-done-overlay")).toBeHidden()
 })
 
 test("Editor shows detected Timer chips under Steps and lets the owner switch one off", async ({

@@ -64,12 +64,17 @@ footer a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--lin
 footer a:hover{color:var(--fg)}
 `.trim()
 
-const footerHtml = () =>
+/**
+ * Whether to include the Legal Notice (Impressum) link in server-rendered
+ * signed-out footers. Match `apps/web/src/lib/legal.ts` before deploy.
+ */
+export const SHOW_LEGAL_NOTICE = true
+
+const footerHtml = (showLegalNotice = SHOW_LEGAL_NOTICE) =>
   `<footer>
     <span class="claim">No ads. No tracking cookies.</span>
     <a href="/privacy">Privacy</a>
-    <a href="/terms">Terms</a>
-    <a href="/legal-notice">Legal notice</a>
+    <a href="/terms">Terms</a>${showLegalNotice ? '\n    <a href="/legal-notice">Legal notice</a>' : ""}
   </footer>`
 
 const buildSchemaOrg = (teaser: RecipeTeaser, canonicalUrl: string, origin: string) => ({
@@ -106,7 +111,11 @@ const buildSchemaOrg = (teaser: RecipeTeaser, canonicalUrl: string, origin: stri
  * Limited strictly to teaser fields; never includes Ingredients, Steps, Tips,
  * Comments or Originals.
  */
-export const renderTeaserHtml = (teaser: RecipeTeaser, origin: string): string => {
+export const renderTeaserHtml = (
+  teaser: RecipeTeaser,
+  origin: string,
+  options?: { readonly showLegalNotice?: boolean },
+): string => {
   const path = `/recipes/${encodeURIComponent(teaser.id)}`
   const canonicalUrl = `${origin}${path}`
   const signInUrl = `/sign-in?redirect=${encodeURIComponent(path)}`
@@ -154,7 +163,7 @@ export const renderTeaserHtml = (teaser: RecipeTeaser, origin: string): string =
       </div>
     </article>
   </main>
-  ${footerHtml()}
+  ${footerHtml(options?.showLegalNotice)}
 </body>
 </html>`
 }
@@ -163,7 +172,10 @@ export const renderTeaserHtml = (teaser: RecipeTeaser, origin: string): string =
  * Renders the HTTP 410 Gone page for a Recipe that stopped being Public.
  * Search engines drop it at once; a signed-out Group member can still sign in.
  */
-export const renderGoneHtml = (recipeId: string): string => {
+export const renderGoneHtml = (
+  recipeId: string,
+  options?: { readonly showLegalNotice?: boolean },
+): string => {
   const path = `/recipes/${encodeURIComponent(recipeId)}`
   const signInUrl = `/sign-in?redirect=${encodeURIComponent(path)}`
   return `<!doctype html>
@@ -184,7 +196,7 @@ export const renderGoneHtml = (recipeId: string): string => {
       <div><a class="btn" href="${escapeHtml(signInUrl)}">Sign in</a></div>
     </section>
   </main>
-  ${footerHtml()}
+  ${footerHtml(options?.showLegalNotice)}
 </body>
 </html>`
 }

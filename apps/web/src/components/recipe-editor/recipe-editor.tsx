@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@recipe-dock/
 import { cn } from "@recipe-dock/ui/lib/utils"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { useSyncExternalStore, useState } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 
 import {
   api,
@@ -46,11 +46,12 @@ import {
   screens,
 } from "./editor-model.ts"
 import { RecipeMenu } from "../recipe-menu.tsx"
+import { clearEditorDraft, loadEditorDraft, saveEditorDraft } from "./draft-storage.ts"
 import { IngredientsScreen, type LinkTitles } from "./ingredients-screen.tsx"
 import { CheckFirstWalk, MarkedSpotBadge } from "./marked-spot.tsx"
 import { OriginalPanel } from "./original-panel.tsx"
 import { PhotoScreen } from "./photo-screen.tsx"
-import { NameScreen, ServingsScreen, TimeScreen } from "./question-screens.tsx"
+import { NameScreen, TimeScreen, YieldScreen } from "./question-screens.tsx"
 import { ReviewScreen, WhoCanSeeIt } from "./review-screen.tsx"
 import { ShareItTooSheet } from "./share-it-too-sheet.tsx"
 import { StepsScreen } from "./steps-screen.tsx"
@@ -111,7 +112,7 @@ const useDesktop = () =>
 
 const screenNames: Record<Screen, string> = {
   name: "Name",
-  servings: "Servings",
+  yield: "Yield",
   time: "Time",
   ingredients: "Ingredients",
   steps: "Steps",
@@ -226,7 +227,7 @@ const Preview = ({
 }
 
 /**
- * The one-question-per-screen Recipe editor: Name, Servings, Time,
+ * The one-question-per-screen Recipe editor: Name, Yield, Time,
  * Ingredients, Steps, Photo and tags, then review. Continue is never greyed
  * out; a problem shows in red under its field only after Continue. The
  * Draft is saved on every Continue, Back, jump and Close, against the
@@ -250,8 +251,9 @@ export const RecipeEditor = ({
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const desktop = useDesktop()
-  const [content, setContent] = useState(() =>
-    detail === null ? emptyContent() : editorContentOf(detail.recipe),
+  const [initialLocalDraft] = useState(() => loadEditorDraft(detail?.recipe.id ?? null))
+  const [content, setContent] = useState(
+    () => initialLocalDraft ?? (detail === null ? emptyContent() : editorContentOf(detail.recipe)),
   )
   const [base, setBase] = useState<Base | null>(() =>
     detail === null ? null : baseOf(detail.recipe),
@@ -268,7 +270,7 @@ export const RecipeEditor = ({
       : null,
   )
   const [confirmOriginalOpen, setConfirmOriginalOpen] = useState(false)
-  const [dirty, setDirty] = useState(false)
+  const [dirty, setDirty] = useState(() => initialLocalDraft !== null)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [reviewProblems, setReviewProblems] = useState<ReadonlyArray<Problem> | null>(null)
   const [visibility, setVisibility] = useState<Visibility>(detail?.suggestedVisibility ?? "private")
@@ -296,6 +298,16 @@ export const RecipeEditor = ({
   const [sideTab, setSideTab] = useState<"original" | "preview">("original")
   const { data: myGroups } = useQuery(myGroupsQuery)
   const published = base?.state === "published"
+
+  // Keep unsaved changes on this device across reloads; clear once saved or discarded.
+  useEffect(() => {
+    const id = base?.id ?? null
+    if (dirty) {
+      saveEditorDraft(id, base?.version ?? null, content)
+    } else {
+      clearEditorDraft(id)
+    }
+  }, [dirty, content, base?.id, base?.version])
 
   const change = (changes: Partial<EditorContent>) => {
     const next = { ...content, ...changes }
@@ -325,6 +337,8 @@ export const RecipeEditor = ({
       if (base === null) {
         const created = await api.recipes.create({ payload: savable(content) })
         const next = baseOf(created)
+        clearEditorDraft(null)
+        clearEditorDraft(next.id)
         setBase(next)
         setDirty(false)
         void queryClient.invalidateQueries({ queryKey: ["recipes"] })
@@ -336,6 +350,7 @@ export const RecipeEditor = ({
         payload: { baseVersion: base.version, content: savable(content) },
       })
       const next = baseOf(saved)
+      clearEditorDraft(next.id)
       setBase(next)
       setDirty(false)
       void queryClient.invalidateQueries({ queryKey: ["recipes"] })
@@ -475,6 +490,7 @@ export const RecipeEditor = ({
         },
       })
       setBase(baseOf(updated))
+      clearEditorDraft(base.id)
       setDirty(false)
       setMarkedSpots(updated.markedSpots ?? [])
       void queryClient.invalidateQueries({ queryKey: ["recipes"] })
@@ -580,14 +596,14 @@ export const RecipeEditor = ({
       return {
         title: "Make this recipe Private?",
         action: "Make Private",
-        body: "Everyone else will lose access at once, and it will be removed from Explore and Google. Likes and Comments stay with the recipe.",
+        body: "Everyone else will lose access at once, and it will be removed from the Public Feed and Google. Likes and Comments stay with the recipe.",
       }
     }
     if (narrow.kind === "publicToGroup") {
       return {
         title: "Limit this recipe to Groups?",
         action: "Update sharing",
-        body: "People outside your chosen groups will lose access at once, and it will be removed from Explore and Google. Likes and Comments stay with the recipe.",
+        body: "People outside your chosen groups will lose access at once, and it will be removed from the Public Feed and Google. Likes and Comments stay with the recipe.",
       }
     }
     if (narrow.kind === "groupToPrivate") {
@@ -608,6 +624,7 @@ export const RecipeEditor = ({
     if (conflict === null) return
     setBase(baseOf(conflict))
     if (choice === "latest") {
+      clearEditorDraft(conflict.id)
       setContent(editorContentOf(conflict))
       setDirty(false)
     }
@@ -730,7 +747,7 @@ export const RecipeEditor = ({
                 markedSpots.some(
                   (s) =>
                     (screen === "name" && s.field === "title") ||
-                    (screen === "servings" && s.field === "yield") ||
+                    (screen === "yield" && s.field === "yield") ||
                     (screen === "time" && s.field === "totalTime") ||
                     (screen === "ingredients" && s.field === "ingredient") ||
                     (screen === "steps" && (s.field === "step" || s.field === "tip")),
@@ -764,7 +781,7 @@ export const RecipeEditor = ({
                   </p>
                 ) : null}
                 {screen === "name" ? <NameScreen {...screenProps} /> : null}
-                {screen === "servings" ? <ServingsScreen {...screenProps} /> : null}
+                {screen === "yield" ? <YieldScreen {...screenProps} /> : null}
                 {screen === "time" ? <TimeScreen {...screenProps} /> : null}
                 {screen === "ingredients" ? (
                   <IngredientsScreen

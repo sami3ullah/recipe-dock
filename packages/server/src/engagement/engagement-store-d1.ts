@@ -9,18 +9,11 @@ import {
   totalTimeRangeBounds,
 } from "@recipe-dock/domain"
 
+import { decodeCursor, encodeCursor } from "../db/cursor.ts"
 import { Db } from "../db/db.ts"
 import { comment, recipe, recipeFavorite, recipeLike } from "../db/schema.ts"
 
 const decodeComment = Schema.decodeUnknownSync(Comment)
-
-/** An opaque list position: a time and an id to break ties. */
-const encodeCursor = (at: number, id: string) => `${at}.${id}`
-
-const decodeCursor = (cursor: string | null) => {
-  const match = cursor === null ? null : /^(\d+)\.(.+)$/.exec(cursor)
-  return match === null ? null : { at: Number(match[1]), id: String(match[2]) }
-}
 
 export const EngagementStoreD1 = Layer.effect(
   EngagementStore,

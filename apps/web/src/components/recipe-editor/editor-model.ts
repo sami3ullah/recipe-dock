@@ -9,15 +9,7 @@ import { recipeLimits, yieldLimits } from "@recipe-dock/domain/recipe-limits"
 import type { EditorContent, RecipeContent } from "../../lib/api.ts"
 
 /** One question per screen, then review. */
-export const screens = [
-  "name",
-  "servings",
-  "time",
-  "ingredients",
-  "steps",
-  "photo",
-  "review",
-] as const
+export const screens = ["name", "yield", "time", "ingredients", "steps", "photo", "review"] as const
 
 export type Screen = (typeof screens)[number]
 
@@ -55,7 +47,7 @@ const nameProblem = ({ title, description }: RecipeContent): Problem | null => {
   return null
 }
 
-const servingsProblem = ({ yield: y }: RecipeContent): Problem | null => {
+const yieldProblem = ({ yield: y }: RecipeContent): Problem | null => {
   if (y === null || !Number.isInteger(y.count) || y.count < yieldLimits.min) {
     return problem("yield", "Pick a number from 1 to 99")
   }
@@ -101,7 +93,7 @@ const stepsProblem = ({ steps }: RecipeContent): Problem | null => {
 
 const problemOn: Record<Screen, (content: RecipeContent) => Problem | null> = {
   name: nameProblem,
-  servings: servingsProblem,
+  yield: yieldProblem,
   time: timeProblem,
   ingredients: ingredientsProblem,
   steps: stepsProblem,
@@ -117,7 +109,7 @@ export const screenProblem = (screen: Screen, content: RecipeContent): Problem |
 export const screenOf: Record<Field, Screen> = {
   title: "name",
   description: "name",
-  yield: "servings",
+  yield: "yield",
   time: "time",
   ingredients: "ingredients",
   steps: "steps",
@@ -125,7 +117,7 @@ export const screenOf: Record<Field, Screen> = {
 
 const checkProblem: Record<PublishCheck, (content: RecipeContent) => Problem> = {
   title: (content) => nameProblem(content) ?? problem("title", "Give your recipe a name"),
-  yield: (content) => servingsProblem(content) ?? problem("yield", "Say how much it makes"),
+  yield: (content) => yieldProblem(content) ?? problem("yield", "Say how much it makes"),
   totalTime: () => problem("time", "Pick how long it takes"),
   ingredients: (content) =>
     ingredientsProblem(content) ?? problem("ingredients", "Add at least one ingredient"),

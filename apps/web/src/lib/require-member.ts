@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query"
 import { redirect } from "@tanstack/react-router"
 
-import { isNotSignedIn, meQuery } from "./api.ts"
+import { isNotSignedIn, meQuery, pendingDeletionOf, suspendedOf } from "./api.ts"
 import { isOnline } from "./online.ts"
 
 /**
@@ -26,11 +26,15 @@ export const requireMember = async ({
   }
 
   try {
-    return { me: await context.queryClient.ensureQueryData(meQuery) }
+    return { me: await context.queryClient.fetchQuery({ ...meQuery, staleTime: 0 }) }
   } catch (error) {
     if (isNotSignedIn(error)) {
       context.queryClient.removeQueries({ queryKey: meQuery.queryKey, exact: true })
       throw redirect({ to: "/sign-in", search: { redirect: location.href } })
+    }
+    if (suspendedOf(error) !== undefined || pendingDeletionOf(error) !== undefined) {
+      context.queryClient.removeQueries({ queryKey: meQuery.queryKey, exact: true })
+      throw error
     }
     if (cachedMe !== undefined) return { me: cachedMe }
     throw error

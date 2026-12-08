@@ -47,7 +47,7 @@ import { YieldStepper } from "../yield-stepper.tsx"
 import { BasketSheet, type BasketTab } from "./basket-sheet.tsx"
 import { CookTutorial, type TutorialStep } from "./cook-tutorial.tsx"
 import { ReadyRing } from "./ready-ring.tsx"
-import { TimerAlarmOverlay } from "./timer-alarm.tsx"
+import { TimerDoneOverlay } from "./timer-done.tsx"
 import { CookTimerButton } from "./timer-button.tsx"
 import { TimerSheet } from "./timer-sheet.tsx"
 import { useWakeLock } from "./use-wake-lock.ts"
@@ -137,7 +137,7 @@ export const CookMode = ({
         .toSorted((a, b) => remainingMsOf(a, nowMs) - remainingMsOf(b, nowMs)),
     [activeTimers, nowMs],
   )
-  const alarmTimer = useMemo(
+  const doneTimer = useMemo(
     () => activeTimers.find((t) => t.status === "checking" || t.status === "done"),
     [activeTimers],
   )
@@ -313,7 +313,7 @@ export const CookMode = ({
         return
       }
 
-      if (basketOpen || timerSheetOpen || alarmTimer !== undefined || tutorialStep !== null) return
+      if (basketOpen || timerSheetOpen || doneTimer !== undefined || tutorialStep !== null) return
 
       if (
         event.key === "ArrowDown" ||
@@ -353,7 +353,7 @@ export const CookMode = ({
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [
     adviceOpen,
-    alarmTimer,
+    doneTimer,
     basketOpen,
     navigate,
     recipe.id,
@@ -933,8 +933,8 @@ export const CookMode = ({
         theme={cookTheme}
       />
 
-      {/* Full-screen finished / range-check alarm card */}
-      <TimerAlarmOverlay timer={alarmTimer} nowMs={nowMs} theme={cookTheme} />
+      {/* Full-screen finished / range-check Timer card */}
+      <TimerDoneOverlay timer={doneTimer} nowMs={nowMs} theme={cookTheme} />
 
       {howToMake.sheet}
     </div>

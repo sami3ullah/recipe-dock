@@ -2,13 +2,7 @@ import { Effect } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 
-import type {
-  DataExportQueue,
-  DataExportStore,
-  MemberId,
-  MemberStore,
-  PhotoStore,
-} from "@recipe-dock/domain"
+import type { DataExportQueue, DataExportStore, MemberStore, PhotoStore } from "@recipe-dock/domain"
 import {
   downloadDataExport,
   listDataExports,
@@ -16,15 +10,12 @@ import {
   restoreAccount,
 } from "@recipe-dock/domain"
 
-import { Api, CurrentMember } from "../api.ts"
+import { Api } from "../api.ts"
+import { makeMemberRunner } from "../member-runner.ts"
 
 type ExportStores = DataExportStore | DataExportQueue | PhotoStore
 
-const exportRunner = Effect.gen(function* () {
-  const ports = yield* Effect.context<ExportStores>()
-  return <A, E>(use: (member: MemberId) => Effect.Effect<A, E, ExportStores>) =>
-    Effect.flatMap(CurrentMember, (member) => Effect.provideContext(use(member), ports))
-})
+const exportRunner = makeMemberRunner<ExportStores>()
 
 export const DataExportsHandlers = HttpApiBuilder.group(
   Api,
@@ -57,11 +48,7 @@ export const AccountRestoreHandlers = HttpApiBuilder.group(
   Api,
   "accountRestore",
   Effect.fn(function* (handlers) {
-    const ports = yield* Effect.context<MemberStore>()
-    return handlers.handle("restore", () =>
-      Effect.flatMap(CurrentMember, (member) =>
-        Effect.provideContext(restoreAccount(member), ports),
-      ),
-    )
+    const asMember = yield* makeMemberRunner<MemberStore>()
+    return handlers.handle("restore", () => asMember((member) => restoreAccount(member)))
   }),
 )

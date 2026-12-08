@@ -169,6 +169,17 @@ export class MembersGroup extends HttpApiGroup.make("members")
       error: MemberNotFoundError,
     }),
   )
+  .add(
+    HttpApiEndpoint.get("recipes", "/members/:memberId/recipes", {
+      params: { memberId: MemberId },
+      query: {
+        cursor: Schema.optional(Schema.String),
+        totalTime: Schema.optional(TotalTimeFilter),
+      },
+      success: RecipePage,
+      error: MemberNotFoundError,
+    }),
+  )
   .middleware(Authentication) {}
 
 export const RecipeNotAvailableError = RecipeNotAvailable.pipe(HttpApiSchema.status(404))

@@ -33,7 +33,7 @@ const spotFieldLabel = (spot: MarkedSpot): string => {
     case "title":
       return "Recipe name"
     case "yield":
-      return "Servings"
+      return "Yield"
     case "totalTime":
       return "Total time"
     case "ingredient":

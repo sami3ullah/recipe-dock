@@ -1,6 +1,9 @@
+import { env } from "cloudflare:workers"
 import { describe, expect, it } from "vitest"
 
+import { createGroup, joined } from "./groups.ts"
 import { setup } from "./harness.ts"
+import { createDraft, createPublished, newRecipe, publishableRecipe } from "./recipes.ts"
 
 const json = (body: unknown): RequestInit => ({
   headers: { "content-type": "application/json" },
@@ -219,5 +222,176 @@ describe("Member Profile", () => {
     const res = await call(`/api/members/${aisha}`)
 
     expect(res.status).toBe(401)
+  })
+})
+
+const makeModeratorInDb = async (memberId: string) => {
+  await env.DB.prepare(
+    "insert into member_profile (member_id, is_moderator) values (?, 1) on conflict(member_id) do update set is_moderator = 1",
+  )
+    .bind(memberId)
+    .run()
+}
+
+describe("Member Profile Recipes", () => {
+  it("lists only visible Published Recipes for each viewer (own, shared Group, Public; never Draft, Private, Deleted or Hidden)", async () => {
+    const api = setup()
+    const aisha = await api.signUpWithGoogle({ name: "Aisha" })
+    const bilal = await api.signUpWithGoogle({ name: "Bilal" })
+    const sana = await api.signUpWithGoogle({ name: "Sana" })
+    const mod = await api.signUpWithGoogle({ name: "Moderator" })
+    await makeModeratorInDb(mod)
+
+    const family = await createGroup(api, aisha, "Khan Family")
+    await joined(api, bilal, family.inviteToken)
+
+    // Draft (never shown on Member Profile, even to owner)
+    await createDraft(api, aisha, newRecipe({ title: "Secret Draft" }))
+    // Private Published (shown only to owner)
+    const privateRecipe = await createPublished(
+      api,
+      aisha,
+      "private",
+      publishableRecipe({ title: "Private Soup", totalTime: 30 }),
+    )
+    // Group Published (shown to owner and Bilal, not Sana)
+    const groupRecipe = await createPublished(
+      api,
+      aisha,
+      "group",
+      publishableRecipe({ title: "Family Biryani", totalTime: 60 }),
+      [family.id],
+    )
+    // Public Published (shown to everyone)
+    const publicRecipe = await createPublished(
+      api,
+      aisha,
+      "public",
+      publishableRecipe({ title: "Public Chutney", totalTime: 15 }),
+    )
+    // Deleted Published (never shown)
+    const deletedRecipe = await createPublished(
+      api,
+      aisha,
+      "public",
+      publishableRecipe({ title: "Deleted Stew", totalTime: 45 }),
+    )
+    await api.call(`/api/recipes/${deletedRecipe.id}`, { as: aisha, method: "DELETE" })
+    // Moderator-hidden Public Recipe (never shown on Member Profile)
+    const hiddenRecipe = await createPublished(
+      api,
+      aisha,
+      "public",
+      publishableRecipe({ title: "Hidden Spam", totalTime: 15 }),
+    )
+    const reportRes = await api.call(`/api/recipes/${hiddenRecipe.id}/reports`, {
+      as: sana,
+      method: "POST",
+      ...json({ reason: "spam", details: "spam" }),
+    })
+    const report = await reportRes.json<{ id: string }>()
+    await api.call(`/api/moderation/reports/${report.id}/hide`, {
+      as: mod,
+      method: "POST",
+      ...json({ reason: "spam" }),
+    })
+
+    // Owner sees their Private, Group, and Public Published Recipes (no Draft, Deleted, or Hidden)
+    const asOwner = await api.call(`/api/members/${aisha}/recipes`, { as: aisha })
+    expect(asOwner.status).toBe(200)
+    const ownerBody = await asOwner.json<{ recipes: Array<{ id: string; title: string }> }>()
+    expect(ownerBody.recipes.map((r) => r.id).toSorted()).toEqual(
+      [privateRecipe.id, groupRecipe.id, publicRecipe.id].toSorted(),
+    )
+
+    // Group member sees Group + Public
+    const asBilal = await api.call(`/api/members/${aisha}/recipes`, { as: bilal })
+    expect(asBilal.status).toBe(200)
+    const bilalBody = await asBilal.json<{ recipes: Array<{ id: string; title: string }> }>()
+    expect(bilalBody.recipes.map((r) => r.id).toSorted()).toEqual(
+      [groupRecipe.id, publicRecipe.id].toSorted(),
+    )
+
+    // Outsider sees only Public
+    const asSana = await api.call(`/api/members/${aisha}/recipes`, { as: sana })
+    expect(asSana.status).toBe(200)
+    const sanaBody = await asSana.json<{ recipes: Array<{ id: string; title: string }> }>()
+    expect(sanaBody.recipes.map((r) => r.id)).toEqual([publicRecipe.id])
+  })
+
+  it("filters by Total Time range", async () => {
+    const api = setup()
+    const aisha = await api.signUpWithGoogle({ name: "Aisha" })
+    const bilal = await api.signUpWithGoogle({ name: "Bilal" })
+
+    const quick = await createPublished(api, aisha, "public", {
+      ...publishableRecipe(),
+      title: "Quick Toast",
+      totalTime: 15,
+    })
+    const medium = await createPublished(api, aisha, "public", {
+      ...publishableRecipe(),
+      title: "Medium Pasta",
+      totalTime: 45,
+    })
+    const slow = await createPublished(api, aisha, "public", {
+      ...publishableRecipe(),
+      title: "Slow Nihari",
+      totalTime: 180,
+    })
+
+    const under15 = await api.call(`/api/members/${aisha}/recipes?totalTime=15m`, { as: bilal })
+    expect(under15.status).toBe(200)
+    expect(
+      (await under15.json<{ recipes: Array<{ id: string }> }>()).recipes.map((r) => r.id),
+    ).toEqual([quick.id])
+
+    const under1h = await api.call(`/api/members/${aisha}/recipes?totalTime=1h`, {
+      as: bilal,
+    })
+    expect(under1h.status).toBe(200)
+    expect(
+      (await under1h.json<{ recipes: Array<{ id: string }> }>()).recipes
+        .map((r) => r.id)
+        .toSorted(),
+    ).toEqual([quick.id, medium.id].toSorted())
+
+    const over2h = await api.call(`/api/members/${aisha}/recipes?totalTime=2h%2B`, { as: bilal })
+    expect(over2h.status).toBe(200)
+    expect(
+      (await over2h.json<{ recipes: Array<{ id: string }> }>()).recipes.map((r) => r.id),
+    ).toEqual([slow.id])
+  })
+
+  it("returns 404 when the Member is suspended or pending Account Deletion", async () => {
+    const api = setup()
+    const aisha = await api.signUpWithGoogle({ name: "Aisha" })
+    const bilal = await api.signUpWithGoogle({ name: "Bilal" })
+    const mod = await api.signUpWithGoogle({ name: "Moderator" })
+    await makeModeratorInDb(mod)
+
+    await createPublished(api, aisha, "public", publishableRecipe({ title: "Public Dish" }))
+
+    // Suspend Aisha
+    await api.call(`/api/moderation/members/${aisha}/suspend`, {
+      as: mod,
+      method: "POST",
+      ...json({ reason: "Abuse" }),
+    })
+
+    const suspendedRes = await api.call(`/api/members/${aisha}/recipes`, { as: bilal })
+    expect(suspendedRes.status).toBe(404)
+
+    // Schedule Account Deletion for another Member
+    const sana = await api.signUpWithGoogle({ name: "Sana" })
+    await createPublished(api, sana, "public", publishableRecipe({ title: "Sana Dish" }))
+    await api.call("/api/me/delete-account", {
+      as: sana,
+      method: "POST",
+      ...json({ confirmation: "delete" }),
+    })
+
+    const pendingRes = await api.call(`/api/members/${sana}/recipes`, { as: bilal })
+    expect(pendingRes.status).toBe(404)
   })
 })

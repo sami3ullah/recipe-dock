@@ -18,7 +18,7 @@ test("a Member writes a Recipe one question at a time and publishes it", async (
   await page.getByLabel("Description").fill("Friday nights at Nani's.")
   await next.click()
 
-  // Servings
+  // Yield
   await expect(page.getByText("Step 2 of 6")).toBeVisible()
   await page.getByRole("button", { name: "More" }).click()
   await page.getByRole("button", { name: "More" }).click()
@@ -82,7 +82,7 @@ test("a Member writes a Recipe one question at a time and publishes it", async (
   await expect(page.getByRole("heading", { level: 1, name: "Chicken karahi" })).toBeVisible()
   await expect(page.getByText("Friday nights at Nani's.")).toBeVisible()
   await expect(page.getByText("4 servings")).toBeVisible()
-  await expect(page.getByText("45 min")).toBeVisible()
+  await expect(page.getByText("45 min", { exact: true })).toBeVisible()
   await expect(page.getByRole("link", { name: "Aisha Khan" })).toBeVisible()
   const ingredients = page.getByRole("list", { name: "Ingredients" })
   await expect(ingredients.getByRole("listitem")).toHaveText([
@@ -149,4 +149,44 @@ test("failing Publish Checks show where they are, with a Fix link", async ({ pag
   await expect(page.getByText("Add at least one step")).toBeVisible()
   await page.getByRole("button", { name: "Fix: Add at least one step" }).click()
   await expect(page.getByText("Step 5 of 6")).toBeVisible()
+})
+
+test("unsaved editor changes survive reload on the device and clear after saving", async ({
+  page,
+}) => {
+  await signInAsNewMember(page.request, "Aisha Khan")
+  const res = await page.request.post("/api/recipes", {
+    data: {
+      title: "Original Title",
+      description: "",
+      yield: { count: 2, noun: "servings" },
+      totalTime: 30,
+      ingredientSections: [],
+      ingredients: [],
+      steps: [],
+    },
+  })
+  const body: unknown = await res.json()
+  if (typeof body !== "object" || body === null || !("id" in body)) {
+    throw new Error(`unexpected create response: ${JSON.stringify(body)}`)
+  }
+  const id = String(body.id)
+
+  await page.goto(`/recipes/${id}/edit?screen=name`)
+  const titleInput = page.getByLabel(/Recipe name/i)
+  await expect(titleInput).toHaveValue("Original Title")
+  await titleInput.fill("Unsaved Local Edit")
+
+  // Reload without clicking Continue/Save: local unsaved change is restored.
+  await page.reload()
+  await expect(page.getByLabel(/Recipe name/i)).toHaveValue("Unsaved Local Edit")
+
+  // Clicking Continue persists to the server and clears the local draft key.
+  await page.getByRole("button", { name: "Continue" }).click()
+  await expect(page.getByText("Step 2 of 6")).toBeVisible()
+  const stored = await page.evaluate(
+    (key) => window.localStorage.getItem(key),
+    `rd-editor-draft:${id}`,
+  )
+  expect(stored).toBeNull()
 })

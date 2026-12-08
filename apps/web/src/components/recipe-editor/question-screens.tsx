@@ -73,7 +73,7 @@ const clamp = (n: number) => Math.min(yieldLimits.max, Math.max(yieldLimits.min,
 
 const isKnownNoun = (noun: string) => (yieldNouns as ReadonlyArray<string>).includes(noun)
 
-export const ServingsScreen = ({ content, change, problem }: ScreenProps) => {
+export const YieldScreen = ({ content, change, problem }: ScreenProps) => {
   const current = content.yield ?? { count: 1, noun: "servings" }
   const [somethingElse, setSomethingElse] = useState(!isKnownNoun(current.noun))
   const setYield = (changes: Partial<typeof current>) =>

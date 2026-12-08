@@ -202,6 +202,7 @@ export {
   LinkedRecipe,
   linkableRecipes,
   linksToShare,
+  memberRecipes,
   myRecipes,
   NoAccessToRecipe,
   PublicFeedPage,
@@ -402,7 +403,12 @@ export {
   accountErasureDueBefore,
   matchesDeleteConfirmation,
 } from "./account-limits.ts"
-export { purgeExpiredAccounts, requestAccountDeletion, restoreAccount } from "./account.ts"
+export {
+  purgeExpiredAccounts,
+  requestAccountDeletion,
+  restoreAccount,
+  viewMemberProfile,
+} from "./account.ts"
 export {
   dataExportExpiryDays,
   dataExportRateLimitHours,

@@ -49,7 +49,7 @@ const FeedRow = ({ entry }: { readonly entry: PublicFeedRecipe }) => {
   )
 }
 
-/** Explore: the Public Feed, ordered by when each Recipe first became Public, newest first. */
+/** Public Feed: Published Public Recipes, ordered by when each first became Public, newest first. */
 const Explore = () => {
   const online = useOnline()
   const [query, setQuery] = useState("")
@@ -61,7 +61,7 @@ const Explore = () => {
   return (
     <>
       <RecipeSearchToolbar
-        title={<PageTitle>Explore</PageTitle>}
+        title={<PageTitle>Public Feed</PageTitle>}
         query={query}
         onQueryChange={setQuery}
         totalTime={totalTime}
@@ -72,15 +72,15 @@ const Explore = () => {
       ) : (
         <>
           {isPending && online ? (
-            <p className="text-muted-foreground">Opening the feed...</p>
+            <p className="text-muted-foreground">Opening the Public Feed...</p>
           ) : null}
           {isPending && !online ? (
             <EmptyState technique="wait" title="You're offline.">
-              Open Explore with a connection and it will stay ready offline.
+              Open the Public Feed with a connection and it will stay ready offline.
             </EmptyState>
           ) : null}
           {isError ? (
-            <EmptyState technique="wait" title="Explore didn't load.">
+            <EmptyState technique="wait" title="The Public Feed didn't load.">
               Please try again in a moment.
             </EmptyState>
           ) : null}
@@ -122,6 +122,6 @@ const Explore = () => {
 }
 
 export const Route = createFileRoute("/_app/explore")({
-  head: () => ({ meta: [{ title: "Explore - Recipe Dock" }] }),
+  head: () => ({ meta: [{ title: "Public Feed - Recipe Dock" }] }),
   component: Explore,
 })

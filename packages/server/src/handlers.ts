@@ -1,3 +1,4 @@
+import type { Context } from "effect"
 import { Effect, Layer } from "effect"
 import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
@@ -6,7 +7,7 @@ import type {
   GroupStore,
   ImportQueue,
   ImportStore,
-  MemberId,
+  MemberAccountState,
   NotificationStore,
   PhotoStore,
   RecipeStore,
@@ -31,7 +32,7 @@ import {
   linkableRecipes,
   linksToShare,
   makeAdmin,
-  MemberNotFound,
+  memberRecipes,
   MemberStore,
   myGroups,
   myRecipes,
@@ -56,6 +57,7 @@ import {
   updateGroup,
   viewGroup,
   viewInvite,
+  viewMemberProfile,
   viewRecipe,
 } from "@recipe-dock/domain"
 
@@ -66,11 +68,54 @@ import {
   AuthenticationAllowSuspended,
   CurrentMember,
 } from "./api.ts"
+import { makeMemberRunner } from "./member-runner.ts"
 import { AccountRestoreHandlers, DataExportsHandlers } from "./account/account-handlers.ts"
 import { EngagementHandlers } from "./engagement/engagement-handlers.ts"
 import { ModerationHandlers } from "./moderation/moderation-handlers.ts"
 import { ImportsHandlers } from "./imports/import-handlers.ts"
 import { NotificationsHandlers } from "./notifications/notification-handlers.ts"
+
+const checkNotPendingDeletion = (
+  state: MemberAccountState | null,
+): Effect.Effect<void, AccountPendingDeletion> =>
+  state !== null && state.deletionScheduledAt !== null
+    ? Effect.fail(
+        new AccountPendingDeletion({
+          deletionScheduledAt: state.deletionScheduledAt,
+          eraseAt: accountEraseAt(state.deletionScheduledAt),
+        }),
+      )
+    : Effect.void
+
+const checkNotSuspended = (
+  state: MemberAccountState | null,
+): Effect.Effect<void, AccountSuspended> =>
+  state !== null && state.suspendedAt !== null
+    ? Effect.fail(
+        new AccountSuspended({
+          reason: state.suspensionReason ?? "Account suspended",
+          suspendedAt: state.suspendedAt,
+          removeAt: suspensionRemoveAt(state.suspendedAt),
+        }),
+      )
+    : Effect.void
+
+const authenticateMember = <E>(
+  auth: Context.Service.Shape<typeof AuthSession>,
+  members: Context.Service.Shape<typeof MemberStore>,
+  checkState: (state: MemberAccountState | null) => Effect.Effect<void, E>,
+) =>
+  Effect.gen(function* () {
+    const { source } = yield* HttpServerRequest.HttpServerRequest
+    // Under HttpRouter.toWebHandler the source is always the Worker's Request.
+    if (!(source instanceof Request)) return yield* Effect.die("expected a web Request")
+    const memberId = yield* auth.currentMemberId(source)
+    const state = yield* members
+      .accountState(memberId)
+      .pipe(Effect.catchTag("MemberNotFound", () => Effect.succeed(null)))
+    yield* checkState(state)
+    return memberId
+  })
 
 const AuthenticationLive = Layer.effect(
   Authentication,
@@ -78,29 +123,12 @@ const AuthenticationLive = Layer.effect(
     const auth = yield* AuthSession
     const members = yield* MemberStore
     return Authentication.of((httpEffect) =>
-      Effect.gen(function* () {
-        const { source } = yield* HttpServerRequest.HttpServerRequest
-        // Under HttpRouter.toWebHandler the source is always the Worker's Request.
-        if (!(source instanceof Request)) return yield* Effect.die("expected a web Request")
-        const memberId = yield* auth.currentMemberId(source)
-        const state = yield* members
-          .accountState(memberId)
-          .pipe(Effect.catchTag("MemberNotFound", () => Effect.succeed(null)))
-        if (state !== null && state.deletionScheduledAt !== null) {
-          return yield* new AccountPendingDeletion({
-            deletionScheduledAt: state.deletionScheduledAt,
-            eraseAt: accountEraseAt(state.deletionScheduledAt),
-          })
-        }
-        if (state !== null && state.suspendedAt !== null) {
-          return yield* new AccountSuspended({
-            reason: state.suspensionReason ?? "Account suspended",
-            suspendedAt: state.suspendedAt,
-            removeAt: suspensionRemoveAt(state.suspendedAt),
-          })
-        }
-        return yield* Effect.provideService(httpEffect, CurrentMember, memberId)
-      }),
+      Effect.flatMap(
+        authenticateMember(auth, members, (state) =>
+          checkNotPendingDeletion(state).pipe(Effect.andThen(() => checkNotSuspended(state))),
+        ),
+        (memberId) => Effect.provideService(httpEffect, CurrentMember, memberId),
+      ),
     )
   }),
 )
@@ -111,21 +139,9 @@ const AuthenticationAllowSuspendedLive = Layer.effect(
     const auth = yield* AuthSession
     const members = yield* MemberStore
     return AuthenticationAllowSuspended.of((httpEffect) =>
-      Effect.gen(function* () {
-        const { source } = yield* HttpServerRequest.HttpServerRequest
-        if (!(source instanceof Request)) return yield* Effect.die("expected a web Request")
-        const memberId = yield* auth.currentMemberId(source)
-        const state = yield* members
-          .accountState(memberId)
-          .pipe(Effect.catchTag("MemberNotFound", () => Effect.succeed(null)))
-        if (state !== null && state.deletionScheduledAt !== null) {
-          return yield* new AccountPendingDeletion({
-            deletionScheduledAt: state.deletionScheduledAt,
-            eraseAt: accountEraseAt(state.deletionScheduledAt),
-          })
-        }
-        return yield* Effect.provideService(httpEffect, CurrentMember, memberId)
-      }),
+      Effect.flatMap(authenticateMember(auth, members, checkNotPendingDeletion), (memberId) =>
+        Effect.provideService(httpEffect, CurrentMember, memberId),
+      ),
     )
   }),
 )
@@ -136,22 +152,9 @@ const AuthenticationAllowPendingDeletionLive = Layer.effect(
     const auth = yield* AuthSession
     const members = yield* MemberStore
     return AuthenticationAllowPendingDeletion.of((httpEffect) =>
-      Effect.gen(function* () {
-        const { source } = yield* HttpServerRequest.HttpServerRequest
-        if (!(source instanceof Request)) return yield* Effect.die("expected a web Request")
-        const memberId = yield* auth.currentMemberId(source)
-        const state = yield* members
-          .accountState(memberId)
-          .pipe(Effect.catchTag("MemberNotFound", () => Effect.succeed(null)))
-        if (state !== null && state.suspendedAt !== null) {
-          return yield* new AccountSuspended({
-            reason: state.suspensionReason ?? "Account suspended",
-            suspendedAt: state.suspendedAt,
-            removeAt: suspensionRemoveAt(state.suspendedAt),
-          })
-        }
-        return yield* Effect.provideService(httpEffect, CurrentMember, memberId)
-      }),
+      Effect.flatMap(authenticateMember(auth, members, checkNotSuspended), (memberId) =>
+        Effect.provideService(httpEffect, CurrentMember, memberId),
+      ),
     )
   }),
 )
@@ -183,14 +186,11 @@ const MembersHandlers = HttpApiBuilder.group(
       .handle("deleteAccount", ({ payload }) =>
         asMember((member) => requestAccountDeletion(member, payload.confirmation)),
       )
-      .handle("profile", ({ params }) =>
-        Effect.gen(function* () {
-          const state = yield* members.accountState(params.memberId)
-          if (state.suspendedAt !== null || state.deletionScheduledAt !== null) {
-            return yield* new MemberNotFound({ id: params.memberId })
-          }
-          return yield* members.profile(params.memberId)
-        }),
+      .handle("profile", ({ params }) => asMember(() => viewMemberProfile(params.memberId)))
+      .handle("recipes", ({ params, query }) =>
+        asMember((member) =>
+          memberRecipes(member, params.memberId, query.cursor ?? null, query.totalTime ?? null),
+        ),
       )
   }),
 )
@@ -206,15 +206,7 @@ type Stores =
   | ImportStore
   | ImportQueue
 
-/**
- * Captures the stores once, so a handler can run a use case as the signed-in
- * Member: `asMember((member) => useCase(member, ...))`.
- */
-const memberRunner = Effect.gen(function* () {
-  const ports = yield* Effect.context<Stores>()
-  return <A, E>(use: (member: MemberId) => Effect.Effect<A, E, Stores>) =>
-    Effect.flatMap(CurrentMember, (member) => Effect.provideContext(use(member), ports))
-})
+const memberRunner = makeMemberRunner<Stores>()
 
 const RecipesHandlers = HttpApiBuilder.group(
   Api,

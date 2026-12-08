@@ -1,7 +1,7 @@
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
-import type { MemberId, MemberStore, NotificationStore, RecipeStore } from "@recipe-dock/domain"
+import type { MemberStore, NotificationStore, RecipeStore } from "@recipe-dock/domain"
 import {
   markAllNotificationsRead,
   markNotificationRead,
@@ -9,7 +9,8 @@ import {
   unreadNotificationsCount,
 } from "@recipe-dock/domain"
 
-import { Api, CurrentMember } from "../api.ts"
+import { Api } from "../api.ts"
+import { makeMemberRunner } from "../member-runner.ts"
 
 type Ports = NotificationStore | MemberStore | RecipeStore
 
@@ -17,9 +18,7 @@ export const NotificationsHandlers = HttpApiBuilder.group(
   Api,
   "notifications",
   Effect.fn(function* (handlers) {
-    const ports = yield* Effect.context<Ports>()
-    const asMember = <A, E>(use: (member: MemberId) => Effect.Effect<A, E, Ports>) =>
-      Effect.flatMap(CurrentMember, (member) => Effect.provideContext(use(member), ports))
+    const asMember = yield* makeMemberRunner<Ports>()
     return handlers
       .handle("list", ({ query }) =>
         asMember((member) => myNotifications(member, query.cursor ?? null)),

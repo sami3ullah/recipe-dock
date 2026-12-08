@@ -107,6 +107,20 @@ export class RecipeStore extends Context.Service<
         readonly totalTime?: TotalTimeRange | null
       },
     ) => Effect.Effect<RecipePage>
+    /**
+     * Published, non-Deleted, non-Moderator-hidden Recipes owned by `ownerId`
+     * that `viewerId` may see (own, shared Groups, or Public), most recently
+     * edited first.
+     */
+    readonly listVisibleByOwner: (
+      ownerId: MemberId,
+      viewerId: MemberId,
+      page: {
+        readonly cursor: string | null
+        readonly limit: number
+        readonly totalTime?: TotalTimeRange | null
+      },
+    ) => Effect.Effect<RecipePage>
     /** Every Recipe owned by `ownerId`, including Drafts and Recently deleted. */
     readonly listAllOwnedBy: (ownerId: MemberId) => Effect.Effect<ReadonlyArray<Recipe>>
     /** Every Tag on the owner's own Recipes, Drafts included, each once. */

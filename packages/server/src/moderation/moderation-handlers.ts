@@ -4,7 +4,6 @@ import { HttpApiBuilder } from "effect/http-api"
 import type {
   EngagementStore,
   GroupStore,
-  MemberId,
   MemberStore,
   NotificationStore,
   RecipeStore,
@@ -22,7 +21,8 @@ import {
   suspendMember,
 } from "@recipe-dock/domain"
 
-import { Api, CurrentMember } from "../api.ts"
+import { Api } from "../api.ts"
+import { makeMemberRunner } from "../member-runner.ts"
 
 type Stores =
   | RecipeStore
@@ -37,9 +37,7 @@ export const ModerationHandlers = HttpApiBuilder.group(
   Api,
   "moderation",
   Effect.fn(function* (handlers) {
-    const ports = yield* Effect.context<Stores>()
-    const asMember = <A, E>(use: (member: MemberId) => Effect.Effect<A, E, Stores>) =>
-      Effect.flatMap(CurrentMember, (member) => Effect.provideContext(use(member), ports))
+    const asMember = yield* makeMemberRunner<Stores>()
 
     return handlers
       .handle("reportRecipe", ({ params, payload }) =>

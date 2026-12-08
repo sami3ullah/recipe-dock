@@ -166,6 +166,7 @@ export const api = {
     updateMe: route<"members", "updateMe">("PATCH", "/api/me"),
     deleteAccount: route<"members", "deleteAccount">("POST", "/api/me/delete-account"),
     profile: route<"members", "profile">("GET", "/api/members/:memberId"),
+    recipes: route<"members", "recipes">("GET", "/api/members/:memberId/recipes"),
   },
   dataExports: {
     request: route<"dataExports", "request">("POST", "/api/me/data-exports"),
@@ -319,6 +320,22 @@ export const memberProfileQuery = (memberId: string) =>
     queryKey: ["members", memberId] as const,
     queryFn: () => api.members.profile({ params: { memberId } }),
     staleTime: 60_000,
+  })
+
+/** A Member Profile's visible Published Recipes, a page at a time. */
+export const memberRecipesQuery = (memberId: string, totalTime: TotalTimeRange | null = null) =>
+  infiniteQueryOptions({
+    queryKey: ["members", memberId, "recipes", totalTime] as const,
+    queryFn: ({ pageParam }) =>
+      api.members.recipes({
+        params: { memberId },
+        query: {
+          ...(pageParam === null ? {} : { cursor: pageParam }),
+          ...(totalTime === null ? {} : { totalTime }),
+        },
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
   })
 
 export type RecipeDetail = Success<"recipes", "get">

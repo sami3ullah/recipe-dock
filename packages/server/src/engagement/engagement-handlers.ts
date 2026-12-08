@@ -4,7 +4,6 @@ import { HttpApiBuilder } from "effect/http-api"
 import type {
   EngagementStore,
   GroupStore,
-  MemberId,
   MemberStore,
   NotificationStore,
   RecipeStore,
@@ -23,7 +22,8 @@ import {
   viewEngagement,
 } from "@recipe-dock/domain"
 
-import { Api, CurrentMember } from "../api.ts"
+import { Api } from "../api.ts"
+import { makeMemberRunner } from "../member-runner.ts"
 
 type Ports = RecipeStore | MemberStore | EngagementStore | GroupStore | NotificationStore
 
@@ -31,10 +31,7 @@ export const EngagementHandlers = HttpApiBuilder.group(
   Api,
   "engagement",
   Effect.fn(function* (handlers) {
-    // The use cases read their ports from context: capture them once here.
-    const ports = yield* Effect.context<Ports>()
-    const asMember = <A, E>(use: (member: MemberId) => Effect.Effect<A, E, Ports>) =>
-      Effect.flatMap(CurrentMember, (member) => Effect.provideContext(use(member), ports))
+    const asMember = yield* makeMemberRunner<Ports>()
     return handlers
       .handle("engagement", ({ params }) =>
         asMember((member) => viewEngagement(member, params.recipeId)),

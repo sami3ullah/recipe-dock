@@ -1,5 +1,5 @@
 /**
- * Timer alarm audio and vibration (#25, #26).
+ * Timer chime audio and vibration (#25, #26).
  *
  * Uses a synthesised marimba phrase (C-E-G-C), unlocked by the Start tap and
  * routed through `navigator.audioSession.type = "playback"` so it plays
@@ -31,7 +31,7 @@ const getAudioContext = (): AudioContext | null => {
 
 /**
  * Unlocks Web Audio on the user's Start tap and requests iOS "playback" audio
- * session so the alarm sounds even when the silent switch is on.
+ * session so the Timer chime sounds even when the silent switch is on.
  */
 export const unlockTimerAudio = (): void => {
   if (typeof navigator !== "undefined") {
@@ -116,7 +116,7 @@ export const vibrateTimer = (): void => {
  * Repeats the marimba phrase every 4 seconds up to 8 times (plus vibration on
  * Android), returning a stop function to cancel when dismissed.
  */
-export const startAlarmLoop = (): (() => void) => {
+export const startTimerLoop = (): (() => void) => {
   let count = 0
   const maxRepeats = 8
 

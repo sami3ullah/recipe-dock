@@ -5,7 +5,8 @@
  *
  * Effect-free so the browser can import it without the Schema runtime.
  */
-import { recipeLimits as limits } from "./recipe-limits.ts"
+import { recipeLimits as limits, tipLimits } from "./recipe-limits.ts"
+import { tagLimits } from "./recipe-tags.ts"
 
 /**
  * What the checks read from a Recipe. Structural, so the browser can pass
@@ -24,7 +25,12 @@ export interface CheckedRecipe {
     readonly note: string
     readonly linkedRecipeId: string | null
   }>
-  readonly steps: ReadonlyArray<{ readonly text: string }>
+  readonly steps: ReadonlyArray<{
+    readonly text: string
+    readonly tips?: ReadonlyArray<{ readonly text: string }>
+  }>
+  readonly tips?: ReadonlyArray<{ readonly text: string }>
+  readonly tags?: ReadonlyArray<string>
   /** Originating Import id when this Recipe came from an Import. */
   readonly importId?: string | null
   /** Set when the owner confirmed an imported Draft matches their Original. */
@@ -116,6 +122,13 @@ const passes: Record<PublishCheck, (recipe: CheckedRecipe, graph: LinkGraph) => 
     recipe.ingredients.every(
       ({ name, note }) =>
         within(name, limits.ingredientName) && within(note, limits.ingredientNote),
+    ) &&
+    (recipe.tags === undefined ||
+      (recipe.tags.length <= tagLimits.count &&
+        recipe.tags.every((tag) => within(tag, tagLimits.length)))) &&
+    (recipe.tips === undefined || recipe.tips.every(({ text }) => within(text, tipLimits.text))) &&
+    recipe.steps.every(
+      ({ tips }) => tips === undefined || tips.every(({ text }) => within(text, tipLimits.text)),
     ),
   original: (recipe) =>
     recipe.importId === undefined ||

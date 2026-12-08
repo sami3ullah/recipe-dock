@@ -20,6 +20,7 @@ import {
   wordPrefixMatches,
 } from "@recipe-dock/domain"
 
+import { decodeCursor, encodeCursor } from "../db/cursor.ts"
 import { Db } from "../db/db.ts"
 import { groupRecipe, recipe as table } from "../db/schema.ts"
 
@@ -112,14 +113,6 @@ const chunks = <A>(items: ReadonlyArray<A>, size: number): Array<Array<A>> =>
 
 /** Makes `%`, `_` and `\` in typed text match themselves in `LIKE ... ESCAPE '\'`. */
 const escapeLike = (text: string) => text.replaceAll(/[\\%_]/g, (c) => `\\${c}`)
-
-/** An opaque list position: the last row's sort time and `id`. */
-const encodeCursor = (at: number, id: string) => `${at}.${id}`
-
-const decodeCursor = (cursor: string | null) => {
-  const match = cursor === null ? null : /^(\d+)\.(.+)$/.exec(cursor)
-  return match === null ? null : { at: Number(match[1]), id: String(match[2]) }
-}
 
 const encodeSearchCursor = (tier: number, titleRank: number, updatedAt: number, id: string) =>
   `${tier}.${titleRank}.${updatedAt}.${id}`
@@ -373,6 +366,27 @@ export const RecipeStoreD1 = Layer.effect(
       listOwnedBy: (ownerId: MemberId, { totalTime, ...page }) =>
         listPage(
           and(eq(table.ownerId, ownerId), isNull(table.deletedAt), totalTimeWhere(totalTime)),
+          page,
+        ),
+
+      listVisibleByOwner: (ownerId: MemberId, viewerId: MemberId, { totalTime, ...page }) =>
+        listPage(
+          and(
+            eq(table.ownerId, ownerId),
+            eq(table.state, "published"),
+            isNull(table.deletedAt),
+            isNull(table.moderatorHiddenAt),
+            totalTimeWhere(totalTime),
+            viewerId === ownerId
+              ? undefined
+              : or(
+                  eq(table.visibility, "public"),
+                  and(
+                    eq(table.visibility, "group"),
+                    sql`EXISTS (SELECT 1 FROM group_recipe JOIN group_member ON group_member.group_id = group_recipe.group_id WHERE group_recipe.recipe_id = ${table.id} AND group_member.member_id = ${viewerId})`,
+                  ),
+                ),
+          ),
           page,
         ),
 

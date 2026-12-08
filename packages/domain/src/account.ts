@@ -114,6 +114,19 @@ const handoverOrDeleteAdminGroups = Effect.fn(function* (memberId: MemberId) {
 })
 
 /**
+ * Reads a Member's profile if they exist and are neither suspended nor
+ * pending Account Deletion.
+ */
+export const viewMemberProfile = Effect.fn("viewMemberProfile")(function* (id: MemberId) {
+  const members = yield* MemberStore
+  const state = yield* members.accountState(id)
+  if (state.suspendedAt !== null || state.deletionScheduledAt !== null) {
+    return yield* new MemberNotFound({ id })
+  }
+  return yield* members.profile(id)
+})
+
+/**
  * Starts Account Deletion for `memberId`. Requires typing "delete".
  * Immediately hides all content, hands over Group Admin (or deletes empty
  * Groups), purges Public teasers, and revokes all sessions.

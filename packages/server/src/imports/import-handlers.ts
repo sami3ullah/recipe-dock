@@ -2,13 +2,7 @@ import { Effect } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 
-import type {
-  ImportQueue,
-  ImportStore,
-  MemberId,
-  PhotoStore,
-  RecipeStore,
-} from "@recipe-dock/domain"
+import type { ImportQueue, ImportStore, PhotoStore, RecipeStore } from "@recipe-dock/domain"
 import {
   cancelImport,
   confirmOriginalPhoto,
@@ -25,15 +19,12 @@ import {
   viewOriginal,
 } from "@recipe-dock/domain"
 
-import { Api, CurrentMember } from "../api.ts"
+import { Api } from "../api.ts"
+import { makeMemberRunner } from "../member-runner.ts"
 
 type Stores = ImportStore | ImportQueue | PhotoStore | RecipeStore
 
-const memberRunner = Effect.gen(function* () {
-  const ports = yield* Effect.context<Stores>()
-  return <A, E>(use: (member: MemberId) => Effect.Effect<A, E, Stores>) =>
-    Effect.flatMap(CurrentMember, (member) => Effect.provideContext(use(member), ports))
-})
+const memberRunner = makeMemberRunner<Stores>()
 
 export const ImportsHandlers = HttpApiBuilder.group(
   Api,

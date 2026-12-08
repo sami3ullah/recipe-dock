@@ -13,7 +13,7 @@ import { Textarea } from "@recipe-dock/ui/components/textarea"
 import { cn } from "@recipe-dock/ui/lib/utils"
 import { useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import { PageTitle } from "../../components/app-shell.tsx"
 import { api, failureOf } from "../../lib/api.ts"
@@ -26,6 +26,20 @@ interface ImportSearch {
   readonly title?: string | undefined
   readonly text?: string | undefined
   readonly url?: string | undefined
+  readonly shared?: string | undefined
+}
+
+const SHARE_TARGET_CACHE = "rd-share-target-v1"
+
+interface SharedTargetMeta {
+  readonly title?: string | undefined
+  readonly text?: string | undefined
+  readonly url?: string | undefined
+  readonly files?: ReadonlyArray<{
+    readonly key: string
+    readonly name: string
+    readonly type: string
+  }>
 }
 
 interface PendingPhoto {
@@ -44,6 +58,31 @@ const sharedTextFromSearch = (search: ImportSearch): string =>
   [search.title, search.text, search.url]
     .filter((part): part is string => part !== undefined && part.trim() !== "")
     .join("\n\n")
+
+const propOf = (obj: object, key: string): unknown =>
+  key in obj ? Reflect.get(obj, key) : undefined
+
+const parseSharedTargetMeta = (raw: unknown): SharedTargetMeta | null => {
+  if (typeof raw !== "object" || raw === null) return null
+  const rawFilesProp = propOf(raw, "files")
+  const rawFiles: ReadonlyArray<unknown> = Array.isArray(rawFilesProp) ? rawFilesProp : []
+  const files = rawFiles.flatMap((entry) => {
+    if (typeof entry !== "object" || entry === null) return []
+    const key = propOf(entry, "key")
+    const name = propOf(entry, "name")
+    const type = propOf(entry, "type")
+    if (typeof key !== "string" || typeof name !== "string" || typeof type !== "string") {
+      return []
+    }
+    return [{ key, name, type }]
+  })
+  return {
+    title: parseString(propOf(raw, "title")),
+    text: parseString(propOf(raw, "text")),
+    url: parseString(propOf(raw, "url")),
+    files,
+  }
+}
 
 const ImportPage = () => {
   const search = Route.useSearch()
@@ -75,26 +114,78 @@ const ImportPage = () => {
     [],
   )
 
+  const addIncomingFiles = useCallback((incoming: ReadonlyArray<File>) => {
+    if (incoming.length === 0) return
+    setProblem(null)
+    setPhotos((prev) => {
+      const remaining = importLimits.maxPhotos - prev.length
+      if (remaining <= 0) {
+        setProblem(`You can import up to ${importLimits.maxPhotos} photos at a time.`)
+        return prev
+      }
+      const accepted = incoming.slice(0, remaining)
+      if (incoming.length > remaining) {
+        setProblem(`Kept the first ${importLimits.maxPhotos} photos (the maximum for one Import).`)
+      }
+      const next: Array<PendingPhoto> = accepted.map((file) => ({
+        key: crypto.randomUUID(),
+        file,
+        previewUrl: URL.createObjectURL(file),
+      }))
+      return [...prev, ...next]
+    })
+  }, [])
+
   const addFiles = (fileList: FileList | null) => {
     if (fileList === null || fileList.length === 0) return
-    setProblem(null)
-    const incoming = Array.from(fileList)
-    const remaining = importLimits.maxPhotos - photos.length
-    if (remaining <= 0) {
-      setProblem(`You can import up to ${importLimits.maxPhotos} photos at a time.`)
-      return
-    }
-    const accepted = incoming.slice(0, remaining)
-    if (incoming.length > remaining) {
-      setProblem(`Kept the first ${importLimits.maxPhotos} photos (the maximum for one Import).`)
-    }
-    const next: Array<PendingPhoto> = accepted.map((file) => ({
-      key: crypto.randomUUID(),
-      file,
-      previewUrl: URL.createObjectURL(file),
-    }))
-    setPhotos((prev) => [...prev, ...next])
+    addIncomingFiles(Array.from(fileList))
   }
+
+  // Consume any shared text or photos stashed by the service worker's POST /import handler.
+  useEffect(() => {
+    if (search.shared !== "1" || !("caches" in window)) return undefined
+    let cancelled = false
+    const consume = async () => {
+      try {
+        const cache = await caches.open(SHARE_TARGET_CACHE)
+        const metaResponse = await cache.match("/__share-target/meta")
+        if (metaResponse === undefined) return
+        const meta = parseSharedTargetMeta(await metaResponse.json())
+        if (meta === null) return
+        const loaded = await Promise.all(
+          (meta.files ?? []).map(async (entry) => {
+            const fileResponse = await cache.match(entry.key)
+            if (fileResponse === undefined) return null
+            const blob = await fileResponse.blob()
+            return new File([blob], entry.name, { type: entry.type || blob.type })
+          }),
+        )
+        const sharedFiles = loaded.filter((file): file is File => file !== null)
+        await caches.delete(SHARE_TARGET_CACHE)
+        if (cancelled) return
+        if (sharedFiles.length > 0) {
+          addIncomingFiles(sharedFiles)
+          setMode("photos")
+        } else {
+          const combined = sharedTextFromSearch({
+            title: meta.title,
+            text: meta.text,
+            url: meta.url,
+          })
+          if (combined !== "") {
+            setText(combined)
+            setMode("text")
+          }
+        }
+      } catch {
+        // Ignore malformed or unavailable share cache.
+      }
+    }
+    void consume()
+    return () => {
+      cancelled = true
+    }
+  }, [addIncomingFiles, search.shared])
 
   const removePhoto = (key: string) => {
     setProblem(null)
@@ -427,6 +518,7 @@ export const Route = createFileRoute("/_app/import")({
     title: parseString(raw["title"]),
     text: parseString(raw["text"]),
     url: parseString(raw["url"]),
+    shared: raw["shared"] === "1" ? "1" : undefined,
   }),
   head: () => ({ meta: [{ title: "Import a recipe - Recipe Dock" }] }),
   component: ImportPage,

@@ -17,7 +17,7 @@ import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-r
 import { type MouseEvent, useCallback, useEffect, useMemo, useState } from "react"
 
 import { PageTitle } from "../../components/app-shell.tsx"
-import { TimerAlarmOverlay } from "../../components/cook-mode/timer-alarm.tsx"
+import { TimerDoneOverlay } from "../../components/cook-mode/timer-done.tsx"
 import { TimerSheet } from "../../components/cook-mode/timer-sheet.tsx"
 import { Comments } from "../../components/engagement/comments.tsx"
 import { EngagementBar } from "../../components/engagement/engagement-bar.tsx"
@@ -93,7 +93,7 @@ const RecipeOverview = () => {
     [activeTimers, nowMs],
   )
   const soonestTimer = runningOrPaused[0]
-  const alarmTimer = useMemo(
+  const doneTimer = useMemo(
     () => activeTimers.find((t) => t.status === "checking" || t.status === "done"),
     [activeTimers],
   )
@@ -380,7 +380,7 @@ const RecipeOverview = () => {
           timers={activeTimers}
           nowMs={nowMs}
         />
-        <TimerAlarmOverlay timer={alarmTimer} nowMs={nowMs} />
+        <TimerDoneOverlay timer={doneTimer} nowMs={nowMs} />
 
         {recipe.state === "published" ? <Comments recipeId={recipe.id} /> : null}
       </div>

@@ -3,7 +3,7 @@ import { Button } from "@recipe-dock/ui/components/button"
 import { BellIcon, EyeIcon } from "@recipe-dock/ui/components/icons"
 import { useEffect } from "react"
 
-import { startAlarmLoop } from "../../lib/timer-audio.ts"
+import { startTimerLoop } from "../../lib/timer-audio.ts"
 import { type ActiveTimer, addTimerMinutes, dismissTimer } from "../../lib/timer-state.ts"
 
 const agoText = (finishedAt: number, nowMs: number): string | null => {
@@ -18,7 +18,7 @@ const agoText = (finishedAt: number, nowMs: number): string | null => {
  * - Finished Timers show "Step N timer is done" (or "finished N min ago" after screen lock)
  *   with +1 min, +5 min and Dismiss.
  */
-export const TimerAlarmOverlay = ({
+export const TimerDoneOverlay = ({
   timer,
   nowMs,
   theme,
@@ -33,9 +33,9 @@ export const TimerAlarmOverlay = ({
   useEffect(() => {
     if (timerId === undefined) return undefined
     // If the Timer finished while the screen was locked (>= 60s ago), don't start
-    // a belated alarm loop; otherwise play the marimba phrase + Android vibration.
+    // a belated chime loop; otherwise play the marimba phrase + Android vibration.
     if (finishedAt !== null && Date.now() - finishedAt >= 60_000) return undefined
-    return startAlarmLoop()
+    return startTimerLoop()
   }, [finishedAt, timerId])
 
   if (timer === undefined) return null
@@ -47,9 +47,9 @@ export const TimerAlarmOverlay = ({
     <div
       role="alertdialog"
       aria-modal="true"
-      aria-labelledby="timer-alarm-heading"
+      aria-labelledby="timer-done-heading"
       data-color-scheme={theme}
-      data-testid="timer-alarm-overlay"
+      data-testid="timer-done-overlay"
       className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-background/97 px-6 py-10 text-center text-foreground backdrop-blur-sm"
     >
       <div className="flex w-full max-w-md flex-col items-center gap-5">
@@ -66,7 +66,7 @@ export const TimerAlarmOverlay = ({
               Step {timer.stepNumber} · {formatDuration(timer.lowSeconds)}{" "}
               {lateAgo === null ? "are up" : `were up ${lateAgo}`}
             </p>
-            <h2 id="timer-alarm-heading" className="font-serif text-4xl">
+            <h2 id="timer-done-heading" className="font-serif text-4xl">
               Is it done yet?
             </h2>
             <p className="text-base font-medium text-foreground/90">
@@ -79,7 +79,7 @@ export const TimerAlarmOverlay = ({
             <p className="text-sm font-semibold tracking-wide text-primary uppercase">
               Step {timer.stepNumber} · {timer.extended ? "extra time" : timer.label}
             </p>
-            <h2 id="timer-alarm-heading" className="font-serif text-4xl">
+            <h2 id="timer-done-heading" className="font-serif text-4xl">
               {lateAgo === null
                 ? `Step ${timer.stepNumber} timer is done`
                 : `Step ${timer.stepNumber} timer finished ${lateAgo}`}

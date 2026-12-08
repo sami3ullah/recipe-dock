@@ -150,7 +150,13 @@ export const attachOfflinePersistence = (queryClient: QueryClient): void => {
       if (key[0] === "recipes" && key[1] === "detail" && typeof key[2] === "string") {
         const error = event.action.error
         if (isNotFound(error) || isNoAccess(error)) {
-          forgetOfflineRecipe(queryClient, key[2])
+          // Purge the offline copy without removing the active errored detail query
+          // (removing an observed query triggers an immediate refetch loop).
+          const recipeId = key[2]
+          saveRecentRecipes(removeOfflineRecipe(loadRecentRecipes(), recipeId))
+          queryClient.removeQueries({ queryKey: ["recipes", "engagement", recipeId], exact: true })
+          queryClient.removeQueries({ queryKey: ["recipes", "comments", recipeId], exact: true })
+          persistNow(queryClient)
           return
         }
       }

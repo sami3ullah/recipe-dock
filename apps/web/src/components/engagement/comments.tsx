@@ -131,7 +131,7 @@ const CommentItem = ({
   const { author, text } = comment
 
   return (
-    <article className="flex flex-col gap-1.5">
+    <article id={`comment-${comment.id}`} className="flex scroll-mt-20 flex-col gap-1.5">
       <p className="text-sm text-muted-foreground">
         <MemberLink memberId={author.id}>{author.displayName}</MemberLink>
         {" · "}

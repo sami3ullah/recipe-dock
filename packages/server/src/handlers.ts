@@ -2,7 +2,13 @@ import { Effect, Layer } from "effect"
 import { HttpServer, HttpServerRequest } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 
-import type { GroupStore, MemberId, PhotoStore, RecipeStore } from "@recipe-dock/domain"
+import type {
+  GroupStore,
+  MemberId,
+  NotificationStore,
+  PhotoStore,
+  RecipeStore,
+} from "@recipe-dock/domain"
 import {
   AuthSession,
   createDraft,
@@ -36,6 +42,7 @@ import {
 
 import { Api, Authentication, CurrentMember } from "./api.ts"
 import { EngagementHandlers } from "./engagement/engagement-handlers.ts"
+import { NotificationsHandlers } from "./notifications/notification-handlers.ts"
 
 const AuthenticationLive = Layer.effect(
   Authentication,
@@ -81,7 +88,7 @@ const MembersHandlers = HttpApiBuilder.group(
 )
 
 /** The stores the use cases read from context. */
-type Stores = RecipeStore | MemberStore | GroupStore | PhotoStore
+type Stores = RecipeStore | MemberStore | GroupStore | PhotoStore | NotificationStore
 
 /**
  * Captures the stores once, so a handler can run a use case as the signed-in
@@ -195,6 +202,7 @@ export const ApiLive = HttpApiBuilder.layer(Api).pipe(
     EngagementHandlers,
     GroupsHandlers,
     InvitesHandlers,
+    NotificationsHandlers,
   ]),
   Layer.provide(AuthenticationLive),
   Layer.provide(HttpServer.layerServices),

@@ -9,6 +9,7 @@ import { account, authRelations, session, user, verification } from "./auth-sche
 import { groupMember, groupRecipe, groups } from "./group-schema.ts"
 import { comment, recipeFavorite, recipeLike } from "./engagement-schema.ts"
 import { memberProfile } from "./member-schema.ts"
+import { notification } from "./notification-schema.ts"
 import { recipe } from "./recipe-schema.ts"
 
 export {
@@ -18,6 +19,7 @@ export {
   groupRecipe,
   groups,
   memberProfile,
+  notification,
   recipe,
   recipeFavorite,
   recipeLike,
@@ -33,6 +35,7 @@ export const relations = {
     account,
     verification,
     memberProfile,
+    notification,
     recipe,
     groups,
     groupMember,

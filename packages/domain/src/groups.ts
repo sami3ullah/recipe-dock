@@ -19,6 +19,16 @@ import {
 import { groupLimits } from "./group-limits.ts"
 import type { MemberId } from "./member.ts"
 import { MemberProfile } from "./member.ts"
+import {
+  clearLiveGroupNotifications,
+  notifyGroupAdmin,
+  notifyGroupDeleted,
+  notifyGroupJoined,
+  notifyGroupRecipeRemoved,
+  notifyGroupRemoved,
+  pruneInvisibleNotificationsForMember,
+  pruneInvisibleRecipeNotifications,
+} from "./notifications.ts"
 import { GroupStore, MemberStore, now, RecipeStore } from "./ports.ts"
 import type { Recipe, RecipeId } from "./recipe.ts"
 import { RecipeSummary } from "./recipe.ts"
@@ -88,35 +98,39 @@ const currentDetail = Effect.fn(function* (id: GroupId) {
   return yield* detailOf(group.value, yield* groups.members(id))
 })
 
-/**
- * Takes a Recipe out of a Group. A Group Recipe whose last Group goes away
- * becomes Private and stays Published. Not an edit by the owner, so
- * "Updated" stays; a concurrent write is retried against the latest.
- */
-const takeOut = (recipe: Recipe, groupId: GroupId): Effect.Effect<void, never, RecipeStore> =>
+/** Takes a Recipe out of a Group and returns the updated Recipe (or null if unchanged). */
+const takeOut = (
+  recipe: Recipe,
+  groupId: GroupId,
+): Effect.Effect<Recipe | null, never, RecipeStore> =>
   Effect.gen(function* () {
-    if (!recipe.groupIds.includes(groupId)) return
+    if (!recipe.groupIds.includes(groupId)) return null
     const store = yield* RecipeStore
     const next: Recipe = {
       ...recipe,
       ...withoutGroups(recipe, [groupId]),
       version: recipe.version + 1,
     }
-    if ((yield* store.update(next, recipe.version)) === "written") return
+    if ((yield* store.update(next, recipe.version)) === "written") return next
     const latest = yield* store.find(recipe.id)
-    if (Option.isSome(latest)) yield* takeOut(latest.value, groupId)
+    return Option.isSome(latest) ? yield* takeOut(latest.value, groupId) : null
   })
 
-/** Takes every Recipe out of the Group, or only `ownerId`'s. */
+/** Takes every Recipe out of the Group, or only `ownerId`'s, returning the updated Recipes. */
 const takeOutAll = Effect.fn(function* (groupId: GroupId, ownerId: MemberId | null) {
   const recipes = yield* (yield* RecipeStore).sharedTo(groupId, ownerId)
-  yield* Effect.forEach(recipes, (recipe) => takeOut(recipe, groupId), { discard: true })
+  const updated = yield* Effect.forEach(recipes, (recipe) => takeOut(recipe, groupId))
+  return updated.filter((recipe): recipe is Recipe => recipe !== null)
 })
 
-/** Deletes a Group, first taking every Recipe out of it. */
+/** Deletes a Group, first taking every Recipe out of it and cleaning up Notifications. */
 const removeGroup = Effect.fn(function* (id: GroupId) {
-  yield* takeOutAll(id, null)
+  const updated = yield* takeOutAll(id, null)
+  yield* clearLiveGroupNotifications(id)
   yield* (yield* GroupStore).delete(id)
+  yield* Effect.forEach(updated, (recipe) => pruneInvisibleRecipeNotifications(recipe), {
+    discard: true,
+  })
 })
 
 /** Creates a Group. Its creator is its Group Admin and first member. */
@@ -199,13 +213,17 @@ export const joinGroup = Effect.fn("joinGroup")(function* (member: MemberId, inv
   const groups = yield* GroupStore
   const found = yield* groups.findByInvite(inviteToken)
   if (Option.isNone(found)) return yield* new InviteNotValid()
+  const joinedAt = yield* now
   const outcome = yield* groups.addMember(
     found.value.id,
-    { memberId: member, joinedAt: yield* now },
+    { memberId: member, joinedAt },
     { members: groupLimits.members, groupsPerMember: groupLimits.groupsPerMember },
   )
   if (outcome === "members" || outcome === "groupsPerMember") {
     return yield* new GroupLimitReached({ limit: outcome })
+  }
+  if (outcome === "added") {
+    yield* notifyGroupJoined(found.value, member, joinedAt)
   }
   // A Group deleted in the meantime: the link no longer leads anywhere.
   return yield* currentDetail(found.value.id).pipe(
@@ -245,6 +263,7 @@ export const makeAdmin = Effect.fn("makeAdmin")(function* (
   }
   const next = { ...group, adminId: newAdmin }
   yield* (yield* GroupStore).update(next)
+  yield* notifyGroupAdmin(next, newAdmin, member)
   return yield* detailOf(next, members)
 })
 
@@ -262,10 +281,17 @@ export const leaveGroup = Effect.fn("leaveGroup")(function* (member: MemberId, i
     yield* removeGroup(id)
     return
   }
-  yield* takeOutAll(id, member)
+  const updated = yield* takeOutAll(id, member)
   yield* groups.removeMember(id, member)
+  yield* clearLiveGroupNotifications(id, member)
+  yield* pruneInvisibleNotificationsForMember(member)
+  yield* Effect.forEach(updated, (recipe) => pruneInvisibleRecipeNotifications(recipe), {
+    discard: true,
+  })
   if (group.adminId === member) {
-    yield* groups.update({ ...group, adminId: longestStanding.memberId })
+    const next = { ...group, adminId: longestStanding.memberId }
+    yield* groups.update(next)
+    yield* notifyGroupAdmin(next, longestStanding.memberId, member)
   }
 })
 
@@ -286,8 +312,14 @@ export const removeMember = Effect.fn("removeMember")(function* (
   const { group, members } = yield* adminGroup(member, id)
   const groups = yield* GroupStore
   if (members.some(({ memberId }) => memberId === removed)) {
-    yield* takeOutAll(id, removed)
+    const updated = yield* takeOutAll(id, removed)
     yield* groups.removeMember(id, removed)
+    yield* clearLiveGroupNotifications(id, removed)
+    yield* pruneInvisibleNotificationsForMember(removed)
+    yield* Effect.forEach(updated, (recipe) => pruneInvisibleRecipeNotifications(recipe), {
+      discard: true,
+    })
+    yield* notifyGroupRemoved(group, removed, member)
   }
   if (options.resetInvite) yield* groups.update({ ...group, inviteToken: newInviteToken() })
 })
@@ -298,9 +330,15 @@ export const removeGroupRecipe = Effect.fn("removeGroupRecipe")(function* (
   id: GroupId,
   recipeId: RecipeId,
 ) {
-  yield* adminGroup(member, id)
+  const { group } = yield* adminGroup(member, id)
   const recipe = yield* (yield* RecipeStore).find(recipeId)
-  if (Option.isSome(recipe)) yield* takeOut(recipe.value, id)
+  if (Option.isSome(recipe)) {
+    const updated = yield* takeOut(recipe.value, id)
+    if (updated !== null) {
+      yield* pruneInvisibleRecipeNotifications(updated)
+      yield* notifyGroupRecipeRemoved(group, updated, member)
+    }
+  }
 })
 
 /** The Group Admin deletes the Group, confirmed by typing its name. */
@@ -309,7 +347,12 @@ export const deleteGroup = Effect.fn("deleteGroup")(function* (
   id: GroupId,
   typedName: string,
 ) {
-  const { group } = yield* adminGroup(member, id)
+  const { group, members } = yield* adminGroup(member, id)
   if (typedName.trim() !== group.name) return yield* new GroupNameMismatch()
-  return yield* removeGroup(id)
+  yield* removeGroup(id)
+  return yield* notifyGroupDeleted(
+    group,
+    members.map(({ memberId }) => memberId),
+    member,
+  )
 })

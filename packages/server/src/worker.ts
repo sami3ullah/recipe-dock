@@ -19,6 +19,7 @@ import type { Env } from "./env.ts"
 import { GroupStoreD1 } from "./groups/group-store-d1.ts"
 import { ApiLive } from "./handlers.ts"
 import { MemberStoreD1 } from "./members/member-store-d1.ts"
+import { NotificationStoreD1 } from "./notifications/notification-store-d1.ts"
 import { PhotoStoreR2 } from "./photos/photo-store-r2.ts"
 import { RecipeStoreD1 } from "./recipes/recipe-store-d1.ts"
 
@@ -40,10 +41,13 @@ const isAuthPath = (pathname: string) =>
 
 /** The adapters behind the domain's stores, on this Worker's bindings. */
 const adapters = (env: Env) =>
-  Layer.mergeAll(MemberStoreD1, RecipeStoreD1, EngagementStoreD1, GroupStoreD1).pipe(
-    Layer.provide(DbLive(env.DB)),
-    Layer.merge(PhotoStoreR2(env.PHOTOS)),
-  )
+  Layer.mergeAll(
+    MemberStoreD1,
+    RecipeStoreD1,
+    EngagementStoreD1,
+    GroupStoreD1,
+    NotificationStoreD1,
+  ).pipe(Layer.provide(DbLive(env.DB)), Layer.merge(PhotoStoreR2(env.PHOTOS)))
 
 export const makeWorker = (ports: Ports) => {
   // Built once per isolate (per env), never per request: layer construction

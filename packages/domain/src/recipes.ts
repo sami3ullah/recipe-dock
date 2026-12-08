@@ -10,6 +10,11 @@ import type { GroupId } from "./group.ts"
 import { NotInGroup } from "./group.ts"
 import type { MemberId } from "./member.ts"
 import { MemberProfile } from "./member.ts"
+import {
+  clearAllRecipeNotifications,
+  clearRecipeEngagementNotifications,
+  pruneInvisibleRecipeNotifications,
+} from "./notifications.ts"
 import { GroupStore, MemberStore, now, PhotoStore, RecipeStore } from "./ports.ts"
 import { directLinks, failingChecks, publishCheckNames, publishChecks } from "./publish-checks.ts"
 import type { RecipeContent } from "./recipe.ts"
@@ -225,7 +230,7 @@ export const publishRecipe = Effect.fn("publishRecipe")(function* (
   const outside = shared.find((groupId) => !mine.has(groupId))
   if (outside !== undefined) return yield* new NotInGroup({ memberId: member })
   const time = yield* now
-  return yield* write(recipe, {
+  const published = yield* write(recipe, {
     ...recipe,
     state: "published",
     visibility,
@@ -236,6 +241,8 @@ export const publishRecipe = Effect.fn("publishRecipe")(function* (
     firstPublicAt: recipe.firstPublicAt ?? (visibility === "public" ? time : null),
     lastPublishedAt: time,
   })
+  yield* pruneInvisibleRecipeNotifications(published)
+  return published
 })
 
 /**
@@ -251,7 +258,13 @@ export const unpublishRecipe = Effect.fn("unpublishRecipe")(function* (
 ) {
   const recipe = yield* ownRecipe(member, id)
   if (recipe.state === "draft") return recipe
-  return yield* write(recipe, { ...recipe, state: "draft", version: recipe.version + 1 })
+  const unpublished = yield* write(recipe, {
+    ...recipe,
+    state: "draft",
+    version: recipe.version + 1,
+  })
+  yield* clearRecipeEngagementNotifications(id)
+  return unpublished
 })
 
 /**
@@ -263,7 +276,9 @@ export const deleteRecipe = Effect.fn("deleteRecipe")(function* (member: MemberI
   const recipe = yield* findOwn(member, id)
   if (recipe.deletedAt !== null) return recipe
   const time = yield* now
-  return yield* write(recipe, { ...recipe, deletedAt: time, version: recipe.version + 1 })
+  const deleted = yield* write(recipe, { ...recipe, deletedAt: time, version: recipe.version + 1 })
+  yield* clearAllRecipeNotifications(id)
+  return deleted
 })
 
 /**

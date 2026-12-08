@@ -10,6 +10,7 @@ import * as Schema from "effect/Schema"
 
 import type { MemberId } from "./member.ts"
 import { EngagementStore, MemberStore, now, RecipeStore } from "./ports.ts"
+import { notifyLike, syncLikesNotification } from "./notifications.ts"
 import type { Recipe, RecipeId, RecipePage, RecipeSummary } from "./recipe.ts"
 import { recipeAccess } from "./recipe-access.ts"
 import { groupIdsOf, RecipeNotAvailable } from "./recipes.ts"
@@ -75,7 +76,8 @@ export const likeRecipe = Effect.fn("likeRecipe")(function* (member: MemberId, i
   const recipe = yield* engageableRecipe(member, id)
   if (recipe.ownerId === member) return yield* new CannotLikeOwnRecipe()
   const store = yield* EngagementStore
-  yield* store.like(member, id, yield* now)
+  const added = yield* store.like(member, id, yield* now)
+  if (added) yield* notifyLike(member, recipe)
   return yield* engagementOf(member, id)
 })
 
@@ -154,8 +156,9 @@ export const myFavorites = Effect.fn("myFavorites")(function* (
 
 /** Takes back a Like. Unliking what isn't liked changes nothing. */
 export const unlikeRecipe = Effect.fn("unlikeRecipe")(function* (member: MemberId, id: RecipeId) {
-  yield* engageableRecipe(member, id)
+  const recipe = yield* engageableRecipe(member, id)
   const store = yield* EngagementStore
   yield* store.unlike(member, id)
+  yield* syncLikesNotification(recipe, yield* store.likers(id))
   return yield* engagementOf(member, id)
 })

@@ -163,6 +163,15 @@ export const api = {
     editComment: route<"engagement", "editComment">("PATCH", "/api/comments/:commentId"),
     deleteComment: route<"engagement", "deleteComment">("DELETE", "/api/comments/:commentId"),
   },
+  notifications: {
+    list: route<"notifications", "list">("GET", "/api/me/notifications"),
+    unreadCount: route<"notifications", "unreadCount">("GET", "/api/me/notifications/unread-count"),
+    markAllRead: route<"notifications", "markAllRead">("POST", "/api/me/notifications/read-all"),
+    markRead: route<"notifications", "markRead">(
+      "POST",
+      "/api/me/notifications/:notificationId/read",
+    ),
+  },
   /** Better Auth owns `/api/auth/*`; these are the only calls the app makes to it. */
   auth: {
     signInWithGoogle: async (returnTo: string) => {
@@ -303,4 +312,13 @@ export const favoritesQuery = infiniteQueryOptions({
     api.engagement.myFavorites(pageParam === null ? {} : { query: { cursor: pageParam } }),
   initialPageParam: null as string | null,
   getNextPageParam: (page) => page.nextCursor,
+})
+
+export type NotificationPage = Success<"notifications", "list">
+export type NotificationItem = NotificationPage["notifications"][number]
+
+/** The Member's Notifications, newest bumped first. */
+export const notificationsQuery = queryOptions({
+  queryKey: ["notifications"] as const,
+  queryFn: () => api.notifications.list(),
 })

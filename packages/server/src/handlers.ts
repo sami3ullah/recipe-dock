@@ -16,6 +16,7 @@ import {
   AccountSuspended,
   AuthSession,
   confirmCoverPhoto,
+  confirmRecipeOriginal,
   coverPhotoFile,
   createDraft,
   createGroup,
@@ -41,6 +42,7 @@ import {
   removeMember,
   requestCoverUpload,
   resetInvite,
+  resolveMarkedSpot,
   restoreRecipe,
   saveRecipe,
   searchRecipes,
@@ -163,8 +165,20 @@ const RecipesHandlers = HttpApiBuilder.group(
       .handle("get", ({ params }) => asMember((member) => viewRecipe(member, params.recipeId)))
       .handle("save", ({ params, payload }) =>
         asMember((member) =>
-          saveRecipe(member, params.recipeId, payload.baseVersion, payload.content),
+          saveRecipe(
+            member,
+            params.recipeId,
+            payload.baseVersion,
+            payload.content,
+            payload.resolvedSpotIds,
+          ),
         ),
+      )
+      .handle("confirmOriginal", ({ params }) =>
+        asMember((member) => confirmRecipeOriginal(member, params.recipeId)),
+      )
+      .handle("resolveSpot", ({ params }) =>
+        asMember((member) => resolveMarkedSpot(member, params.recipeId, params.spotId)),
       )
       .handle("publish", ({ params, payload }) =>
         asMember((member) =>

@@ -136,14 +136,17 @@ const checkProblem: Record<PublishCheck, (content: RecipeContent) => Problem> = 
     ingredientsProblem(content) ??
     stepsProblem(content) ??
     problem("ingredients", "Something is longer than it can be"),
+  original: () => problem("title", "Confirm that this recipe matches your original"),
 }
 
-/** The failing Publish Checks, each as the problem the Member fixes. */
+/** The failing Publish Checks (excluding Check 8, which is confirmed in its own publish dialog). */
 export const publishProblems = (
   content: RecipeContent,
   checklist = publishChecks(content),
 ): ReadonlyArray<Problem> =>
-  checklist.filter(({ passed }) => !passed).map(({ check }) => checkProblem[check](content))
+  checklist
+    .filter(({ check, passed }) => !passed && check !== "original")
+    .map(({ check }) => checkProblem[check](content))
 
 export const emptyContent = (): EditorContent => ({
   title: "",

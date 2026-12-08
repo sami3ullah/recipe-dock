@@ -49,14 +49,9 @@ const RecipeRow = ({ recipe }: { readonly recipe: RecipeSummary }) => {
       </span>
     </>
   )
-  // A Draft opens where the Member left off writing; a Published Recipe opens to read.
+  // A Draft opens into Check first (when it has open spots) or Review; a Published Recipe opens to read.
   return recipe.state === "draft" ? (
-    <Link
-      to="/recipes/$recipeId/edit"
-      params={{ recipeId: recipe.id }}
-      search={{ screen: "review" }}
-      className={rowClass}
-    >
+    <Link to="/recipes/$recipeId/edit" params={{ recipeId: recipe.id }} className={rowClass}>
       {body}
     </Link>
   ) : (

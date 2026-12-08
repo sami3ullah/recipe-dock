@@ -48,6 +48,10 @@ export const recipe = sqliteTable(
     originalId: text("original_id"),
     /** Originating Import id when imported. */
     importId: text("import_id"),
+    /** Open uncertain/guessed spots from Import that haven't been checked yet. */
+    markedSpots: text("marked_spots", { mode: "json" }).notNull().default([]),
+    /** Set when the owner confirms an imported Draft matches their Original (Publish Check 8). */
+    checkedAgainstOriginalAt: integer("checked_against_original_at"),
   },
   (table) => [
     index("recipe_owner_updated_idx").on(table.ownerId, table.updatedAt, table.id),

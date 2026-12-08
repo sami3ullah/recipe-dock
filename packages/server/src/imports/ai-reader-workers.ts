@@ -44,6 +44,7 @@ const DRAFT_JSON_SCHEMA = {
           "steps",
           "tips",
           "suggestedTags",
+          "markedSpots",
         ],
         properties: {
           title: { type: "string", description: "Recipe title in English" },
@@ -68,6 +69,7 @@ const DRAFT_JSON_SCHEMA = {
                 "unit",
                 "note",
                 "optional",
+                "linkedRecipeIndex",
               ],
               properties: {
                 section: { type: ["string", "null"] },
@@ -82,6 +84,11 @@ const DRAFT_JSON_SCHEMA = {
                 unit: { type: ["string", "null"], description: "Unit as written in English" },
                 note: { type: ["string", "null"] },
                 optional: { type: "boolean" },
+                linkedRecipeIndex: {
+                  type: ["integer", "null"],
+                  description:
+                    "0-based index into recipes if this ingredient is another recipe from the same page (e.g. dough, sauce, spice mix); null otherwise",
+                },
               },
             },
           },
@@ -121,6 +128,36 @@ const DRAFT_JSON_SCHEMA = {
             type: "array",
             items: { type: "string", enum: [...suggestedTags] },
           },
+          markedSpots: {
+            type: "array",
+            description:
+              "Values you were unsure about reading (uncertain) or had to guess because the original did not say (guessed)",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["field", "index", "reason", "originalExcerpt", "originalPage"],
+              properties: {
+                field: {
+                  type: "string",
+                  enum: ["title", "yield", "totalTime", "ingredient", "step", "tip"],
+                },
+                index: {
+                  type: ["integer", "null"],
+                  description: "0-based index into ingredients, steps or tips, or null",
+                },
+                reason: { type: "string", enum: ["uncertain", "guessed"] },
+                originalExcerpt: {
+                  type: ["string", "null"],
+                  description:
+                    "The cut-out line or phrase from the original for uncertain spots, or null when guessed",
+                },
+                originalPage: {
+                  type: ["integer", "null"],
+                  description: "1-based page number when reading photos, else null",
+                },
+              },
+            },
+          },
         },
       },
     },
@@ -137,6 +174,8 @@ Rules:
 - Split the method into short Steps, one action each, in order. Link each Step to the 0-based ingredientIndices it uses.
 - Pull out the author's do's, don'ts and tips, and link each to the 1-based Step it is about when there is one. Do not duplicate a Tip as a Step.
 - Only suggest tags from the allowed enum list.
+- If the input holds several recipes (or a dish with its own dough, sauce or spice mix), output each as its own item in "recipes". When an ingredient in one recipe is another recipe in the list, set "linkedRecipeIndex" to that recipe's 0-based index; leave it null for unrelated recipes.
+- Whenever handwriting, wording or numbers are hard to read, add an entry to "markedSpots" with reason "uncertain" and the cut-out line in "originalExcerpt" (and 1-based "originalPage" for photos). Whenever you had to guess a missing value (like total time or yield), add an entry with reason "guessed" and "originalExcerpt": null.
 - If several photos are given, they are in page order.
 Reply only with JSON matching the schema.`
 
@@ -203,59 +242,104 @@ const extractRawJson = (result: unknown): string | null => {
 /** Deterministic local fallback used ONLY when `STAGE === "local"` and no `AI` binding exists. */
 const localFallbackRead = (input: AiReadInput): string => {
   if (input.kind === "text") {
-    const lines = input.text
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0)
-    if (lines.length === 0 || /not a recipe/i.test(input.text)) {
+    if (/not a recipe/i.test(input.text)) {
       return JSON.stringify({ isRecipe: false, recipes: [] })
     }
-    const title = lines[0] ?? "Imported recipe"
-    const rest = lines.slice(1)
-    return JSON.stringify({
-      isRecipe: true,
-      recipes: [
-        {
-          title: title.slice(0, 80),
-          description: null,
-          yieldCount: 4,
-          yieldNoun: "servings",
-          totalTimeMinutes: 30,
-          ingredients:
-            rest.length > 0
-              ? rest.slice(0, 3).map((line) => ({
-                  section: null,
-                  name: line.slice(0, 100),
-                  originalName: null,
-                  englishName: null,
-                  quantity: "1",
-                  unit: "cup",
-                  note: null,
-                  optional: false,
-                }))
-              : [
-                  {
-                    section: null,
-                    name: "main ingredient",
-                    originalName: null,
-                    englishName: null,
-                    quantity: "1",
-                    unit: "cup",
-                    note: null,
-                    optional: false,
-                  },
-                ],
-          steps: [
-            {
-              text: rest.length > 0 ? rest.join(" ").slice(0, 200) : "Prepare and serve.",
-              ingredientIndices: [0],
-            },
-          ],
-          tips: [],
-          suggestedTags: ["everyday"],
-        },
-      ],
+    const blocks = input.text
+      .split(/\r?\n\s*---\s*\r?\n/)
+      .map((block) =>
+        block
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter((l) => l.length > 0),
+      )
+      .filter((lines) => lines.length > 0)
+
+    if (blocks.length === 0) {
+      return JSON.stringify({ isRecipe: false, recipes: [] })
+    }
+
+    const titles = blocks.map((lines) => (lines[0] ?? "Imported recipe").slice(0, 80))
+
+    const recipes = blocks.map((lines, recipeIdx) => {
+      const title = titles[recipeIdx] ?? "Imported recipe"
+      const rest = lines.slice(1)
+      const markedSpots: Array<{
+        field: "title" | "yield" | "totalTime" | "ingredient" | "step" | "tip"
+        index: number | null
+        reason: "uncertain" | "guessed"
+        originalExcerpt: string | null
+        originalPage: number | null
+      }> = []
+
+      const rawIngLines = rest.length > 0 ? rest.slice(0, 4) : ["main ingredient"]
+      const ingredients = rawIngLines.map((line, ingIdx) => {
+        const isUncertain = /\?\?/.test(line)
+        const cleanName = line.replace(/\?\?/g, "").trim() || "ingredient"
+        if (isUncertain) {
+          markedSpots.push({
+            field: "ingredient",
+            index: ingIdx,
+            reason: "uncertain",
+            originalExcerpt: line,
+            originalPage: null,
+          })
+        }
+        const linkedIdx = titles.findIndex(
+          (otherTitle, otherIdx) =>
+            otherIdx !== recipeIdx && cleanName.toLowerCase().includes(otherTitle.toLowerCase()),
+        )
+        return {
+          section: null,
+          name: cleanName.slice(0, 100),
+          originalName: null,
+          englishName: null,
+          quantity: "1",
+          unit: "cup",
+          note: null,
+          optional: false,
+          linkedRecipeIndex: linkedIdx === -1 ? null : linkedIdx,
+        }
+      })
+
+      if (/\[guess:time\]/i.test(lines.join("\n"))) {
+        markedSpots.push({
+          field: "totalTime",
+          index: null,
+          reason: "guessed",
+          originalExcerpt: null,
+          originalPage: null,
+        })
+      }
+
+      return {
+        title,
+        description: null,
+        yieldCount: 4,
+        yieldNoun: "servings",
+        totalTimeMinutes: 30,
+        ingredients,
+        steps: [
+          {
+            text:
+              rest.length > 0
+                ? rest
+                    .join(" ")
+                    .replace(/\[guess:time\]/gi, "")
+                    .replace(/\?\?/g, "")
+                    .trim()
+                    .slice(0, 200) || "Prepare and serve."
+                : "Prepare and serve.",
+            ingredientIndices: [0],
+          },
+        ],
+        tips: [],
+        suggestedTags: ["everyday"],
+        markedSpots,
+      }
     })
+
+    return JSON.stringify({ isRecipe: true, recipes })
   }
   return JSON.stringify({
     isRecipe: true,
@@ -276,11 +360,13 @@ const localFallbackRead = (input: AiReadInput): string => {
             unit: "cups",
             note: null,
             optional: false,
+            linkedRecipeIndex: null,
           },
         ],
         steps: [{ text: "Mix ingredients and bake until golden.", ingredientIndices: [0] }],
         tips: [],
         suggestedTags: ["baking"],
+        markedSpots: [],
       },
     ],
   })

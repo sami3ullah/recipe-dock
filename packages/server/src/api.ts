@@ -68,6 +68,7 @@ import {
   OriginalNotAvailable,
   OriginalPhotoUpload,
   OriginalPhotoUploadRequest,
+  PartId,
   PhotoCopy,
   PhotoId,
   PhotoNotUploaded,
@@ -194,7 +195,11 @@ export class RecipesGroup extends HttpApiGroup.make("recipes")
   .add(
     HttpApiEndpoint.put("save", "/recipes/:recipeId", {
       params: recipeParams,
-      payload: Schema.Struct({ baseVersion: Schema.Int, content: RecipeContent }),
+      payload: Schema.Struct({
+        baseVersion: Schema.Int,
+        content: RecipeContent,
+        resolvedSpotIds: Schema.optionalKey(Schema.Array(PartId)),
+      }),
       success: Recipe,
       error: [
         RecipeNotAvailableError,
@@ -202,6 +207,20 @@ export class RecipesGroup extends HttpApiGroup.make("recipes")
         PublishChecksFailedError,
         PhotoNotUploadedError,
       ],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("confirmOriginal", "/recipes/:recipeId/confirm-original", {
+      params: recipeParams,
+      success: Recipe,
+      error: [RecipeNotAvailableError, StaleRecipeError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("resolveSpot", "/recipes/:recipeId/spots/:spotId/resolve", {
+      params: { recipeId: RecipeId, spotId: PartId },
+      success: Recipe,
+      error: [RecipeNotAvailableError, StaleRecipeError],
     }),
   )
   .add(

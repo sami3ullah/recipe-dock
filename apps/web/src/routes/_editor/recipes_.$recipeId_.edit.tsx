@@ -29,13 +29,19 @@ const EditRecipe = () => {
     )
   }
   // Keyed by Recipe, so moving between screens keeps the Member's unsaved typing.
-  return <RecipeEditor key={recipeId} detail={data} screen={screen} />
+  return (
+    <RecipeEditor
+      key={recipeId}
+      detail={data}
+      screen={screen ?? "review"}
+      explicitScreen={screen !== undefined}
+    />
+  )
 }
 
 export const Route = createFileRoute("/_editor/recipes_/$recipeId_/edit")({
-  validateSearch: (search: Record<string, unknown>): { screen: Screen } => ({
-    screen: isScreen(search["screen"]) ? search["screen"] : "review",
-  }),
+  validateSearch: (search: Record<string, unknown>): { screen?: Screen } =>
+    isScreen(search["screen"]) ? { screen: search["screen"] } : {},
   head: () => ({ meta: [{ title: "Edit recipe - Recipe Dock" }] }),
   component: EditRecipe,
 })

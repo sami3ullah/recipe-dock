@@ -2,7 +2,8 @@ import { CheckIcon, Link2Icon } from "@recipe-dock/ui/components/icons"
 import { cn } from "@recipe-dock/ui/lib/utils"
 
 import { editorContentOf, type LinkedRecipe, type Recipe } from "../lib/api.ts"
-import { ingredientText } from "../lib/recipe-text.ts"
+import type { YieldScale } from "../lib/recipe-text.ts"
+import { IngredientLabel } from "./ingredient-label.tsx"
 import { TipNotes } from "./recipe-view.tsx"
 
 type Ingredient = Recipe["ingredients"][number]
@@ -16,12 +17,14 @@ const linkOf = (ingredient: Ingredient, links: ReadonlyArray<LinkedRecipe>) =>
 const IngredientRow = ({
   ingredient,
   link,
+  scale,
   checked,
   onToggle,
   onHowToMake,
 }: {
   readonly ingredient: Ingredient
   readonly link: LinkedRecipe | undefined
+  readonly scale: YieldScale | null
   readonly checked: boolean | null
   readonly onToggle: ((ingredientId: string) => void) | undefined
   readonly onHowToMake: HowToMake
@@ -29,7 +32,7 @@ const IngredientRow = ({
   const label = (
     <span className="flex flex-col text-left">
       <span className={cn(checked === true && "text-muted-foreground line-through")}>
-        {ingredientText(ingredient)}
+        <IngredientLabel ingredient={ingredient} scale={scale} />
         {ingredient.optional ? <span className="text-muted-foreground"> (optional)</span> : null}
       </span>
       {ingredient.note === "" ? null : (
@@ -83,6 +86,7 @@ const IngredientList = ({
   label,
   ingredients,
   links,
+  scale,
   ticked,
   onToggleTick,
   onHowToMake,
@@ -90,6 +94,7 @@ const IngredientList = ({
   readonly label: string
   readonly ingredients: ReadonlyArray<Ingredient>
   readonly links: ReadonlyArray<LinkedRecipe>
+  readonly scale: YieldScale | null
   readonly ticked: ReadonlySet<string> | undefined
   readonly onToggleTick: ((ingredientId: string) => void) | undefined
   readonly onHowToMake: HowToMake
@@ -100,6 +105,7 @@ const IngredientList = ({
         key={ingredient.id}
         ingredient={ingredient}
         link={linkOf(ingredient, links)}
+        scale={scale}
         checked={ticked === undefined ? null : ticked.has(ingredient.id)}
         onToggle={onToggleTick}
         onHowToMake={onHowToMake}
@@ -118,6 +124,8 @@ export const RecipeBody = ({
   recipe,
   links,
   onHowToMake,
+  scale = null,
+  scaledLine = null,
   ticked,
   onToggleTick,
   headingLevel = 2,
@@ -125,6 +133,8 @@ export const RecipeBody = ({
   readonly recipe: Recipe
   readonly links: ReadonlyArray<LinkedRecipe>
   readonly onHowToMake: HowToMake
+  readonly scale?: YieldScale | null
+  readonly scaledLine?: string | null
   readonly ticked?: ReadonlySet<string>
   readonly onToggleTick?: (ingredientId: string) => void
   readonly headingLevel?: 2 | 3
@@ -141,6 +151,7 @@ export const RecipeBody = ({
       label={label}
       ingredients={ingredients}
       links={links}
+      scale={scale}
       ticked={ticked}
       onToggleTick={onToggleTick}
       onHowToMake={onHowToMake}
@@ -158,6 +169,11 @@ export const RecipeBody = ({
               </span>
             )}
           </div>
+          {scaledLine === null ? null : (
+            <p data-testid="scaled-for-line" className="text-sm text-muted-foreground">
+              {scaledLine}
+            </p>
+          )}
           {loose.length === 0 ? null : list("Ingredients", loose)}
           {content.ingredientSections.map((section) => {
             const inSection = content.ingredients.filter(

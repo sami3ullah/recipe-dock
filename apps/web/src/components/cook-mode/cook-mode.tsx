@@ -1,4 +1,5 @@
 import { chooseTechnique } from "@recipe-dock/domain"
+import { activeStepTimers, type DetectedTimer } from "@recipe-dock/domain/step-timers"
 import { Button } from "@recipe-dock/ui/components/button"
 import { Drawing } from "@recipe-dock/ui/components/drawing"
 import {
@@ -14,7 +15,7 @@ import {
 } from "@recipe-dock/ui/components/icons"
 import { cn } from "@recipe-dock/ui/lib/utils"
 import { useNavigate } from "@tanstack/react-router"
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react"
 
 import { editorContentOf, type LinkedRecipe, type Recipe } from "../../lib/api.ts"
 import {
@@ -22,17 +23,33 @@ import {
   markCookTutorialSeen,
   setCookStep,
   setCookTheme,
+  setScaledYield,
   toggleIngredientTick,
   useCookRecipeState,
   useCookTheme,
   useCookTutorialSeen,
 } from "../../lib/cook-state.ts"
-import { ingredientText, timeText } from "../../lib/recipe-text.ts"
+import { scaledForLine, timeText, type YieldScale, yieldText } from "../../lib/recipe-text.ts"
+import { unlockTimerAudio } from "../../lib/timer-audio.ts"
+import {
+  markFirstTimerHintSeen,
+  remainingMsOf,
+  startTimer,
+  useActiveTimers,
+  useCompletedTimerKeys,
+  useFirstTimerHintSeen,
+  useTimerClock,
+} from "../../lib/timer-state.ts"
+import { IngredientLabel } from "../ingredient-label.tsx"
 import { useLinkedRecipeSheet } from "../linked-recipe-sheet.tsx"
 import { TipNotes } from "../recipe-view.tsx"
+import { YieldStepper } from "../yield-stepper.tsx"
 import { BasketSheet, type BasketTab } from "./basket-sheet.tsx"
 import { CookTutorial, type TutorialStep } from "./cook-tutorial.tsx"
 import { ReadyRing } from "./ready-ring.tsx"
+import { TimerAlarmOverlay } from "./timer-alarm.tsx"
+import { CookTimerButton } from "./timer-button.tsx"
+import { TimerSheet } from "./timer-sheet.tsx"
 import { useWakeLock } from "./use-wake-lock.ts"
 
 type RevealStyle = CSSProperties & {
@@ -67,11 +84,30 @@ export const CookMode = ({
   const cookState = useCookRecipeState(recipe.id)
   const cookTheme = useCookTheme()
   const tutorialSeen = useCookTutorialSeen()
-  const howToMake = useLinkedRecipeSheet(recipe.title)
+
+  const scale: YieldScale | null =
+    recipe.yield !== null &&
+    cookState.scaledYield !== null &&
+    cookState.scaledYield !== recipe.yield.count
+      ? { base: recipe.yield.count, scaled: cookState.scaledYield }
+      : null
+  const scaledLine =
+    recipe.yield !== null && scale !== null ? scaledForLine(recipe.yield, scale.scaled) : null
+
+  const howToMake = useLinkedRecipeSheet(recipe.title, scale !== null)
+
+  const activeTimers = useActiveTimers()
+  const completedKeysList = useCompletedTimerKeys()
+  const completedKeys = useMemo(() => new Set(completedKeysList), [completedKeysList])
+  const firstHintSeen = useFirstTimerHintSeen()
+  const nowMs = useTimerClock(activeTimers.length > 0)
 
   const [stepIndex, setStepIndex] = useState<number>(() => Math.min(cookState.step, totalSteps))
   const [basketOpen, setBasketOpen] = useState(false)
   const [basketTab, setBasketTab] = useState<BasketTab>("step")
+  const [timerSheetOpen, setTimerSheetOpen] = useState(false)
+  const [showFirstHint, setShowFirstHint] = useState(false)
+  const [limitMessage, setLimitMessage] = useState<string | null>(null)
   const [adviceOpen, setAdviceOpen] = useState(false)
   const [tutorialStep, setTutorialStep] = useState<TutorialStep | null>(() =>
     !tutorialSeen && totalSteps > 0 ? 1 : null,
@@ -93,6 +129,84 @@ export const CookMode = ({
   const isFinish = stepIndex > totalSteps
   const currentStep = !isIntro && !isFinish ? steps[stepIndex - 1] : undefined
   const nextStep = !isIntro && !isFinish && stepIndex < totalSteps ? steps[stepIndex] : undefined
+
+  const runningOrPaused = useMemo(
+    () =>
+      activeTimers
+        .filter((t) => t.status === "running" || t.status === "paused")
+        .toSorted((a, b) => remainingMsOf(a, nowMs) - remainingMsOf(b, nowMs)),
+    [activeTimers, nowMs],
+  )
+  const alarmTimer = useMemo(
+    () => activeTimers.find((t) => t.status === "checking" || t.status === "done"),
+    [activeTimers],
+  )
+  const stepTimers = useMemo(
+    () =>
+      currentStep === undefined
+        ? []
+        : activeStepTimers(currentStep.text, currentStep.disabledTimers),
+    [currentStep],
+  )
+  const stepActiveTimer = useMemo(
+    () =>
+      currentStep === undefined
+        ? undefined
+        : runningOrPaused.find((t) => t.recipeId === recipe.id && t.stepId === currentStep.id),
+    [currentStep, recipe.id, runningOrPaused],
+  )
+  const soonestTimer = runningOrPaused[0]
+  const unstartedStepTimers = useMemo(
+    () =>
+      currentStep === undefined
+        ? []
+        : stepTimers.filter(
+            (t) =>
+              !runningOrPaused.some(
+                (active) => active.id === `${recipe.id}:${currentStep.id}:${t.index}`,
+              ),
+          ),
+    [currentStep, recipe.id, runningOrPaused, stepTimers],
+  )
+  const otherRunningCount =
+    stepActiveTimer !== undefined
+      ? Math.max(0, runningOrPaused.length - 1)
+      : stepTimers.length > 0
+        ? runningOrPaused.length
+        : soonestTimer !== undefined
+          ? Math.max(0, runningOrPaused.length - 1)
+          : 0
+
+  useEffect(() => {
+    if (limitMessage === null) return undefined
+    const id = setTimeout(() => setLimitMessage(null), 4000)
+    return () => clearTimeout(id)
+  }, [limitMessage])
+
+  const handleStartStepTimer = (detected: DetectedTimer) => {
+    if (currentStep === undefined) return
+    unlockTimerAudio()
+    const res = startTimer({
+      recipeId: recipe.id,
+      recipeTitle: recipe.title,
+      stepId: currentStep.id,
+      stepNumber: stepIndex,
+      stepText: currentStep.text,
+      timerIndex: detected.index,
+      label: detected.label,
+      lowSeconds: detected.lowSeconds,
+      highSeconds: detected.highSeconds,
+    })
+    if (!res.ok) {
+      setLimitMessage("5 timers running - finish one first")
+      return
+    }
+    setLimitMessage(null)
+    if (!firstHintSeen) {
+      setShowFirstHint(true)
+      markFirstTimerHintSeen()
+    }
+  }
 
   const stepIngredients = useMemo(() => {
     if (currentStep === undefined) return []
@@ -134,49 +248,41 @@ export const CookMode = ({
     return "pot"
   }, [currentStep, steps])
 
-  const moveTo = useCallback(
-    (next: number) => {
-      const clamped = Math.max(0, Math.min(totalSteps + 1, next))
-      setStepIndex(clamped)
-      setAdviceOpen(false)
-      setCookStep(recipe.id, Math.min(clamped, totalSteps))
-    },
-    [recipe.id, totalSteps],
-  )
+  const moveTo = (next: number) => {
+    const clamped = Math.max(0, Math.min(totalSteps + 1, next))
+    setStepIndex(clamped)
+    setAdviceOpen(false)
+    setShowFirstHint(false)
+    setCookStep(recipe.id, Math.min(clamped, totalSteps))
+  }
 
-  const goNext = useCallback(() => {
+  const goNext = () => {
     if (stepIndex <= totalSteps) moveTo(stepIndex + 1)
-  }, [moveTo, stepIndex, totalSteps])
+  }
 
-  const goPrev = useCallback(() => {
+  const goPrev = () => {
     if (stepIndex > 0) moveTo(stepIndex - 1)
-  }, [moveTo, stepIndex])
+  }
 
-  const exitCookMode = useCallback(
-    (resetProgress = false) => {
-      if (resetProgress) setCookStep(recipe.id, 0)
-      void navigate({ to: "/recipes/$recipeId", params: { recipeId: recipe.id } })
-    },
-    [navigate, recipe.id],
-  )
+  const exitCookMode = (resetProgress = false) => {
+    if (resetProgress) setCookStep(recipe.id, 0)
+    void navigate({ to: "/recipes/$recipeId", params: { recipeId: recipe.id } })
+  }
 
-  const openBasket = useCallback(
-    (tab?: BasketTab) => {
-      const targetTab = tab ?? (isIntro ? "all" : "step")
-      setBasketTab(targetTab)
-      setBasketOpen(true)
-      if (tutorialStep === 3) {
-        setTutorialStep(null)
-        markCookTutorialSeen()
-      }
-    },
-    [isIntro, tutorialStep],
-  )
+  const openBasket = (tab?: BasketTab) => {
+    const targetTab = tab ?? (isIntro ? "all" : "step")
+    setBasketTab(targetTab)
+    setBasketOpen(true)
+    if (tutorialStep === 3) {
+      setTutorialStep(null)
+      markCookTutorialSeen()
+    }
+  }
 
-  const dismissTutorial = useCallback(() => {
+  const dismissTutorial = () => {
     setTutorialStep(null)
     markCookTutorialSeen()
-  }, [])
+  }
 
   // Keyboard navigation on every device: Arrows, PageUp/PageDown, Space, Escape.
   useEffect(() => {
@@ -187,7 +293,8 @@ export const CookMode = ({
       if (event.key === "Escape") {
         event.preventDefault()
         if (tutorialStep !== null) {
-          dismissTutorial()
+          setTutorialStep(null)
+          markCookTutorialSeen()
           return
         }
         if (adviceOpen) {
@@ -198,11 +305,15 @@ export const CookMode = ({
           setBasketOpen(false)
           return
         }
-        exitCookMode(false)
+        if (timerSheetOpen) {
+          setTimerSheetOpen(false)
+          return
+        }
+        void navigate({ to: "/recipes/$recipeId", params: { recipeId: recipe.id } })
         return
       }
 
-      if (basketOpen || tutorialStep !== null) return
+      if (basketOpen || timerSheetOpen || alarmTimer !== undefined || tutorialStep !== null) return
 
       if (
         event.key === "ArrowDown" ||
@@ -211,7 +322,13 @@ export const CookMode = ({
         (event.key === " " && !event.shiftKey)
       ) {
         event.preventDefault()
-        goNext()
+        if (stepIndex <= totalSteps) {
+          const clamped = Math.max(0, Math.min(totalSteps + 1, stepIndex + 1))
+          setStepIndex(clamped)
+          setAdviceOpen(false)
+          setShowFirstHint(false)
+          setCookStep(recipe.id, Math.min(clamped, totalSteps))
+        }
         return
       }
 
@@ -222,13 +339,29 @@ export const CookMode = ({
         (event.key === " " && event.shiftKey)
       ) {
         event.preventDefault()
-        goPrev()
+        if (stepIndex > 0) {
+          const clamped = Math.max(0, Math.min(totalSteps + 1, stepIndex - 1))
+          setStepIndex(clamped)
+          setAdviceOpen(false)
+          setShowFirstHint(false)
+          setCookStep(recipe.id, Math.min(clamped, totalSteps))
+        }
       }
     }
 
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [adviceOpen, basketOpen, dismissTutorial, exitCookMode, goNext, goPrev, tutorialStep])
+  }, [
+    adviceOpen,
+    alarmTimer,
+    basketOpen,
+    navigate,
+    recipe.id,
+    stepIndex,
+    timerSheetOpen,
+    totalSteps,
+    tutorialStep,
+  ])
 
   const progressRatio = totalSteps <= 0 ? 1 : Math.min(1, stepIndex / totalSteps)
   const timeLabel = timeText(recipe.totalTime)
@@ -348,6 +481,22 @@ export const CookMode = ({
             }
           }}
         >
+          {/* Single floating Timer button below top bar at the right edge of the Step area */}
+          <CookTimerButton
+            stepTimers={stepTimers}
+            stepActiveTimer={stepActiveTimer}
+            soonestTimer={soonestTimer}
+            otherRunningCount={otherRunningCount}
+            completedKeys={completedKeys}
+            recipeId={recipe.id}
+            stepId={currentStep?.id}
+            nowMs={nowMs}
+            showFirstHint={showFirstHint}
+            limitMessage={limitMessage}
+            onStartSingle={handleStartStepTimer}
+            onOpenSheet={() => setTimerSheetOpen(true)}
+          />
+
           {/* Faint animated technique drawing behind each Step */}
           {!isIntro && !isFinish ? (
             <div
@@ -412,6 +561,26 @@ export const CookMode = ({
                 </p>
               </div>
 
+              {recipe.yield === null ? null : (
+                <div className="pointer-events-auto flex flex-col items-center gap-2">
+                  <YieldStepper
+                    baseYield={recipe.yield}
+                    scaledCount={cookState.scaledYield}
+                    onChange={(next) => setScaledYield(recipe.id, next)}
+                    className="justify-center"
+                  />
+                  {scale === null ? null : (
+                    <p
+                      data-testid="cook-scaled-note"
+                      className="max-w-sm text-xs text-muted-foreground"
+                    >
+                      Scaled to {yieldText({ count: scale.scaled, noun: recipe.yield.noun })}.
+                      Amounts in the basket are scaled; numbers written in the Steps are not.
+                    </p>
+                  )}
+                </div>
+              )}
+
               {content.ingredients.length > 0 ? (
                 <button
                   type="button"
@@ -429,7 +598,7 @@ export const CookMode = ({
               {recipeTips.length > 0 ? (
                 <section
                   aria-labelledby="before-you-start"
-                  className="pointer-events-auto mt-1 flex w-full max-w-md flex-col gap-2 text-left"
+                  className="mt-1 flex w-full max-w-md flex-col gap-2 text-left"
                 >
                   <h2
                     id="before-you-start"
@@ -537,41 +706,48 @@ export const CookMode = ({
                 {stepIngredients.length > 0 ? (
                   <div
                     aria-label="In this Step"
-                    className="pointer-events-auto hidden flex-wrap gap-2 pt-2 md:flex lg:hidden"
+                    className="pointer-events-auto hidden flex-col gap-2 pt-2 md:flex lg:hidden"
                   >
-                    {stepIngredients.map((ingredient) => {
-                      const checked = tickedSet.has(ingredient.id)
-                      return (
-                        <label
-                          key={ingredient.id}
-                          className={cn(
-                            "relative flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
-                            checked
-                              ? "border-primary/40 bg-primary/15 text-muted-foreground line-through"
-                              : "border-border bg-card/85 text-card-foreground hover:bg-muted",
-                          )}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleIngredientTick(recipe.id, ingredient.id)}
-                            className="absolute inset-0 cursor-pointer opacity-0"
-                          />
-                          <span
-                            aria-hidden="true"
+                    {scaledLine === null ? null : (
+                      <p className="text-xs text-muted-foreground">{scaledLine}</p>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {stepIngredients.map((ingredient) => {
+                        const checked = tickedSet.has(ingredient.id)
+                        return (
+                          <label
+                            key={ingredient.id}
                             className={cn(
-                              "flex size-4 shrink-0 items-center justify-center rounded-full border",
+                              "relative flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
                               checked
-                                ? "rd-tick-checked border-primary bg-primary text-primary-foreground"
-                                : "border-line-strong",
+                                ? "border-primary/40 bg-primary/15 text-muted-foreground line-through"
+                                : "border-border bg-card/85 text-card-foreground hover:bg-muted",
                             )}
                           >
-                            {checked ? <CheckIcon className="size-2.5 stroke-[3]" /> : null}
-                          </span>
-                          <span>{ingredientText(ingredient)}</span>
-                        </label>
-                      )
-                    })}
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleIngredientTick(recipe.id, ingredient.id)}
+                              className="absolute inset-0 cursor-pointer opacity-0"
+                            />
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                "flex size-4 shrink-0 items-center justify-center rounded-full border",
+                                checked
+                                  ? "rd-tick-checked border-primary bg-primary text-primary-foreground"
+                                  : "border-line-strong",
+                              )}
+                            >
+                              {checked ? <CheckIcon className="size-2.5 stroke-[3]" /> : null}
+                            </span>
+                            <span>
+                              <IngredientLabel ingredient={ingredient} scale={scale} />
+                            </span>
+                          </label>
+                        )
+                      })}
+                    </div>
                   </div>
                 ) : null}
               </div>
@@ -641,17 +817,22 @@ export const CookMode = ({
             aria-label="In this Step"
             className="hidden border-l border-border/60 bg-card/50 p-5 lg:flex lg:flex-col lg:gap-4 lg:overflow-y-auto"
           >
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                In this Step
-              </h2>
-              <button
-                type="button"
-                onClick={() => openBasket("all")}
-                className="text-xs font-medium text-brand-text underline-offset-4 hover:underline"
-              >
-                All ({content.ingredients.length})
-              </button>
+            <div className="flex flex-col gap-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  In this Step
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => openBasket("all")}
+                  className="text-xs font-medium text-brand-text underline-offset-4 hover:underline"
+                >
+                  All ({content.ingredients.length})
+                </button>
+              </div>
+              {scaledLine === null ? null : (
+                <p className="text-xs text-muted-foreground">{scaledLine}</p>
+              )}
             </div>
             {stepIngredients.length === 0 ? (
               <p className="text-sm text-muted-foreground">No Ingredients tagged for this Step.</p>
@@ -681,7 +862,7 @@ export const CookMode = ({
                           {checked ? <CheckIcon className="size-2.5 stroke-[3]" /> : null}
                         </span>
                         <span className={cn(checked && "text-muted-foreground line-through")}>
-                          {ingredientText(ingredient)}
+                          <IngredientLabel ingredient={ingredient} scale={scale} />
                         </span>
                       </label>
                       {link === undefined ? null : (
@@ -731,11 +912,29 @@ export const CookMode = ({
         stepIngredients={stepIngredients}
         allIngredients={content.ingredients}
         links={linkedRecipes}
+        scale={scale}
+        scaledLine={scaledLine}
         ticked={tickedSet}
         onToggleTick={(id) => toggleIngredientTick(recipe.id, id)}
         onHowToMake={howToMake.open}
         theme={cookTheme}
       />
+
+      {/* Timers sheet */}
+      <TimerSheet
+        open={timerSheetOpen}
+        onOpenChange={setTimerSheetOpen}
+        timers={activeTimers}
+        nowMs={nowMs}
+        stepNumber={isIntro || isFinish ? 0 : stepIndex}
+        unstartedStepTimers={unstartedStepTimers}
+        onStartStepTimer={handleStartStepTimer}
+        limitMessage={limitMessage}
+        theme={cookTheme}
+      />
+
+      {/* Full-screen finished / range-check alarm card */}
+      <TimerAlarmOverlay timer={alarmTimer} nowMs={nowMs} theme={cookTheme} />
 
       {howToMake.sheet}
     </div>

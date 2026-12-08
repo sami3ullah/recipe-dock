@@ -3,6 +3,7 @@
  * first-time tutorial flag, and Cook Mode's dark/light preference (dark by
  * default). Lives in localStorage so `wipeDeviceData()` clears it on sign-out.
  */
+import { yieldLimits } from "@recipe-dock/domain/recipe-limits"
 import { useSyncExternalStore } from "react"
 
 export type CookTheme = "dark" | "light"
@@ -11,9 +12,11 @@ export type CookRecipeState = {
   /** 0 = intro / not started, 1..N = current Step. */
   readonly step: number
   readonly ticked: ReadonlyArray<string>
+  /** Personal scaled Yield count (1..99), or null when using the Recipe's own Yield. */
+  readonly scaledYield: number | null
 }
 
-const emptyRecipeState: CookRecipeState = { step: 0, ticked: [] }
+const emptyRecipeState: CookRecipeState = { step: 0, ticked: [], scaledYield: null }
 
 const recipeKey = (recipeId: string) => `rd-cook-recipe:${recipeId}`
 const tutorialKey = "rd-cook-tutorial-seen"
@@ -69,7 +72,15 @@ const parseRecipeState = (raw: string | null): CookRecipeState => {
       "ticked" in parsed && Array.isArray(parsed.ticked)
         ? parsed.ticked.filter((id): id is string => typeof id === "string")
         : []
-    return { step, ticked }
+    const scaledYield =
+      "scaledYield" in parsed &&
+      typeof parsed.scaledYield === "number" &&
+      Number.isInteger(parsed.scaledYield) &&
+      parsed.scaledYield >= yieldLimits.min &&
+      parsed.scaledYield <= yieldLimits.max
+        ? parsed.scaledYield
+        : null
+    return { step, ticked, scaledYield }
   } catch {
     return emptyRecipeState
   }
@@ -107,6 +118,14 @@ export const toggleIngredientTick = (recipeId: string, ingredientId: string): vo
     ? current.ticked.filter((id) => id !== ingredientId)
     : [...current.ticked, ingredientId]
   writeRecipeState(recipeId, { ...current, ticked })
+}
+
+export const setScaledYield = (recipeId: string, count: number | null): void => {
+  const current = getCookRecipeState(recipeId)
+  const next =
+    count === null ? null : Math.max(yieldLimits.min, Math.min(yieldLimits.max, Math.round(count)))
+  if (current.scaledYield === next) return
+  writeRecipeState(recipeId, { ...current, scaledYield: next })
 }
 
 export const useCookRecipeState = (recipeId: string): CookRecipeState =>

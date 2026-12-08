@@ -122,7 +122,22 @@ export {
   Yield,
 } from "./recipe.ts"
 export { type IngredientLine, readIngredientLine, unitOfWord } from "./ingredient-line.ts"
+export {
+  type FormattedQuantity,
+  formatQuantity,
+  formatQuantityText,
+  type QuantityValue,
+  scaleQuantity,
+} from "./quantity.ts"
 export { matchStepIngredients, mentionsAmount, splitStepText } from "./step-ingredients.ts"
+export {
+  activeStepTimers,
+  type DetectedTimer,
+  detectStepTimers,
+  formatCountdown,
+  formatDuration,
+  MAX_TIMER_SECONDS,
+} from "./step-timers.ts"
 export { chooseTechnique, type Technique, techniques } from "./technique.ts"
 export { daysLeft, purgeAtOf, purgeDueBefore, recentlyDeletedDays } from "./recently-deleted.ts"
 export {

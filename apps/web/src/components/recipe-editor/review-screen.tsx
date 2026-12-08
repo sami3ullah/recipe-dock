@@ -5,7 +5,8 @@ import { Link } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 
 import { type EditorContent, myGroupsQuery, type Visibility } from "../../lib/api.ts"
-import { ingredientText, timeText, yieldText } from "../../lib/recipe-text.ts"
+import { timeText, yieldText } from "../../lib/recipe-text.ts"
+import { IngredientLabel } from "../ingredient-label.tsx"
 import { CoverPhoto, TagList } from "../recipe-view.tsx"
 import { type Field, type Problem, type Screen, screenOf } from "./editor-model.ts"
 import { Question } from "./parts.tsx"
@@ -254,7 +255,7 @@ export const ReviewScreen = ({
           <ul className="flex flex-col gap-1">
             {content.ingredients.map((ingredient) => (
               <li key={ingredient.id}>
-                {ingredientText(ingredient)}
+                <IngredientLabel ingredient={ingredient} />
                 {ingredient.note === "" ? null : (
                   <span className="text-muted-foreground">, {ingredient.note}</span>
                 )}

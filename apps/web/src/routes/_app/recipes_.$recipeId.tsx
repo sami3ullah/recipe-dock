@@ -1,6 +1,8 @@
+import { formatCountdown } from "@recipe-dock/domain/step-timers"
 import { Badge } from "@recipe-dock/ui/components/badge"
 import { Button, buttonVariants } from "@recipe-dock/ui/components/button"
 import {
+  ChevronDownIcon,
   ClockIcon,
   FlagIcon,
   Link2Icon,
@@ -8,7 +10,6 @@ import {
   PlayIcon,
   RotateCcwIcon,
   ShieldAlertIcon,
-  UtensilsIcon,
 } from "@recipe-dock/ui/components/icons"
 import { cn } from "@recipe-dock/ui/lib/utils"
 import { useQuery } from "@tanstack/react-query"
@@ -16,6 +17,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { type MouseEvent, useCallback, useEffect, useMemo, useState } from "react"
 
 import { PageTitle } from "../../components/app-shell.tsx"
+import { TimerAlarmOverlay } from "../../components/cook-mode/timer-alarm.tsx"
+import { TimerSheet } from "../../components/cook-mode/timer-sheet.tsx"
 import { Comments } from "../../components/engagement/comments.tsx"
 import { EngagementBar } from "../../components/engagement/engagement-bar.tsx"
 import { useLinkedRecipeSheet } from "../../components/linked-recipe-sheet.tsx"
@@ -25,16 +28,19 @@ import { RecipeMenu } from "../../components/recipe-menu.tsx"
 import { RecipeNotLoaded } from "../../components/recipe-not-available.tsx"
 import { CoverPhoto, TagList } from "../../components/recipe-view.tsx"
 import { ReportSheet, type ReportTarget } from "../../components/report-sheet.tsx"
+import { YieldStepper } from "../../components/yield-stepper.tsx"
 import { editorContentOf, recipeQuery } from "../../lib/api.ts"
 import {
   setCookRevealOrigin,
   setCookStep,
+  setScaledYield,
   toggleIngredientTick,
   useCookRecipeState,
 } from "../../lib/cook-state.ts"
 import { countryName } from "../../lib/countries.ts"
 import { legal } from "../../lib/legal.ts"
-import { timeText, updatedText, yieldText } from "../../lib/recipe-text.ts"
+import { scaledForLine, timeText, updatedText, type YieldScale } from "../../lib/recipe-text.ts"
+import { remainingMsOf, useActiveTimers, useTimerClock } from "../../lib/timer-state.ts"
 
 const isInteractiveTarget = (target: EventTarget | null): boolean => {
   if (!(target instanceof HTMLElement)) return false
@@ -54,10 +60,36 @@ const RecipeOverview = () => {
   const { recipeId } = Route.useParams()
   const navigate = useNavigate()
   const { data, error, isPending } = useQuery(recipeQuery(recipeId))
-  const howToMake = useLinkedRecipeSheet(data?.recipe.title ?? "")
   const [copiedLink, setCopiedLink] = useState(false)
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null)
+  const [timerSheetOpen, setTimerSheetOpen] = useState(false)
   const cookState = useCookRecipeState(recipeId)
+
+  const baseYield = data?.recipe.yield ?? null
+  const scale: YieldScale | null =
+    baseYield !== null &&
+    cookState.scaledYield !== null &&
+    cookState.scaledYield !== baseYield.count
+      ? { base: baseYield.count, scaled: cookState.scaledYield }
+      : null
+  const scaledLine =
+    baseYield !== null && scale !== null ? scaledForLine(baseYield, scale.scaled) : null
+  const howToMake = useLinkedRecipeSheet(data?.recipe.title ?? "", scale !== null)
+
+  const activeTimers = useActiveTimers()
+  const nowMs = useTimerClock(activeTimers.length > 0)
+  const runningOrPaused = useMemo(
+    () =>
+      activeTimers
+        .filter((t) => t.status === "running" || t.status === "paused")
+        .toSorted((a, b) => remainingMsOf(a, nowMs) - remainingMsOf(b, nowMs)),
+    [activeTimers, nowMs],
+  )
+  const soonestTimer = runningOrPaused[0]
+  const alarmTimer = useMemo(
+    () => activeTimers.find((t) => t.status === "checking" || t.status === "done"),
+    [activeTimers],
+  )
 
   const tickedSet = useMemo(() => new Set(cookState.ticked), [cookState.ticked])
   const stepsCount = data === undefined ? 0 : editorContentOf(data.recipe).steps.length
@@ -114,11 +146,6 @@ const RecipeOverview = () => {
     recipe.state === "published" &&
     recipe.visibility === "public" &&
     recipe.moderatorHiddenAt === null
-  const meta = [
-    { Icon: UtensilsIcon, text: yieldText(recipe.yield) },
-    { Icon: ClockIcon, text: timeLabel },
-  ].filter(({ text }) => text !== "")
-
   const updated = updatedText(recipe)
 
   return (
@@ -172,15 +199,44 @@ const RecipeOverview = () => {
             {author.country === null ? null : ` · ${countryName(author.country)}`}
           </p>
           {updated === null ? null : <p className="text-sm text-muted-foreground">{updated}</p>}
-          {meta.length === 0 ? null : (
-            <ul aria-label="At a glance" className="flex flex-wrap gap-x-5 gap-y-1">
-              {meta.map(({ Icon, text }) => (
-                <li key={text} className="flex items-center gap-1.5">
-                  <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
-                  {text}
-                </li>
-              ))}
-            </ul>
+          {recipe.yield === null ? null : (
+            <YieldStepper
+              baseYield={recipe.yield}
+              scaledCount={cookState.scaledYield}
+              onChange={(next) => setScaledYield(recipe.id, next)}
+            />
+          )}
+          {timeLabel === "" ? null : (
+            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <ClockIcon className="size-4" aria-hidden="true" />
+              {timeLabel}
+            </p>
+          )}
+          {soonestTimer === undefined ? null : (
+            <button
+              type="button"
+              data-testid="overview-timer-pill"
+              onClick={() => setTimerSheetOpen(true)}
+              className="flex items-center gap-2 self-start rounded-full bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground shadow-xs transition-opacity hover:opacity-95 focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "size-2 rounded-full bg-primary-foreground",
+                  soonestTimer.status === "running" && "animate-pulse",
+                )}
+              />
+              <span>Step {soonestTimer.stepNumber} ·</span>
+              <span className="tabular-nums">
+                {formatCountdown(remainingMsOf(soonestTimer, nowMs))}
+              </span>
+              {runningOrPaused.length > 1 ? (
+                <span className="rounded-full bg-primary-foreground/20 px-1.5 py-0.5 text-xs leading-none tabular-nums">
+                  +{runningOrPaused.length - 1}
+                </span>
+              ) : null}
+              <ChevronDownIcon className="size-3.5 opacity-85" aria-hidden="true" />
+            </button>
           )}
           <TagList tags={content.tags} />
 
@@ -276,10 +332,19 @@ const RecipeOverview = () => {
           recipe={recipe}
           links={linkedRecipes}
           onHowToMake={howToMake.open}
+          scale={scale}
+          scaledLine={scaledLine}
           ticked={tickedSet}
           onToggleTick={(id) => toggleIngredientTick(recipe.id, id)}
         />
         {howToMake.sheet}
+        <TimerSheet
+          open={timerSheetOpen}
+          onOpenChange={setTimerSheetOpen}
+          timers={activeTimers}
+          nowMs={nowMs}
+        />
+        <TimerAlarmOverlay timer={alarmTimer} nowMs={nowMs} />
 
         {recipe.state === "published" ? <Comments recipeId={recipe.id} /> : null}
       </div>

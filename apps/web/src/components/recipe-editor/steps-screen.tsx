@@ -21,11 +21,13 @@ import {
   mentionsAmount,
   splitStepText,
 } from "@recipe-dock/domain/step-ingredients"
+import { detectStepTimers } from "@recipe-dock/domain/step-timers"
 import { Button } from "@recipe-dock/ui/components/button"
 import {
   CheckIcon,
   GripVerticalIcon,
   ScissorsIcon,
+  TimerIcon,
   Trash2Icon,
   TriangleAlertIcon,
 } from "@recipe-dock/ui/components/icons"
@@ -62,6 +64,8 @@ const relink = (step: Step, text: string, ingredients: ReadonlyArray<Ingredient>
   const added = matchStepIngredients(text, ingredients).filter(
     (id) => !before.has(id) && !linked.has(id),
   )
+  const detectedCount = detectStepTimers(text).length
+  const disabledTimers = step.disabledTimers.filter((i) => i < detectedCount)
   return {
     ...step,
     text,
@@ -69,7 +73,60 @@ const relink = (step: Step, text: string, ingredients: ReadonlyArray<Ingredient>
       ...step.ingredients,
       ...added.map((ingredientId) => ({ ingredientId, amount: null })),
     ],
+    disabledTimers,
   }
+}
+
+const toggleDisabledTimer = (step: Step, timerIndex: number): Step => {
+  const isDisabled = step.disabledTimers.includes(timerIndex)
+  const disabledTimers = isDisabled
+    ? step.disabledTimers.filter((i) => i !== timerIndex)
+    : [...step.disabledTimers, timerIndex].toSorted((a, b) => a - b)
+  return { ...step, disabledTimers }
+}
+
+/** Detected Timers under a Step, each switchable off by the owner (#46). */
+const StepTimerChips = ({
+  step,
+  onToggle,
+  className,
+}: {
+  readonly step: Step
+  readonly onToggle: (index: number) => void
+  readonly className?: string
+}) => {
+  const detected = detectStepTimers(step.text)
+  if (detected.length === 0) return null
+  const disabled = new Set(step.disabledTimers)
+  return (
+    <fieldset
+      aria-label="Detected timers"
+      className={cn("flex flex-wrap items-center gap-1.5", className)}
+    >
+      {detected.map((timer) => {
+        const enabled = !disabled.has(timer.index)
+        return (
+          <button
+            key={timer.index}
+            type="button"
+            aria-pressed={enabled}
+            aria-label={enabled ? `Timer ${timer.label} on` : `Timer ${timer.label} off`}
+            data-testid="step-timer-chip"
+            onClick={() => onToggle(timer.index)}
+            className={cn(
+              "inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
+              enabled
+                ? "border-primary/35 bg-primary/10 text-primary hover:bg-primary/18"
+                : "border-border bg-muted/60 text-muted-foreground line-through hover:bg-muted",
+            )}
+          >
+            <TimerIcon className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>{timer.label}</span>
+          </button>
+        )
+      })}
+    </fieldset>
+  )
 }
 
 /** "Split in two": the second half becomes a new Step after it, taking the links only it mentions. */
@@ -81,8 +138,19 @@ const split = (step: Step, ingredients: ReadonlyArray<Ingredient>): ReadonlyArra
   const inSecond = new Set(matchStepIngredients(second, ingredients))
   const moves = ({ ingredientId }: Link) => inSecond.has(ingredientId) && !inFirst.has(ingredientId)
   return [
-    { ...step, text: first, ingredients: step.ingredients.filter((link) => !moves(link)) },
-    { id: newPartId(), text: second, ingredients: step.ingredients.filter(moves), tips: [] },
+    {
+      ...step,
+      text: first,
+      ingredients: step.ingredients.filter((link) => !moves(link)),
+      disabledTimers: [],
+    },
+    {
+      id: newPartId(),
+      text: second,
+      ingredients: step.ingredients.filter(moves),
+      tips: [],
+      disabledTimers: [],
+    },
   ]
 }
 
@@ -297,6 +365,17 @@ const StepSheet = ({
                   it in the step. Linked amounts change when someone cooks for more people.
                 </p>
               ) : null}
+              {detectStepTimers(step.text).length > 0 ? (
+                <div className="flex flex-col gap-1.5 pt-1">
+                  <span className="text-xs text-muted-foreground">
+                    Timers found in this step (tap to switch off)
+                  </span>
+                  <StepTimerChips
+                    step={step}
+                    onToggle={(timerIndex) => onChange(toggleDisabledTimer(step, timerIndex))}
+                  />
+                </div>
+              ) : null}
             </div>
             <StepIngredients
               key={step.id}
@@ -330,11 +409,13 @@ const StepCard = ({
   number,
   ingredients,
   onOpen,
+  onToggleTimer,
 }: {
   readonly step: Step
   readonly number: number
   readonly ingredients: ReadonlyArray<Ingredient>
   readonly onOpen: () => void
+  readonly onToggleTimer: (timerIndex: number) => void
 }) => {
   const {
     attributes,
@@ -349,52 +430,62 @@ const StepCard = ({
     .map(({ ingredientId }) => ingredients.find(({ id }) => id === ingredientId)?.name)
     .filter((name): name is string => name !== undefined && name.trim() !== "")
   const warnings = step.tips.filter(({ kind, text }) => kind === "warning" && text.trim() !== "")
+  const hasTimers = detectStepTimers(step.text).length > 0
   return (
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        "flex items-stretch rounded-2xl border bg-card",
+        "flex flex-col rounded-2xl border bg-card",
         tooLong(step.text) && "border-destructive",
         isDragging && "relative z-10 shadow-lg",
       )}
     >
-      <button
-        type="button"
-        ref={setActivatorNodeRef}
-        aria-label={`Move step ${number}`}
-        className="flex w-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-l-2xl text-muted-foreground hover:bg-muted active:cursor-grabbing"
-        {...attributes}
-        {...listeners}
-      >
-        <GripVerticalIcon className="size-4" />
-      </button>
-      <button
-        type="button"
-        onClick={onOpen}
-        className="flex flex-1 items-start gap-3 rounded-r-2xl py-4 pr-4 text-left text-base hover:bg-muted"
-      >
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-          {number}
-        </span>
-        <span className="flex min-w-0 flex-col gap-1">
-          <span>{step.text}</span>
-          {tooLong(step.text) ? (
-            <span className="text-sm text-destructive">
-              Too long ({step.text.trim().length}/{recipeLimits.stepText})
-            </span>
-          ) : null}
-          {used.length === 0 ? null : (
-            <span className="text-sm text-muted-foreground">Uses {used.join(", ")}</span>
-          )}
-          {warnings.map((tip) => (
-            <span key={tip.id} className="flex items-center gap-1 text-sm text-warning">
-              <TriangleAlertIcon className="size-3.5 shrink-0" aria-hidden="true" />
-              {tip.text}
-            </span>
-          ))}
-        </span>
-      </button>
+      <div className="flex items-stretch">
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          aria-label={`Move step ${number}`}
+          className="flex w-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-l-2xl text-muted-foreground hover:bg-muted active:cursor-grabbing"
+          {...attributes}
+          {...listeners}
+        >
+          <GripVerticalIcon className="size-4" />
+        </button>
+        <button
+          type="button"
+          onClick={onOpen}
+          className="flex flex-1 items-start gap-3 rounded-r-2xl py-4 pr-4 text-left text-base hover:bg-muted"
+        >
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+            {number}
+          </span>
+          <span className="flex min-w-0 flex-col gap-1">
+            <span>{step.text}</span>
+            {tooLong(step.text) ? (
+              <span className="text-sm text-destructive">
+                Too long ({step.text.trim().length}/{recipeLimits.stepText})
+              </span>
+            ) : null}
+            {used.length === 0 ? null : (
+              <span className="text-sm text-muted-foreground">Uses {used.join(", ")}</span>
+            )}
+            {warnings.map((tip) => (
+              <span key={tip.id} className="flex items-center gap-1 text-sm text-warning">
+                <TriangleAlertIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                {tip.text}
+              </span>
+            ))}
+          </span>
+        </button>
+      </div>
+      {hasTimers ? (
+        <StepTimerChips
+          step={step}
+          onToggle={onToggleTimer}
+          className="border-t border-border/60 py-2.5 pr-4 pl-[4.75rem]"
+        />
+      ) : null}
     </li>
   )
 }
@@ -439,6 +530,7 @@ export const StepsScreen = ({ content, change, problem }: ScreenProps) => {
                   number={i + 1}
                   ingredients={ingredients}
                   onOpen={() => setEditing(step.id)}
+                  onToggleTimer={(timerIndex) => update(toggleDisabledTimer(step, timerIndex))}
                 />
               ))}
             </ol>
@@ -458,7 +550,13 @@ export const StepsScreen = ({ content, change, problem }: ScreenProps) => {
           change({
             steps: [
               ...steps,
-              { id: newPartId(), text, ingredients: linksFor(text, ingredients), tips: [] },
+              {
+                id: newPartId(),
+                text,
+                ingredients: linksFor(text, ingredients),
+                tips: [],
+                disabledTimers: [],
+              },
             ],
           })
         }

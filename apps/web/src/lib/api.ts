@@ -285,7 +285,10 @@ export type RecipeSummary = Success<"recipes", "myRecipes">["recipes"][number]
 export type Visibility = NonNullable<Recipe["visibility"]>
 type WireStep = RecipeContent["steps"][number]
 export type Tip = NonNullable<WireStep["tips"]>[number]
-export type Step = Omit<WireStep, "tips"> & { readonly tips: ReadonlyArray<Tip> }
+export type Step = Omit<WireStep, "tips" | "disabledTimers"> & {
+  readonly tips: ReadonlyArray<Tip>
+  readonly disabledTimers: ReadonlyArray<number>
+}
 /** Content with every list present. The wire leaves the newer lists optional for older clients. */
 export type EditorContent = Omit<Required<RecipeContent>, "steps"> & {
   readonly steps: ReadonlyArray<Step>
@@ -299,7 +302,11 @@ export const editorContentOf = (content: RecipeContent): EditorContent => ({
   totalTime: content.totalTime,
   ingredientSections: content.ingredientSections,
   ingredients: content.ingredients,
-  steps: content.steps.map((step) => ({ ...step, tips: step.tips ?? [] })),
+  steps: content.steps.map((step) => ({
+    ...step,
+    tips: step.tips ?? [],
+    disabledTimers: step.disabledTimers ?? [],
+  })),
   tips: content.tips ?? [],
   tags: content.tags ?? [],
   coverPhotoId: content.coverPhotoId ?? null,

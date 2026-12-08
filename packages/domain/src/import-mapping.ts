@@ -293,6 +293,7 @@ export const mapAiOutputToDraft = (output: AiOutput): MappedImport => {
         text,
         ingredients: links,
         tips: [],
+        disabledTimers: [],
       },
     })
   }
@@ -325,6 +326,7 @@ export const mapAiOutputToDraft = (output: AiOutput): MappedImport => {
     text: step.text,
     ingredients: step.ingredients,
     tips: stepTipsByNewIndex.get(idx) ?? [],
+    disabledTimers: step.disabledTimers,
   }))
 
   let recipeYield: Yield | null = null

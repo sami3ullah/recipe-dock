@@ -8,7 +8,7 @@ export {
   NotSignedIn,
   ProfileChanges,
 } from "./member.ts"
-export { dailyCleanup, recipePurgeBatch } from "./daily-cleanup.ts"
+export { dailyCleanup, notificationPurgeBatch, recipePurgeBatch } from "./daily-cleanup.ts"
 export {
   Group,
   GroupChanges,
@@ -50,6 +50,7 @@ export {
   AuthSession,
   GroupStore,
   MemberStore,
+  NotificationStore,
   now,
   PhotoStore,
   type PhotoUploadTarget,
@@ -195,3 +196,25 @@ export {
   recipeComments,
   RepliesAreOneLevel,
 } from "./comments.ts"
+export {
+  formatNotification,
+  Notification,
+  NotificationId,
+  NotificationKind,
+  notificationKinds,
+  NotificationPage,
+  notificationRetentionDays,
+  notificationsDueBefore,
+  NotificationView,
+  unreadBadgeLabel,
+} from "./notification.ts"
+export {
+  markAllNotificationsRead,
+  markNotificationRead,
+  myNotifications,
+  notify,
+  notifyGroupAdded,
+  type NotifyInput,
+  purgeExpiredNotifications,
+  unreadNotificationsCount,
+} from "./notifications.ts"

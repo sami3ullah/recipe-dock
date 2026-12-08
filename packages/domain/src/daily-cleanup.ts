@@ -14,13 +14,25 @@
  */
 import { Effect } from "effect"
 
+import { purgeExpiredNotifications } from "./notifications.ts"
+import type { NotificationStore, PhotoStore, RecipeStore, TeaserCache } from "./ports.ts"
 import { purgeExpiredRecipes } from "./recipes.ts"
 
 /** Deleted Recipes purged per run. */
 export const recipePurgeBatch = 200
 
-const tasks = {
+/** Expired Notifications purged per run. */
+export const notificationPurgeBatch = 500
+
+type CleanupTask = Effect.Effect<
+  number,
+  never,
+  PhotoStore | RecipeStore | NotificationStore | TeaserCache
+>
+
+const tasks: Readonly<Record<string, CleanupTask>> = {
   deletedRecipes: purgeExpiredRecipes(recipePurgeBatch),
+  notifications: purgeExpiredNotifications(notificationPurgeBatch),
 }
 
 /** Runs every cleanup task, logging how many items each erased or why it failed. */

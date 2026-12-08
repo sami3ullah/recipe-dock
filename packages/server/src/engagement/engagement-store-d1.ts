@@ -125,7 +125,11 @@ export const EngagementStoreD1 = Layer.effect(
           .insert(recipeLike)
           .values({ recipeId, memberId: member, likedAt: at })
           .onConflictDoNothing()
-          .pipe(Effect.orDie, Effect.asVoid),
+          .returning({ memberId: recipeLike.memberId })
+          .pipe(
+            Effect.orDie,
+            Effect.map((rows) => rows.length > 0),
+          ),
 
       unlike: (member, recipeId) =>
         db

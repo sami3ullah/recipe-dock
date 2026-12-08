@@ -43,6 +43,8 @@ import {
   MemberProfile,
   NewGroup,
   NoAccessToRecipe,
+  NotificationId,
+  NotificationPage,
   NotGroupAdmin,
   NotInGroup,
   NotSignedIn,
@@ -464,6 +466,30 @@ export class PublicGroup extends HttpApiGroup.make("public").add(
   }),
 ) {}
 
+/**
+ * In-app Notifications: list, unread count, mark all read (on bell tap) and
+ * mark one read (on toast tap).
+ */
+export class NotificationsGroup extends HttpApiGroup.make("notifications")
+  .add(
+    HttpApiEndpoint.get("list", "/me/notifications", {
+      query: { cursor: Schema.optional(Schema.String) },
+      success: NotificationPage,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("unreadCount", "/me/notifications/unread-count", {
+      success: Schema.Struct({ count: Schema.Int }),
+    }),
+  )
+  .add(HttpApiEndpoint.post("markAllRead", "/me/notifications/read-all"))
+  .add(
+    HttpApiEndpoint.post("markRead", "/me/notifications/:notificationId/read", {
+      params: { notificationId: NotificationId },
+    }),
+  )
+  .middleware(Authentication) {}
+
 export class Api extends HttpApi.make("recipe-dock")
   .add(SystemGroup)
   .add(MembersGroup)
@@ -473,4 +499,5 @@ export class Api extends HttpApi.make("recipe-dock")
   .add(InvitesGroup)
   .add(PublicGroup)
   .add(EngagementGroup)
+  .add(NotificationsGroup)
   .prefix("/api") {}

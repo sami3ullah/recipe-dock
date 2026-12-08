@@ -6,6 +6,7 @@ import type {
   GroupStore,
   MemberId,
   MemberStore,
+  NotificationStore,
   RecipeStore,
 } from "@recipe-dock/domain"
 import {
@@ -24,7 +25,7 @@ import {
 
 import { Api, CurrentMember } from "../api.ts"
 
-type Ports = RecipeStore | MemberStore | EngagementStore | GroupStore
+type Ports = RecipeStore | MemberStore | EngagementStore | GroupStore | NotificationStore
 
 export const EngagementHandlers = HttpApiBuilder.group(
   Api,

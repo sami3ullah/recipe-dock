@@ -10,6 +10,11 @@ import type { GroupId } from "./group.ts"
 import { NotInGroup } from "./group.ts"
 import type { MemberId } from "./member.ts"
 import { MemberProfile } from "./member.ts"
+import {
+  clearAllRecipeNotifications,
+  clearRecipeEngagementNotifications,
+  pruneInvisibleRecipeNotifications,
+} from "./notifications.ts"
 import type { CoverPhotoCopy } from "./photo-limits.ts"
 import { coverPhotoKey, eraseCoverPhoto, requireUploaded } from "./photos.ts"
 import {
@@ -265,7 +270,7 @@ export const publishRecipe = Effect.fn("publishRecipe")(function* (
   if (outside !== undefined) return yield* new NotInGroup({ memberId: member })
   const time = yield* now
   const wasPublic = recipe.state === "published" && recipe.visibility === "public"
-  const next = yield* write(recipe, {
+  const published = yield* write(recipe, {
     ...recipe,
     state: "published",
     visibility,
@@ -277,7 +282,8 @@ export const publishRecipe = Effect.fn("publishRecipe")(function* (
     lastPublishedAt: time,
   })
   if (wasPublic) yield* (yield* TeaserCache).purgeTeaser(id)
-  return next
+  yield* pruneInvisibleRecipeNotifications(published)
+  return published
 })
 
 /**
@@ -294,9 +300,14 @@ export const unpublishRecipe = Effect.fn("unpublishRecipe")(function* (
   const recipe = yield* ownRecipe(member, id)
   if (recipe.state === "draft") return recipe
   const wasPublic = recipe.visibility === "public"
-  const next = yield* write(recipe, { ...recipe, state: "draft", version: recipe.version + 1 })
+  const unpublished = yield* write(recipe, {
+    ...recipe,
+    state: "draft",
+    version: recipe.version + 1,
+  })
   if (wasPublic) yield* (yield* TeaserCache).purgeTeaser(id)
-  return next
+  yield* clearRecipeEngagementNotifications(id)
+  return unpublished
 })
 
 /**
@@ -309,9 +320,10 @@ export const deleteRecipe = Effect.fn("deleteRecipe")(function* (member: MemberI
   if (recipe.deletedAt !== null) return recipe
   const time = yield* now
   const wasPublic = recipe.state === "published" && recipe.visibility === "public"
-  const next = yield* write(recipe, { ...recipe, deletedAt: time, version: recipe.version + 1 })
+  const deleted = yield* write(recipe, { ...recipe, deletedAt: time, version: recipe.version + 1 })
   if (wasPublic) yield* (yield* TeaserCache).purgeTeaser(id)
-  return next
+  yield* clearAllRecipeNotifications(id)
+  return deleted
 })
 
 /**

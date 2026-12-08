@@ -11,6 +11,7 @@ import type {
 import type { Comment, CommentId } from "./comment.ts"
 import type { Group, GroupId, GroupSummary, Membership } from "./group.ts"
 import type { GroupLimit } from "./group-limits.ts"
+import type { Notification, NotificationId, NotificationKind } from "./notification.ts"
 import type { Recipe, RecipeId, RecipePage, RecipeSummary, Sharing, Tag } from "./recipe.ts"
 
 /**
@@ -157,8 +158,8 @@ export class EngagementStore extends Context.Service<
     readonly counts: (
       recipe: RecipeId,
     ) => Effect.Effect<{ readonly likeCount: number; readonly commentCount: number }>
-    /** Idempotent: a second Like keeps the first. */
-    readonly like: (member: MemberId, recipe: RecipeId, at: number) => Effect.Effect<void>
+    /** Idempotent: a second Like keeps the first. Returns true when newly liked. */
+    readonly like: (member: MemberId, recipe: RecipeId, at: number) => Effect.Effect<boolean>
     readonly unlike: (member: MemberId, recipe: RecipeId) => Effect.Effect<void>
     /** Everyone who liked the Recipe, most recent Like first. */
     readonly likers: (recipe: RecipeId) => Effect.Effect<ReadonlyArray<MemberId>>
@@ -264,6 +265,80 @@ export class TeaserCache extends Context.Service<
     readonly purgeTeaser: (id: RecipeId) => Effect.Effect<void>
   }
 >()("recipe-dock/TeaserCache") {}
+
+/**
+ * Reads and writes Notifications. Implemented with Drizzle on D1. Rules
+ * (who is notified, self-action suppression, visibility checks, retention)
+ * live in `notifications.ts`; the store only persists and enforces
+ * per-recipient event de-duplication.
+ */
+export class NotificationStore extends Context.Service<
+  NotificationStore,
+  {
+    /** Stores a Notification unless `(recipientId, eventKey)` already exists. */
+    readonly insertIfNew: (notification: Notification) => Effect.Effect<void>
+    /**
+     * Collapses a Like into the recipient's single `recipe_liked` Notification
+     * for `recipeId`, putting `actorId` first, marking it unread and bumping
+     * its time to `at`.
+     */
+    readonly upsertCollapsedLike: (input: {
+      readonly id: NotificationId
+      readonly recipientId: MemberId
+      readonly actorId: MemberId
+      readonly recipeId: RecipeId
+      readonly recipeTitle: string
+      readonly at: number
+    }) => Effect.Effect<void>
+    /** Replaces the actor list of an existing collapsed Like Notification, deleting it if empty. */
+    readonly syncLikeActors: (
+      recipientId: MemberId,
+      recipeId: RecipeId,
+      actorIds: ReadonlyArray<MemberId>,
+    ) => Effect.Effect<void>
+    /** The recipient's Notifications, newest bumped first. */
+    readonly listFor: (
+      recipientId: MemberId,
+      page: { readonly cursor: string | null; readonly limit: number },
+    ) => Effect.Effect<{
+      readonly notifications: ReadonlyArray<Notification>
+      readonly nextCursor: string | null
+    }>
+    /** Number of unread Notifications for `recipientId`. */
+    readonly unreadCount: (recipientId: MemberId) => Effect.Effect<number>
+    /** Marks every unread Notification of `recipientId` as read at `at`. */
+    readonly markAllRead: (recipientId: MemberId, at: number) => Effect.Effect<void>
+    /** Marks one Notification of `recipientId` as read at `at`. */
+    readonly markRead: (
+      recipientId: MemberId,
+      id: NotificationId,
+      at: number,
+    ) => Effect.Effect<void>
+    /** Every Notification pointing to `recipeId`. */
+    readonly listForRecipe: (recipeId: RecipeId) => Effect.Effect<ReadonlyArray<Notification>>
+    /** Every Notification of `recipientId` that points to a Recipe. */
+    readonly listForMemberWithRecipe: (
+      recipientId: MemberId,
+    ) => Effect.Effect<ReadonlyArray<Notification>>
+    /** Deletes the named Notifications. */
+    readonly deleteByIds: (ids: ReadonlyArray<NotificationId>) => Effect.Effect<void>
+    /** Deletes every Notification pointing to `commentId`. */
+    readonly deleteForComment: (commentId: CommentId) => Effect.Effect<void>
+    /** Deletes Notifications pointing to `recipeId` (all kinds, or only `kinds`). */
+    readonly deleteForRecipe: (
+      recipeId: RecipeId,
+      kinds?: ReadonlyArray<NotificationKind>,
+    ) => Effect.Effect<void>
+    /** Deletes Notifications pointing to `groupId` of the given `kinds`, optionally for one recipient. */
+    readonly deleteForGroup: (
+      groupId: GroupId,
+      kinds: ReadonlyArray<NotificationKind>,
+      recipientId?: MemberId,
+    ) => Effect.Effect<void>
+    /** Deletes up to `limit` Notifications bumped at or before `beforeMs`, returning how many were erased. */
+    readonly deleteExpiredBefore: (beforeMs: number, limit: number) => Effect.Effect<number>
+  }
+>()("recipe-dock/NotificationStore") {}
 
 /**
  * The Clock port. Every time-based rule reads time through Effect's `Clock`

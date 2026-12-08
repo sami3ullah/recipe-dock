@@ -13,6 +13,7 @@ import { CommentId } from "./comment.ts"
 import { commentLimits } from "./comment-limits.ts"
 import { engageableRecipe } from "./engagement.ts"
 import type { MemberId, MemberProfile } from "./member.ts"
+import { clearCommentNotifications, notifyComment } from "./notifications.ts"
 import { EngagementStore, MemberStore, now } from "./ports.ts"
 import type { Recipe, RecipeId } from "./recipe.ts"
 
@@ -134,12 +135,14 @@ export const postComment = Effect.fn("postComment")(function* (
 ) {
   const recipe = yield* engageableRecipe(author, id)
   const store = yield* EngagementStore
+  let parentAuthorId: MemberId | null = null
   if (input.parentId !== null) {
     const parent = yield* store.findComment(input.parentId)
     if (Option.isNone(parent) || parent.value.recipeId !== id || isDeleted(parent.value)) {
       return yield* new CommentNotAvailable()
     }
     if (parent.value.parentId !== null) return yield* new RepliesAreOneLevel()
+    parentAuthorId = parent.value.authorId
   }
   const time = yield* now
   if ((yield* store.commentsPostedSince(author, time - HOUR)) >= commentLimits.perHour) {
@@ -156,6 +159,7 @@ export const postComment = Effect.fn("postComment")(function* (
     deletedAt: null,
   }
   yield* store.insertComment(comment)
+  yield* notifyComment(comment, recipe, parentAuthorId)
   return yield* viewOne(author, recipe, comment)
 })
 
@@ -192,5 +196,6 @@ export const deleteComment = Effect.fn("deleteComment")(function* (
     return yield* new CannotChangeComment()
   }
   const store = yield* EngagementStore
-  return yield* store.updateComment({ ...comment, deletedAt: yield* now })
+  yield* store.updateComment({ ...comment, deletedAt: yield* now })
+  return yield* clearCommentNotifications(comment.id)
 })

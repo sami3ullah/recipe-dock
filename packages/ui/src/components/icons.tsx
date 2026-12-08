@@ -3,6 +3,7 @@
  * directly. Add an icon here before using it.
  */
 export {
+  BellIcon,
   BookOpenIcon,
   CameraIcon,
   CheckIcon,

@@ -98,6 +98,9 @@ export {
   GroupIds,
   Ingredient,
   IngredientSection,
+  MarkedSpot,
+  MarkedSpotField,
+  MarkedSpotReason,
   PartId,
   PhotoId,
   Quantity,
@@ -181,6 +184,7 @@ export {
 export { unitLabel, units } from "./recipe-units.ts"
 export {
   Checklist,
+  confirmRecipeOriginal,
   coverPhotoFile,
   createDraft,
   deleteRecipe,
@@ -205,6 +209,7 @@ export {
   RecipeTeaser,
   RecipeTeaserGone,
   recentlyDeleted,
+  resolveMarkedSpot,
   restoreRecipe,
   saveRecipe,
   StaleRecipe,
@@ -317,6 +322,7 @@ export {
   ImportId,
   ImportInvalidInput,
   ImportNotAvailable,
+  ImportRecipeSummary,
   ImportStatus,
   ImportView,
   Original,
@@ -330,12 +336,16 @@ export {
 export { importLimits, importPhotoType } from "./import-limits.ts"
 export {
   AiIngredient,
+  AiMarkedSpot,
   AiOutput,
   AiRecipe,
   AiStep,
   AiTip,
   mapAiOutputToDraft,
+  mapAiOutputToDrafts,
+  type MappedDraft,
   type MappedImport,
+  type MappedImports,
   nextUtcMidnightMs,
   roundTotalTimeMinutes,
 } from "./import-mapping.ts"
@@ -352,6 +362,7 @@ export {
   originalPhotoKey,
   processImport,
   purgeOrphanedOriginals,
+  removeOriginalIfUnused,
   requestOriginalPhotoUpload,
   resumeDueBudgetImports,
   retryImport,

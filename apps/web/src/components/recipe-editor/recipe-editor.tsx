@@ -5,6 +5,7 @@ import {
 } from "@recipe-dock/domain/recipe-access"
 import { Button } from "@recipe-dock/ui/components/button"
 import { CheckIcon, ChevronLeftIcon, XIcon } from "@recipe-dock/ui/components/icons"
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@recipe-dock/ui/components/sheet"
 import { cn } from "@recipe-dock/ui/lib/utils"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
@@ -15,6 +16,7 @@ import {
   type EditorContent,
   editorContentOf,
   failureOf,
+  type MarkedSpot,
   myGroupsQuery,
   type Recipe,
   type RecipeDetail,
@@ -45,6 +47,7 @@ import {
 } from "./editor-model.ts"
 import { RecipeMenu } from "../recipe-menu.tsx"
 import { IngredientsScreen, type LinkTitles } from "./ingredients-screen.tsx"
+import { CheckFirstWalk, MarkedSpotBadge } from "./marked-spot.tsx"
 import { OriginalPanel } from "./original-panel.tsx"
 import { PhotoScreen } from "./photo-screen.tsx"
 import { NameScreen, ServingsScreen, TimeScreen } from "./question-screens.tsx"
@@ -68,15 +71,28 @@ interface Base {
   readonly visibility: Recipe["visibility"]
   readonly groupIds: ReadonlyArray<string>
   readonly moderatorHiddenAt: number | null
+  readonly importId: string | null
+  readonly checkedAgainstOriginalAt: number | null
 }
 
-const baseOf = ({ id, version, state, visibility, groupIds, moderatorHiddenAt }: Recipe): Base => ({
+const baseOf = ({
   id,
   version,
   state,
   visibility,
   groupIds,
   moderatorHiddenAt,
+  importId,
+  checkedAgainstOriginalAt,
+}: Recipe): Base => ({
+  id,
+  version,
+  state,
+  visibility,
+  groupIds,
+  moderatorHiddenAt,
+  importId: importId ?? null,
+  checkedAgainstOriginalAt: checkedAgainstOriginalAt ?? null,
 })
 
 const desktopQuery = "(min-width: 1024px)"
@@ -223,10 +239,13 @@ const Preview = ({
 export const RecipeEditor = ({
   detail,
   screen,
+  explicitScreen = false,
 }: {
   /** Null for a new Recipe, created on the first Continue. */
   readonly detail: RecipeDetail | null
   readonly screen: Screen
+  /** True when the URL explicitly requested a screen (skips auto-opening Check first). */
+  readonly explicitScreen?: boolean
 }) => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -237,6 +256,18 @@ export const RecipeEditor = ({
   const [base, setBase] = useState<Base | null>(() =>
     detail === null ? null : baseOf(detail.recipe),
   )
+  const [markedSpots, setMarkedSpots] = useState<ReadonlyArray<MarkedSpot>>(
+    () => detail?.recipe.markedSpots ?? [],
+  )
+  const [checkMode, setCheckMode] = useState<"intro" | "spot" | null>(() =>
+    detail !== null &&
+    detail.recipe.state === "draft" &&
+    (detail.recipe.markedSpots?.length ?? 0) > 0 &&
+    !explicitScreen
+      ? "intro"
+      : null,
+  )
+  const [confirmOriginalOpen, setConfirmOriginalOpen] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [reviewProblems, setReviewProblems] = useState<ReadonlyArray<Problem> | null>(null)
@@ -398,11 +429,80 @@ export const RecipeEditor = ({
     else await openOverview(recipeId)
   }
 
-  const commitPublish = () =>
+  const seeOriginal = () => {
+    setSideTab("original")
+    setConfirmOriginalOpen(false)
+    window.requestAnimationFrame(() => {
+      document.querySelector('[data-testid="original-panel"]')?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      })
+    })
+  }
+
+  const handleLooksRight = async (spotId: string) => {
+    if (base === null) return
+    setBusy(true)
+    setFailed(false)
+    try {
+      const updated = await api.recipes.resolveSpot({
+        params: { recipeId: base.id, spotId },
+      })
+      setBase(baseOf(updated))
+      setMarkedSpots(updated.markedSpots ?? [])
+      void queryClient.invalidateQueries({ queryKey: ["recipes"] })
+      void queryClient.invalidateQueries({ queryKey: ["imports", "mine"] })
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleSaveSpotChange = async (spotId: string, changes: Partial<EditorContent>) => {
+    if (base === null) return
+    const nextContent = { ...content, ...changes }
+    setContent(nextContent)
+    setBusy(true)
+    setFailed(false)
+    try {
+      const updated = await api.recipes.save({
+        params: { recipeId: base.id },
+        payload: {
+          baseVersion: base.version,
+          content: savable(nextContent),
+          resolvedSpotIds: [spotId],
+        },
+      })
+      setBase(baseOf(updated))
+      setDirty(false)
+      setMarkedSpots(updated.markedSpots ?? [])
+      void queryClient.invalidateQueries({ queryKey: ["recipes"] })
+      void queryClient.invalidateQueries({ queryKey: ["imports", "mine"] })
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const commitPublish = (confirmFirst = false) =>
     run(async () => {
       const shared = sharedTo(visibility, groupIds)
-      const saved = await persist()
+      let saved = await persist()
       if (saved === null) return
+      if (confirmFirst && saved.checkedAgainstOriginalAt === null) {
+        try {
+          const confirmed = await api.recipes.confirmOriginal({
+            params: { recipeId: saved.id },
+          })
+          saved = baseOf(confirmed)
+          setBase(saved)
+        } catch {
+          setFailed(true)
+          return
+        }
+      }
       // A Published Recipe's edit went live on save; only new sharing needs publishing.
       if (
         saved.state === "published" &&
@@ -410,6 +510,7 @@ export const RecipeEditor = ({
         sameGroups(saved.groupIds, shared)
       ) {
         setNarrowing(null)
+        setConfirmOriginalOpen(false)
         await finish(saved.id)
         return
       }
@@ -419,17 +520,25 @@ export const RecipeEditor = ({
           payload: { baseVersion: saved.version, visibility, groupIds: shared },
         })
         setNarrowing(null)
+        setConfirmOriginalOpen(false)
         await finish(saved.id)
       } catch (error) {
         setNarrowing(null)
+        setConfirmOriginalOpen(false)
         const refused = failureOf<"recipes", "publish", "PublishChecksFailed">(
           error,
           "PublishChecksFailed",
         )
         const stale = failureOf<"recipes", "publish", "StaleRecipe">(error, "StaleRecipe")
         const outside = failureOf<"recipes", "publish", "NotInGroup">(error, "NotInGroup")
-        if (refused !== undefined) setReviewProblems(publishProblems(content, refused.checklist))
-        else if (stale !== undefined) setConflict(stale.latest)
+        if (refused !== undefined) {
+          const needsOriginal = refused.checklist.some(
+            ({ check, passed }) => check === "original" && !passed,
+          )
+          const otherProblems = publishProblems(content, refused.checklist)
+          if (otherProblems.length > 0) setReviewProblems(otherProblems)
+          else if (needsOriginal) setConfirmOriginalOpen(true)
+        } else if (stale !== undefined) setConflict(stale.latest)
         else if (outside !== undefined) {
           setGroupProblem("You're no longer in one of these groups")
           void queryClient.invalidateQueries({ queryKey: ["groups"] })
@@ -444,6 +553,11 @@ export const RecipeEditor = ({
     setReviewProblems(problems)
     setGroupProblem(sharing)
     if (problems.length > 0 || sharing !== null) return
+    // Publish Check 8: an unconfirmed imported Draft opens "Does it match your original?"
+    if (base !== null && base.importId !== null && base.checkedAgainstOriginalAt === null) {
+      setConfirmOriginalOpen(true)
+      return
+    }
     // Narrowing a Published Recipe's audience asks one confirm about who loses access.
     if (base !== null) {
       const narrowed = visibilityNarrowing(base, { visibility, groupIds: shared })
@@ -577,87 +691,144 @@ export const RecipeEditor = ({
         {/* One column for the form, its composer and its buttons: one left and one right edge. */}
         <div className="mx-auto flex w-full max-w-[640px] flex-col px-5 lg:px-0">
           <main className="flex flex-1 flex-col gap-6 pt-4 pb-6">
-            {screen === "review" ? null : (
-              <p className="-mb-3 text-sm text-muted-foreground">
-                {screen === "photo" ? "Last step" : `Step ${step} of ${questionCount}`}
-              </p>
-            )}
-            {conflict === null ? null : (
-              <div role="alert" className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
-                <p className="font-medium">This Recipe was changed on another device.</p>
-                <div className="flex gap-2">
-                  <Button type="button" variant="outline" onClick={() => resolveConflict("latest")}>
-                    Load latest
-                  </Button>
-                  <Button type="button" variant="outline" onClick={() => resolveConflict("mine")}>
-                    Keep mine
-                  </Button>
-                </div>
-              </div>
-            )}
-            {failed ? (
-              <p role="alert" className="text-sm text-destructive">
-                We couldn't save that. Please try again.
-              </p>
-            ) : null}
-            {screen === "name" ? <NameScreen {...screenProps} /> : null}
-            {screen === "servings" ? <ServingsScreen {...screenProps} /> : null}
-            {screen === "time" ? <TimeScreen {...screenProps} /> : null}
-            {screen === "ingredients" ? (
-              <IngredientsScreen
-                {...screenProps}
-                recipeId={base?.id ?? null}
-                linkTitles={linkTitles}
-                onLinkTitle={(id, title) =>
-                  setLinkTitles((titles) => new Map(titles).set(id, title))
-                }
-              />
-            ) : null}
-            {screen === "steps" ? <StepsScreen {...screenProps} /> : null}
-            {screen === "photo" ? (
-              <PhotoScreen {...screenProps} recipeId={base?.id ?? null} />
-            ) : null}
-            {screen === "review" ? (
-              <ReviewScreen
+            {checkMode !== null ? (
+              <CheckFirstWalk
+                key={checkMode}
+                spots={markedSpots}
                 content={content}
-                recipeId={base?.id ?? null}
-                published={published}
-                problems={reviewProblems ?? []}
-                onGo={(to) => go(to)}
-              >
-                {desktop ? null : whoCanSeeIt}
-              </ReviewScreen>
-            ) : null}
+                original={detail?.original ?? null}
+                startAtSpot={checkMode === "spot"}
+                busy={busy}
+                onLooksRight={handleLooksRight}
+                onSaveSpotChange={handleSaveSpotChange}
+                onSeeOriginal={seeOriginal}
+                onDone={() => {
+                  setCheckMode(null)
+                  if (screen !== "review") go("review")
+                }}
+              />
+            ) : (
+              <>
+                {screen === "review" ? null : (
+                  <div className="-mb-3 flex items-center justify-between gap-2">
+                    <p className="text-sm text-muted-foreground">
+                      {screen === "photo" ? "Last step" : `Step ${step} of ${questionCount}`}
+                    </p>
+                    {originalId !== null ? (
+                      <button
+                        type="button"
+                        data-testid="editor-original-link"
+                        onClick={seeOriginal}
+                        className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                      >
+                        Your original
+                      </button>
+                    ) : null}
+                  </div>
+                )}
+                {screen !== "review" &&
+                markedSpots.some(
+                  (s) =>
+                    (screen === "name" && s.field === "title") ||
+                    (screen === "servings" && s.field === "yield") ||
+                    (screen === "time" && s.field === "totalTime") ||
+                    (screen === "ingredients" && s.field === "ingredient") ||
+                    (screen === "steps" && (s.field === "step" || s.field === "tip")),
+                ) ? (
+                  <MarkedSpotBadge />
+                ) : null}
+                {conflict === null ? null : (
+                  <div role="alert" className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+                    <p className="font-medium">This Recipe was changed on another device.</p>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => resolveConflict("latest")}
+                      >
+                        Load latest
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => resolveConflict("mine")}
+                      >
+                        Keep mine
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                {failed ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    We couldn't save that. Please try again.
+                  </p>
+                ) : null}
+                {screen === "name" ? <NameScreen {...screenProps} /> : null}
+                {screen === "servings" ? <ServingsScreen {...screenProps} /> : null}
+                {screen === "time" ? <TimeScreen {...screenProps} /> : null}
+                {screen === "ingredients" ? (
+                  <IngredientsScreen
+                    {...screenProps}
+                    recipeId={base?.id ?? null}
+                    linkTitles={linkTitles}
+                    onLinkTitle={(id, title) =>
+                      setLinkTitles((titles) => new Map(titles).set(id, title))
+                    }
+                  />
+                ) : null}
+                {screen === "steps" ? <StepsScreen {...screenProps} /> : null}
+                {screen === "photo" ? (
+                  <PhotoScreen {...screenProps} recipeId={base?.id ?? null} />
+                ) : null}
+                {screen === "review" ? (
+                  <ReviewScreen
+                    content={content}
+                    recipeId={base?.id ?? null}
+                    published={published}
+                    problems={reviewProblems ?? []}
+                    markedSpots={markedSpots}
+                    original={originalId === null ? null : (detail?.original ?? null)}
+                    onSeeOriginal={originalId === null ? undefined : seeOriginal}
+                    onCheckNext={markedSpots.length > 0 ? () => setCheckMode("spot") : undefined}
+                    onGo={(to) => go(to)}
+                  >
+                    {desktop ? null : whoCanSeeIt}
+                  </ReviewScreen>
+                ) : null}
+              </>
+            )}
             {!desktop && originalId !== null ? (
               <OriginalPanel originalId={originalId} onDeleted={() => setOriginalId(null)} />
             ) : null}
           </main>
 
-          <footer className="sticky bottom-0 z-20 bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-            <div className="flex items-center gap-3 py-3">
-              {desktop ||
-              screenBefore(screen) === null ||
-              (screen === "review" && published) ? null : (
+          {checkMode !== null ? null : (
+            <footer className="sticky bottom-0 z-20 bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+              <div className="flex items-center gap-3 py-3">
+                {desktop ||
+                screenBefore(screen) === null ||
+                (screen === "review" && published) ? null : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="size-14 shrink-0 rounded-full"
+                    aria-label="Back"
+                    onClick={() => void back()}
+                  >
+                    <ChevronLeftIcon className="size-6" />
+                  </Button>
+                )}
                 <Button
                   type="button"
-                  variant="outline"
-                  className="size-14 shrink-0 rounded-full"
-                  aria-label="Back"
-                  onClick={() => void back()}
+                  className="h-14 flex-1 rounded-full text-base"
+                  aria-busy={busy || undefined}
+                  onClick={() => void (screen === "review" ? publish() : next())}
                 >
-                  <ChevronLeftIcon className="size-6" />
+                  {primaryLabel}
                 </Button>
-              )}
-              <Button
-                type="button"
-                className="h-14 flex-1 rounded-full text-base"
-                aria-busy={busy || undefined}
-                onClick={() => void (screen === "review" ? publish() : next())}
-              >
-                {primaryLabel}
-              </Button>
-            </div>
-          </footer>
+              </div>
+            </footer>
+          )}
         </div>
 
         {desktop ? (
@@ -730,6 +901,70 @@ export const RecipeEditor = ({
           <p>{narrowingCopy(narrowing).body}</p>
         </ConfirmSheet>
       )}
+      <Sheet
+        open={confirmOriginalOpen}
+        onOpenChange={(isOpen) => (isOpen ? undefined : setConfirmOriginalOpen(false))}
+      >
+        <SheetContent
+          side="bottom"
+          showCloseButton={false}
+          className="mx-auto max-w-xl rounded-t-3xl p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)]"
+        >
+          <div className="flex flex-col gap-4">
+            <SheetTitle className="font-serif text-2xl">Does it match your original?</SheetTitle>
+            <SheetDescription render={<div />} className="flex flex-col gap-2 text-base">
+              {markedSpots.length > 0 ? (
+                <p>
+                  There{" "}
+                  {markedSpots.length === 1
+                    ? "is 1 open spot"
+                    : `are ${markedSpots.length} open spots`}{" "}
+                  we weren't sure about. Check them first, or confirm that the recipe matches your
+                  original before publishing.
+                </p>
+              ) : (
+                <p>
+                  This draft came from an import. Make sure the amounts, ingredients and steps match
+                  your original before publishing.
+                </p>
+              )}
+            </SheetDescription>
+            {markedSpots.length > 0 ? (
+              <Button
+                type="button"
+                variant="secondary"
+                className="h-12 rounded-full text-base"
+                onClick={() => {
+                  setConfirmOriginalOpen(false)
+                  setCheckMode("spot")
+                }}
+              >
+                Check{" "}
+                {markedSpots.length === 1 ? "1 open spot" : `${markedSpots.length} open spots`}{" "}
+                first
+              </Button>
+            ) : null}
+            <div className="flex flex-col gap-2 sm:flex-row-reverse">
+              <Button
+                type="button"
+                className="h-12 flex-1 rounded-full text-base"
+                aria-busy={busy || undefined}
+                onClick={() => void commitPublish(true)}
+              >
+                Yes, publish
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-12 flex-1 rounded-full text-base"
+                onClick={seeOriginal}
+              >
+                See my original
+              </Button>
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }

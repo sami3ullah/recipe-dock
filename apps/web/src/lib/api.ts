@@ -145,6 +145,14 @@ export const api = {
     create: route<"recipes", "create">("POST", "/api/recipes"),
     get: route<"recipes", "get">("GET", "/api/recipes/:recipeId"),
     save: route<"recipes", "save">("PUT", "/api/recipes/:recipeId"),
+    confirmOriginal: route<"recipes", "confirmOriginal">(
+      "POST",
+      "/api/recipes/:recipeId/confirm-original",
+    ),
+    resolveSpot: route<"recipes", "resolveSpot">(
+      "POST",
+      "/api/recipes/:recipeId/spots/:spotId/resolve",
+    ),
     publish: route<"recipes", "publish">("POST", "/api/recipes/:recipeId/publish"),
     unpublish: route<"recipes", "unpublish">("POST", "/api/recipes/:recipeId/unpublish"),
     delete: route<"recipes", "delete">("DELETE", "/api/recipes/:recipeId"),
@@ -283,6 +291,8 @@ export type Recipe = RecipeDetail["recipe"]
 export type RecipeContent = Wire<Endpoint<"recipes", "create">["~Payload"]>
 export type RecipeSummary = Success<"recipes", "myRecipes">["recipes"][number]
 export type Visibility = NonNullable<Recipe["visibility"]>
+export type MarkedSpot = NonNullable<Recipe["markedSpots"]>[number]
+export type Original = NonNullable<RecipeDetail["original"]>
 type WireStep = RecipeContent["steps"][number]
 export type Tip = NonNullable<WireStep["tips"]>[number]
 export type Step = Omit<WireStep, "tips" | "disabledTimers"> & {

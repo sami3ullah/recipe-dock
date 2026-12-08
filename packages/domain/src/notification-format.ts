@@ -79,6 +79,12 @@ export const formatNotification = (notification: FormattableNotification): strin
     case "comment_restored":
       return `Your comment on ${title} was restored by a Moderator`
     case "import_done":
+      if (
+        notification.targetTitle !== null &&
+        /^Found \d+ recipes$/i.test(notification.targetTitle)
+      ) {
+        return `${notification.targetTitle} — ready to check`
+      }
       return notification.targetTitle !== null && notification.targetTitle.trim() !== ""
         ? `Your imported recipe "${notification.targetTitle}" is ready to check`
         : "Your imported recipe is ready to check"

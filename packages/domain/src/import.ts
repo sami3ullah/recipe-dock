@@ -6,12 +6,13 @@
  * - Original: the photos or text an Import started from, kept with the Drafts as an
  *   owner-only heritage record.
  */
+import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 
 import { ImportId, OriginalId } from "./import-ids.ts"
 import { MemberId } from "./member.ts"
 import { UploadTarget } from "./photos.ts"
-import { PhotoId, RecipeId, Tag } from "./recipe.ts"
+import { PhotoId, RecipeId, RecipeState, Tag } from "./recipe.ts"
 
 export { ImportId, OriginalId }
 
@@ -22,6 +23,7 @@ export const ImportStatus = Schema.Literals([
   "failed",
   "not_a_recipe",
   "cancelled",
+  "dismissed",
   "done",
 ])
 export type ImportStatus = typeof ImportStatus.Type
@@ -53,6 +55,15 @@ export const RecipeImport = Schema.Struct({
 })
 export type RecipeImport = typeof RecipeImport.Type
 
+/** One Draft/Recipe produced by an Import, for the "Found N recipes" list. */
+export const ImportRecipeSummary = Schema.Struct({
+  id: RecipeId,
+  title: Schema.String,
+  state: RecipeState,
+  openSpotCount: Schema.Int,
+})
+export type ImportRecipeSummary = typeof ImportRecipeSummary.Type
+
 /** What the UI displays for an Import card or status check. */
 export const ImportView = Schema.Struct({
   id: ImportId,
@@ -62,6 +73,9 @@ export const ImportView = Schema.Struct({
   status: ImportStatus,
   retryAfter: Schema.NullOr(Schema.Int),
   recipeIds: Schema.Array(RecipeId),
+  recipes: Schema.Array(ImportRecipeSummary).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed([])),
+  ),
   suggestedTags: Schema.Array(Tag),
   createdAt: Schema.Int,
   updatedAt: Schema.Int,

@@ -452,6 +452,8 @@ export class ImportStore extends Context.Service<
     ) => Effect.Effect<ReadonlyArray<ImportId>>
     /** Originals referenced by no Recipe and no non-terminal Import, for daily cleanup. */
     readonly findOrphanedOriginals: (limit: number) => Effect.Effect<ReadonlyArray<Original>>
+    /** True when any Recipe or non-terminal Import still references `originalId`. */
+    readonly isOriginalReferenced: (originalId: OriginalId) => Effect.Effect<boolean>
   }
 >()("recipe-dock/ImportStore") {}
 

@@ -15,8 +15,10 @@ import { unitOfWord } from "./ingredient-line.ts"
 import type {
   Ingredient,
   IngredientSection,
+  MarkedSpot,
   Quantity,
   RecipeContent,
+  RecipeId,
   Step,
   StepIngredient,
   Tag,
@@ -25,6 +27,7 @@ import type {
   Unit,
   Yield,
 } from "./recipe.ts"
+import { MarkedSpotField, MarkedSpotReason } from "./recipe.ts"
 import { storageLimits, tipLimits, yieldLimits } from "./recipe-limits.ts"
 import { normalTag, suggestedTags as fixedSuggestedTags } from "./recipe-tags.ts"
 import { totalTimePresets } from "./recipe-total-time.ts"
@@ -54,6 +57,8 @@ export const AiIngredient = Schema.Struct({
   unit: Schema.NullOr(Schema.String),
   note: Schema.optional(Schema.NullOr(Schema.String)),
   optional: Schema.optional(Schema.Boolean),
+  /** 0-based index into `recipes` when this Ingredient is another part from the same Import. */
+  linkedRecipeIndex: Schema.optional(Schema.NullOr(Schema.Int)),
 })
 export type AiIngredient = typeof AiIngredient.Type
 
@@ -70,6 +75,18 @@ export const AiTip = Schema.Struct({
 })
 export type AiTip = typeof AiTip.Type
 
+export const AiMarkedSpot = Schema.Struct({
+  field: MarkedSpotField,
+  /** 0-based index into ingredients, steps or tips when applicable, else null. */
+  index: Schema.NullOr(Schema.Int),
+  reason: MarkedSpotReason,
+  /** Cut-out line or excerpt from the Original, or null when guessed / absent. */
+  originalExcerpt: Schema.NullOr(Schema.String),
+  /** 1-based page number when Original is photos, or null. */
+  originalPage: Schema.NullOr(Schema.Int),
+})
+export type AiMarkedSpot = typeof AiMarkedSpot.Type
+
 export const AiRecipe = Schema.Struct({
   title: Schema.String,
   description: Schema.optional(Schema.NullOr(Schema.String)),
@@ -80,6 +97,7 @@ export const AiRecipe = Schema.Struct({
   steps: Schema.Array(AiStep),
   tips: Schema.Array(AiTip),
   suggestedTags: Schema.optional(Schema.Array(Schema.String)),
+  markedSpots: Schema.optional(Schema.Array(AiMarkedSpot)),
 })
 export type AiRecipe = typeof AiRecipe.Type
 
@@ -204,22 +222,51 @@ const normalizeForDedup = (text: string): string =>
 
 const fixedTagSet: ReadonlySet<string> = new Set(fixedSuggestedTags)
 
+export interface MappedDraft {
+  readonly content: RecipeContent
+  readonly suggestedTags: ReadonlyArray<Tag>
+  readonly markedSpots: ReadonlyArray<MarkedSpot>
+}
+
 export type MappedImport =
   | { readonly kind: "not_a_recipe" }
   | {
       readonly kind: "recipe"
       readonly content: RecipeContent
       readonly suggestedTags: ReadonlyArray<Tag>
+      readonly markedSpots: ReadonlyArray<MarkedSpot>
     }
 
-/** Maps validated AI output into a Draft's `RecipeContent` and suggested Tags. */
-export const mapAiOutputToDraft = (output: AiOutput): MappedImport => {
-  if (!output.isRecipe || output.recipes.length === 0) {
-    return { kind: "not_a_recipe" }
-  }
-  const first = output.recipes[0]
-  if (first === undefined) return { kind: "not_a_recipe" }
+export type MappedImports =
+  | { readonly kind: "not_a_recipe" }
+  | {
+      readonly kind: "recipes"
+      readonly drafts: ReadonlyArray<MappedDraft>
+    }
 
+/** True when adding edge `from -> to` would introduce a cycle in `edges`. */
+const wouldCycle = (edges: ReadonlyMap<number, ReadonlySet<number>>, from: number, to: number) => {
+  if (from === to) return true
+  const visited = new Set<number>()
+  const stack = [to]
+  while (stack.length > 0) {
+    const current = stack.pop()!
+    if (current === from) return true
+    if (visited.has(current)) continue
+    visited.add(current)
+    for (const next of edges.get(current) ?? []) {
+      if (!visited.has(next)) stack.push(next)
+    }
+  }
+  return false
+}
+
+const mapOneAiRecipe = (
+  first: AiRecipe,
+  recipeIndex: number,
+  recipeIds: ReadonlyArray<RecipeId>,
+  edges: Map<number, Set<number>>,
+): MappedDraft => {
   const sectionIds = new Map<string, string>()
   const ingredientSections: Array<IngredientSection> = []
   const getSectionId = (rawSection: string | null): string | null => {
@@ -252,6 +299,24 @@ export const mapAiOutputToDraft = (output: AiOutput): MappedImport => {
           : rawNote,
       storageLimits.text,
     )
+    let linkedRecipeId: RecipeId | null = null
+    const targetIdx = raw.linkedRecipeIndex
+    if (
+      targetIdx !== undefined &&
+      targetIdx !== null &&
+      targetIdx >= 0 &&
+      targetIdx < recipeIds.length &&
+      targetIdx !== recipeIndex &&
+      !wouldCycle(edges, recipeIndex, targetIdx)
+    ) {
+      const targetId = recipeIds[targetIdx]
+      if (targetId !== undefined) {
+        linkedRecipeId = targetId
+        const set = edges.get(recipeIndex) ?? new Set<number>()
+        set.add(targetIdx)
+        edges.set(recipeIndex, set)
+      }
+    }
     ingredientIdByIndex.set(index, id)
     ingredients.push({
       id,
@@ -261,7 +326,7 @@ export const mapAiOutputToDraft = (output: AiOutput): MappedImport => {
       name,
       note,
       optional: raw.optional ?? false,
-      linkedRecipeId: null,
+      linkedRecipeId,
     })
   }
 
@@ -270,6 +335,7 @@ export const mapAiOutputToDraft = (output: AiOutput): MappedImport => {
 
   const keptSteps: Array<{ readonly oldIndex1Based: number; readonly step: Step }> = []
   const oldToNewStep = new Map<number, number>()
+  const stepIdByOldIndex = new Map<number, string>()
 
   for (const [index, raw] of first.steps.slice(0, storageLimits.list).entries()) {
     const text = clip(raw.text, storageLimits.text)
@@ -285,11 +351,13 @@ export const mapAiOutputToDraft = (output: AiOutput): MappedImport => {
       }
     }
     const newIndex = keptSteps.length
+    const stepId = `step-${newIndex + 1}`
     oldToNewStep.set(index + 1, newIndex)
+    stepIdByOldIndex.set(index, stepId)
     keptSteps.push({
       oldIndex1Based: index + 1,
       step: {
-        id: `step-${newIndex + 1}`,
+        id: stepId,
         text,
         ingredients: links,
         tips: [],
@@ -300,9 +368,10 @@ export const mapAiOutputToDraft = (output: AiOutput): MappedImport => {
 
   const recipeTips: Array<Tip> = []
   const stepTipsByNewIndex = new Map<number, Array<Tip>>()
+  const tipIdByOldIndex = new Map<number, string>()
   let tipSeq = 0
 
-  for (const raw of first.tips) {
+  for (const [index, raw] of first.tips.entries()) {
     const text = clip(raw.text, tipLimits.text)
     if (text === "") continue
     tipSeq += 1
@@ -311,6 +380,7 @@ export const mapAiOutputToDraft = (output: AiOutput): MappedImport => {
       kind: raw.kind === "dont" || raw.kind === "warning" ? "warning" : "advice",
       text,
     }
+    tipIdByOldIndex.set(index, tip.id)
     const targetStep = raw.appliesToStep !== null ? oldToNewStep.get(raw.appliesToStep) : undefined
     if (targetStep !== undefined) {
       const bucket = stepTipsByNewIndex.get(targetStep) ?? []
@@ -348,8 +418,48 @@ export const mapAiOutputToDraft = (output: AiOutput): MappedImport => {
     }
   }
 
+  const markedSpots: Array<MarkedSpot> = []
+  const seenSpotKeys = new Set<string>()
+  for (const raw of (first.markedSpots ?? []).slice(0, storageLimits.list)) {
+    let partId: string | null = null
+    if (raw.field === "ingredient") {
+      if (raw.index === null) continue
+      const resolved = ingredientIdByIndex.get(raw.index)
+      if (resolved === undefined) continue
+      partId = resolved
+    } else if (raw.field === "step") {
+      if (raw.index === null) continue
+      const resolved = stepIdByOldIndex.get(raw.index)
+      if (resolved === undefined) continue
+      partId = resolved
+    } else if (raw.field === "tip") {
+      if (raw.index === null) continue
+      const resolved = tipIdByOldIndex.get(raw.index)
+      if (resolved === undefined) continue
+      partId = resolved
+    }
+    const dedupKey = `${raw.field}:${partId ?? ""}`
+    if (seenSpotKeys.has(dedupKey)) continue
+    seenSpotKeys.add(dedupKey)
+    const excerpt =
+      raw.reason === "guessed" || raw.originalExcerpt === null
+        ? null
+        : clip(raw.originalExcerpt, storageLimits.text) || null
+    const page =
+      raw.originalPage !== null && Number.isInteger(raw.originalPage) && raw.originalPage >= 1
+        ? raw.originalPage
+        : null
+    markedSpots.push({
+      id: `spot-${markedSpots.length + 1}`,
+      field: raw.field,
+      partId,
+      reason: raw.reason,
+      originalExcerpt: excerpt,
+      originalPage: page,
+    })
+  }
+
   return {
-    kind: "recipe",
     content: {
       title: clip(first.title, storageLimits.text),
       description: clip(first.description ?? "", storageLimits.text),
@@ -363,5 +473,37 @@ export const mapAiOutputToDraft = (output: AiOutput): MappedImport => {
       coverPhotoId: null,
     },
     suggestedTags,
+    markedSpots,
+  }
+}
+
+/**
+ * Maps validated AI output into one or more Drafts, wiring Linked Recipe links
+ * between parts used in other parts (acyclic, no self-links) and mapping
+ * uncertain/guessed `markedSpots` to stable `partId`s.
+ */
+export const mapAiOutputToDrafts = (
+  output: AiOutput,
+  recipeIds: ReadonlyArray<RecipeId> = [],
+): MappedImports => {
+  if (!output.isRecipe || output.recipes.length === 0) {
+    return { kind: "not_a_recipe" }
+  }
+  const edges = new Map<number, Set<number>>()
+  const drafts = output.recipes.map((recipe, idx) => mapOneAiRecipe(recipe, idx, recipeIds, edges))
+  return { kind: "recipes", drafts }
+}
+
+/** Maps validated AI output into a single Draft (first recipe). */
+export const mapAiOutputToDraft = (output: AiOutput): MappedImport => {
+  const mapped = mapAiOutputToDrafts(output)
+  if (mapped.kind === "not_a_recipe") return mapped
+  const first = mapped.drafts[0]
+  if (first === undefined) return { kind: "not_a_recipe" }
+  return {
+    kind: "recipe",
+    content: first.content,
+    suggestedTags: first.suggestedTags,
+    markedSpots: first.markedSpots,
   }
 }

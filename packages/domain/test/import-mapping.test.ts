@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest"
 
 import {
   mapAiOutputToDraft,
+  mapAiOutputToDrafts,
   nextUtcMidnightMs,
   roundTotalTimeMinutes,
 } from "../src/import-mapping.ts"
+import { failingChecks, publishChecks } from "../src/publish-checks.ts"
+import { RecipeId } from "../src/recipe.ts"
 
 describe("roundTotalTimeMinutes", () => {
   it("rounds positive durations up to the next Total Time preset", () => {
@@ -222,5 +225,238 @@ describe("mapAiOutputToDraft", () => {
     expect(result.content.ingredients[1]!.quantity).toEqual({ amount: 0.5, upTo: null })
     expect(result.content.totalTime).toBeNull()
     expect(result.content.yield).toBeNull()
+  })
+})
+
+describe("mapAiOutputToDrafts", () => {
+  it("maps markedSpots (uncertain with original pointer and guessed without) to stable partIds", () => {
+    const result = mapAiOutputToDrafts({
+      isRecipe: true,
+      recipes: [
+        {
+          title: "Grandma's Pulao",
+          description: null,
+          yieldCount: 4,
+          yieldNoun: "servings",
+          totalTimeMinutes: 45,
+          ingredients: [
+            {
+              section: null,
+              name: "salt",
+              quantity: "1",
+              unit: "tsp",
+              note: null,
+              optional: false,
+            },
+            {
+              section: null,
+              name: "rice",
+              quantity: "2",
+              unit: "cups",
+              note: null,
+              optional: false,
+            },
+          ],
+          steps: [{ text: "Cook rice until fluffy.", ingredientIndices: [0, 1] }],
+          tips: [],
+          suggestedTags: [],
+          markedSpots: [
+            {
+              field: "ingredient",
+              index: 0,
+              reason: "uncertain",
+              originalExcerpt: "1 t? salt",
+              originalPage: 1,
+            },
+            {
+              field: "totalTime",
+              index: null,
+              reason: "guessed",
+              originalExcerpt: null,
+              originalPage: null,
+            },
+            {
+              field: "step",
+              index: 0,
+              reason: "uncertain",
+              originalExcerpt: "cook till done",
+              originalPage: 2,
+            },
+            {
+              // Out-of-bounds index should be dropped silently
+              field: "ingredient",
+              index: 99,
+              reason: "uncertain",
+              originalExcerpt: "ghost",
+              originalPage: null,
+            },
+          ],
+        },
+      ],
+    })
+
+    expect(result.kind).toBe("recipes")
+    if (result.kind !== "recipes") return
+    expect(result.drafts).toHaveLength(1)
+    const draft = result.drafts[0]!
+    expect(draft.markedSpots).toEqual([
+      {
+        id: "spot-1",
+        field: "ingredient",
+        partId: draft.content.ingredients[0]!.id,
+        reason: "uncertain",
+        originalExcerpt: "1 t? salt",
+        originalPage: 1,
+      },
+      {
+        id: "spot-2",
+        field: "totalTime",
+        partId: null,
+        reason: "guessed",
+        originalExcerpt: null,
+        originalPage: null,
+      },
+      {
+        id: "spot-3",
+        field: "step",
+        partId: draft.content.steps[0]!.id,
+        reason: "uncertain",
+        originalExcerpt: "cook till done",
+        originalPage: 2,
+      },
+    ])
+  })
+
+  it("produces several Drafts, links parts used in other parts, prevents cycles, and leaves unrelated recipes unlinked", () => {
+    const ids = [RecipeId.make("r-dish"), RecipeId.make("r-sauce"), RecipeId.make("r-salad")]
+    const result = mapAiOutputToDrafts(
+      {
+        isRecipe: true,
+        recipes: [
+          {
+            title: "Tacos",
+            description: null,
+            yieldCount: 4,
+            yieldNoun: "servings",
+            totalTimeMinutes: 30,
+            ingredients: [
+              {
+                section: null,
+                name: "Salsa Verde",
+                quantity: "1",
+                unit: "cup",
+                note: null,
+                optional: false,
+                linkedRecipeIndex: 1,
+              },
+              {
+                section: null,
+                name: "tortillas",
+                quantity: "8",
+                unit: null,
+                note: null,
+                optional: false,
+                linkedRecipeIndex: 0, // self-link must be ignored
+              },
+            ],
+            steps: [{ text: "Assemble tacos with salsa.", ingredientIndices: [0, 1] }],
+            tips: [],
+            suggestedTags: ["weeknight"],
+          },
+          {
+            title: "Salsa Verde",
+            description: null,
+            yieldCount: 1,
+            yieldNoun: "jar",
+            totalTimeMinutes: 15,
+            ingredients: [
+              {
+                section: null,
+                name: "tomatillos",
+                quantity: "6",
+                unit: null,
+                note: null,
+                optional: false,
+                linkedRecipeIndex: 0, // cycle back to Tacos must be dropped
+              },
+            ],
+            steps: [{ text: "Blend tomatillos.", ingredientIndices: [0] }],
+            tips: [],
+            suggestedTags: ["quick"],
+          },
+          {
+            title: "Cucumber Salad",
+            description: null,
+            yieldCount: 2,
+            yieldNoun: "servings",
+            totalTimeMinutes: 10,
+            ingredients: [
+              {
+                section: null,
+                name: "cucumber",
+                quantity: "1",
+                unit: null,
+                note: null,
+                optional: false,
+                linkedRecipeIndex: null,
+              },
+            ],
+            steps: [{ text: "Slice and toss.", ingredientIndices: [0] }],
+            tips: [],
+            suggestedTags: [],
+          },
+        ],
+      },
+      ids,
+    )
+
+    expect(result.kind).toBe("recipes")
+    if (result.kind !== "recipes") return
+    expect(result.drafts).toHaveLength(3)
+    // Tacos -> Salsa Verde linked automatically
+    expect(result.drafts[0]!.content.ingredients[0]!.linkedRecipeId).toBe(ids[1])
+    // Self-link ignored
+    expect(result.drafts[0]!.content.ingredients[1]!.linkedRecipeId).toBeNull()
+    // Cycle-creating link dropped
+    expect(result.drafts[1]!.content.ingredients[0]!.linkedRecipeId).toBeNull()
+    // Unrelated recipe gets no links
+    expect(result.drafts[2]!.content.ingredients[0]!.linkedRecipeId).toBeNull()
+  })
+})
+
+describe("Publish Check 8 (original confirmation)", () => {
+  const validBase = {
+    title: "Nani's Dal",
+    description: "",
+    yield: { count: 4, noun: "servings" },
+    totalTime: 30,
+    ingredientSections: [],
+    ingredients: [{ name: "red lentils", note: "", linkedRecipeId: null }],
+    steps: [{ text: "Simmer until tender." }],
+  }
+
+  it("passes for a non-imported Draft", () => {
+    expect(failingChecks(publishChecks(validBase))).toEqual([])
+    expect(
+      failingChecks(
+        publishChecks({ ...validBase, importId: null, checkedAgainstOriginalAt: null }),
+      ),
+    ).toEqual([])
+  })
+
+  it("fails Check 8 ('original') for an unconfirmed imported Draft", () => {
+    expect(
+      failingChecks(
+        publishChecks({ ...validBase, importId: "imp-1", checkedAgainstOriginalAt: null }),
+      ),
+    ).toEqual(["original"])
+  })
+
+  it("passes Check 8 once confirmed against the Original", () => {
+    expect(
+      failingChecks(
+        publishChecks({ ...validBase, importId: "imp-1", checkedAgainstOriginalAt: 1_700_000_000 }),
+      ),
+    ).toEqual([])
   })
 })

@@ -165,6 +165,37 @@ export type Sharing = typeof Sharing.Type
 
 const Millis = Schema.Int
 
+/** Which field of an imported Draft the AiReader was uncertain about or guessed. */
+export const MarkedSpotField = Schema.Literals([
+  "title",
+  "yield",
+  "totalTime",
+  "ingredient",
+  "step",
+  "tip",
+])
+export type MarkedSpotField = typeof MarkedSpotField.Type
+
+export const MarkedSpotReason = Schema.Literals(["uncertain", "guessed"])
+export type MarkedSpotReason = typeof MarkedSpotReason.Type
+
+/**
+ * One uncertain or guessed value from an Import, shown with a small amber dot
+ * and "Not sure we read this right", and walked in "Check first".
+ */
+export const MarkedSpot = Schema.Struct({
+  id: PartId,
+  field: MarkedSpotField,
+  /** Ingredient, Step or Tip id when `field` is `"ingredient" | "step" | "tip"`. */
+  partId: Schema.NullOr(PartId),
+  reason: MarkedSpotReason,
+  /** Cut-out line or excerpt from the Original, or null when guessed / absent. */
+  originalExcerpt: Schema.NullOr(Schema.String),
+  /** 1-based page number when Original is photos, or null. */
+  originalPage: Schema.NullOr(Schema.Int),
+})
+export type MarkedSpot = typeof MarkedSpot.Type
+
 export const Recipe = Schema.Struct({
   id: RecipeId,
   ownerId: MemberId,
@@ -200,6 +231,12 @@ export const Recipe = Schema.Struct({
   originalId: Schema.NullOr(OriginalId).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   /** Originating Import if this Recipe came from an Import. */
   importId: Schema.NullOr(ImportId).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  /** Open uncertain/guessed spots from Import that haven't been checked yet. */
+  markedSpots: NoneIfAbsent(List(MarkedSpot)),
+  /** Set when the owner confirms an imported Draft matches their Original (Publish Check 8). */
+  checkedAgainstOriginalAt: Schema.NullOr(Millis).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(null)),
+  ),
 })
 export type Recipe = typeof Recipe.Type
 

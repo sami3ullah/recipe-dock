@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, lte, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, lte, or, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
 import { ImportId, ImportStore, Original, RecipeImport } from "@recipe-dock/domain"
@@ -144,7 +144,16 @@ export const ImportStoreD1 = Layer.effect(
           .select()
           .from(importTable)
           .where(
-            and(eq(importTable.ownerId, ownerId), inArray(importTable.status, ACTIVE_STATUSES)),
+            and(
+              eq(importTable.ownerId, ownerId),
+              or(
+                inArray(importTable.status, ACTIVE_STATUSES),
+                and(
+                  eq(importTable.status, "done"),
+                  sql`json_array_length(${importTable.recipeIds}) > 1`,
+                ),
+              ),
+            ),
           )
           .orderBy(desc(importTable.createdAt))
           .pipe(
@@ -178,6 +187,22 @@ export const ImportStoreD1 = Layer.effect(
           .limit(limit)
           .pipe(
             Effect.map((rows) => rows.map(fromOriginalRow)),
+            Effect.orDie,
+          ),
+
+      isOriginalReferenced: (originalId) =>
+        db
+          .select({
+            referenced: sql<number>`(
+              EXISTS (SELECT 1 FROM recipe WHERE recipe.original_id = ${originalId})
+              OR EXISTS (SELECT 1 FROM recipe_import WHERE recipe_import.original_id = ${originalId} AND recipe_import.status IN ('queued', 'running', 'waiting_for_budget', 'failed', 'not_a_recipe'))
+            )`,
+          })
+          .from(originalTable)
+          .where(eq(originalTable.id, originalId))
+          .limit(1)
+          .pipe(
+            Effect.map(([row]) => row !== undefined && row.referenced > 0),
             Effect.orDie,
           ),
     })

@@ -71,6 +71,7 @@ describe("Publishing", () => {
         { check: "steps", passed: false },
         { check: "links", passed: true },
         { check: "limits", passed: true },
+        { check: "original", passed: true },
       ],
     })
     const after = await (await open(api, aisha, draft.id)).json<RecipeDetailJson>()

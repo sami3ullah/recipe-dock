@@ -494,4 +494,442 @@ describe("Import API and Queue consumer", () => {
       expect(res.status).toBe(200)
     }
   })
+
+  it("stores markedSpots (uncertain + guessed), hides them from non-owners, and resolves them via resolveSpot or save", async () => {
+    const api = setup({
+      aiReader: () =>
+        Effect.succeed(
+          JSON.stringify({
+            isRecipe: true,
+            recipes: [
+              {
+                title: "Nani's Halwa",
+                description: null,
+                yieldCount: 4,
+                yieldNoun: "servings",
+                totalTimeMinutes: 30,
+                ingredients: [
+                  {
+                    section: null,
+                    name: "semolina",
+                    originalName: null,
+                    englishName: null,
+                    quantity: "1",
+                    unit: "cup",
+                    note: null,
+                    optional: false,
+                    linkedRecipeIndex: null,
+                  },
+                ],
+                steps: [{ text: "Roast semolina in ghee.", ingredientIndices: [0] }],
+                tips: [],
+                suggestedTags: [],
+                markedSpots: [
+                  {
+                    field: "ingredient",
+                    index: 0,
+                    reason: "uncertain",
+                    originalExcerpt: "1 c? suji",
+                    originalPage: 1,
+                  },
+                  {
+                    field: "totalTime",
+                    index: null,
+                    reason: "guessed",
+                    originalExcerpt: null,
+                    originalPage: null,
+                  },
+                ],
+              },
+            ],
+          }),
+        ),
+    })
+    const alice = await api.signUpWithGoogle({ name: "Alice" })
+    const bob = await api.signUpWithGoogle({ name: "Bob" })
+
+    const created = await (
+      await api.call("/api/imports", {
+        as: alice,
+        method: "POST",
+        ...json({ kind: "text", text: "1 c? suji, roast in ghee" }),
+      })
+    ).json<ImportViewJson>()
+    await api.drainImportQueue()
+
+    const impAfter = await (
+      await api.call(`/api/imports/${created.id}`, { as: alice })
+    ).json<ImportViewJson>()
+    const recipeId = impAfter.recipeIds[0]!
+
+    const detail = await (
+      await api.call(`/api/recipes/${recipeId}`, { as: alice })
+    ).json<{
+      recipe: {
+        id: string
+        version: number
+        title: string
+        description: string
+        yield: { count: number; noun: string } | null
+        totalTime: number | null
+        ingredientSections: ReadonlyArray<unknown>
+        ingredients: ReadonlyArray<{
+          id: string
+          sectionId: string | null
+          quantity: { amount: number; upTo: number | null } | null
+          unit: string | null
+          name: string
+          note: string
+          optional: boolean
+          linkedRecipeId: string | null
+        }>
+        steps: ReadonlyArray<unknown>
+        tips: ReadonlyArray<unknown>
+        tags: ReadonlyArray<string>
+        coverPhotoId: string | null
+        markedSpots: ReadonlyArray<{
+          id: string
+          field: string
+          partId: string | null
+          reason: string
+          originalExcerpt: string | null
+          originalPage: number | null
+        }>
+        checkedAgainstOriginalAt: number | null
+      }
+    }>()
+
+    expect(detail.recipe.markedSpots).toEqual([
+      {
+        id: "spot-1",
+        field: "ingredient",
+        partId: detail.recipe.ingredients[0]!.id,
+        reason: "uncertain",
+        originalExcerpt: "1 c? suji",
+        originalPage: 1,
+      },
+      {
+        id: "spot-2",
+        field: "totalTime",
+        partId: null,
+        reason: "guessed",
+        originalExcerpt: null,
+        originalPage: null,
+      },
+    ])
+    expect(detail.recipe.checkedAgainstOriginalAt).toBeNull()
+
+    // Non-owner cannot resolve spots or confirm original
+    expect(
+      (
+        await api.call(`/api/recipes/${recipeId}/spots/spot-1/resolve`, {
+          as: bob,
+          method: "POST",
+        })
+      ).status,
+    ).toBe(404)
+
+    // Owner clicks "Looks right" on spot-1
+    const resolved1 = await api.call(`/api/recipes/${recipeId}/spots/spot-1/resolve`, {
+      as: alice,
+      method: "POST",
+    })
+    expect(resolved1.status).toBe(200)
+    const afterSpot1 = await resolved1.json<{
+      version: number
+      markedSpots: ReadonlyArray<{ id: string }>
+    }>()
+    expect(afterSpot1.markedSpots.map((s) => s.id)).toEqual(["spot-2"])
+
+    // Owner edits totalTime and resolves spot-2 in one save
+    const saved = await api.call(`/api/recipes/${recipeId}`, {
+      as: alice,
+      method: "PUT",
+      ...json({
+        baseVersion: afterSpot1.version,
+        content: {
+          title: detail.recipe.title,
+          description: detail.recipe.description,
+          yield: detail.recipe.yield,
+          totalTime: 45,
+          ingredientSections: detail.recipe.ingredientSections,
+          ingredients: detail.recipe.ingredients,
+          steps: detail.recipe.steps,
+          tips: detail.recipe.tips,
+          tags: detail.recipe.tags,
+          coverPhotoId: detail.recipe.coverPhotoId,
+        },
+        resolvedSpotIds: ["spot-2"],
+      }),
+    })
+    expect(saved.status).toBe(200)
+    const afterSpot2 = await saved.json<{
+      version: number
+      totalTime: number
+      markedSpots: ReadonlyArray<{ id: string }>
+    }>()
+    expect(afterSpot2.totalTime).toBe(45)
+    expect(afterSpot2.markedSpots).toEqual([])
+  })
+
+  it("enforces Publish Check 8 on unconfirmed imported Drafts and passes after confirm-original", async () => {
+    const api = setup({
+      aiReader: () => Effect.succeed(validRecipeJson("Nani's Biryani")),
+    })
+    const alice = await api.signUpWithGoogle({ name: "Alice" })
+    const bob = await api.signUpWithGoogle({ name: "Bob" })
+
+    const created = await (
+      await api.call("/api/imports", {
+        as: alice,
+        method: "POST",
+        ...json({ kind: "text", text: "2 cups basmati rice" }),
+      })
+    ).json<ImportViewJson>()
+    await api.drainImportQueue()
+    const imp = await (
+      await api.call(`/api/imports/${created.id}`, { as: alice })
+    ).json<ImportViewJson>()
+    const recipeId = imp.recipeIds[0]!
+
+    // Publishing before confirming against the Original fails with Check 8 ("original")
+    const failPub = await api.call(`/api/recipes/${recipeId}/publish`, {
+      as: alice,
+      method: "POST",
+      ...json({ baseVersion: 1, visibility: "public" }),
+    })
+    expect(failPub.status).toBe(422)
+    const failBody = await failPub.json<{
+      checklist: ReadonlyArray<{ check: string; passed: boolean }>
+    }>()
+    expect(failBody).toMatchObject({ _tag: "PublishChecksFailed" })
+    expect(failBody.checklist.filter((c) => !c.passed).map((c) => c.check)).toEqual(["original"])
+
+    // Confirming against the Original sets checkedAgainstOriginalAt and bumps version
+    const confirmRes = await api.call(`/api/recipes/${recipeId}/confirm-original`, {
+      as: alice,
+      method: "POST",
+    })
+    expect(confirmRes.status).toBe(200)
+    const confirmed = await confirmRes.json<{
+      version: number
+      checkedAgainstOriginalAt: number | null
+    }>()
+    expect(confirmed.checkedAgainstOriginalAt).not.toBeNull()
+
+    // Now publishing succeeds
+    const okPub = await api.call(`/api/recipes/${recipeId}/publish`, {
+      as: alice,
+      method: "POST",
+      ...json({ baseVersion: confirmed.version, visibility: "public" }),
+    })
+    expect(okPub.status).toBe(200)
+
+    // Non-owner reading the published Recipe never sees markedSpots, original, or checkedAgainstOriginalAt
+    const asBob = await (
+      await api.call(`/api/recipes/${recipeId}`, { as: bob })
+    ).json<{
+      recipe: {
+        originalId: string | null
+        importId: string | null
+        markedSpots: ReadonlyArray<unknown>
+        checkedAgainstOriginalAt: number | null
+      }
+      original: unknown
+    }>()
+    expect(asBob.original).toBeNull()
+    expect(asBob.recipe.originalId).toBeNull()
+    expect(asBob.recipe.importId).toBeNull()
+    expect(asBob.recipe.markedSpots).toEqual([])
+    expect(asBob.recipe.checkedAgainstOriginalAt).toBeNull()
+  })
+
+  it("turns a multi-recipe Import into separate Drafts sharing one Original, links parts, and removes the Original when the last Recipe is purged", async () => {
+    const api = setup({
+      aiReader: () =>
+        Effect.succeed(
+          JSON.stringify({
+            isRecipe: true,
+            recipes: [
+              {
+                title: "Samosa",
+                description: "Crispy pastry",
+                yieldCount: 12,
+                yieldNoun: "samosas",
+                totalTimeMinutes: 60,
+                ingredients: [
+                  {
+                    section: null,
+                    name: "Tamarind Chutney",
+                    originalName: null,
+                    englishName: null,
+                    quantity: "1/2",
+                    unit: "cup",
+                    note: "for serving",
+                    optional: false,
+                    linkedRecipeIndex: 1,
+                  },
+                ],
+                steps: [{ text: "Fill pastry and fry.", ingredientIndices: [0] }],
+                tips: [],
+                suggestedTags: ["festive"],
+                markedSpots: [],
+              },
+              {
+                title: "Tamarind Chutney",
+                description: "Sweet and tangy",
+                yieldCount: 1,
+                yieldNoun: "jar",
+                totalTimeMinutes: 20,
+                ingredients: [
+                  {
+                    section: null,
+                    name: "tamarind pulp",
+                    originalName: null,
+                    englishName: null,
+                    quantity: "1",
+                    unit: "cup",
+                    note: null,
+                    optional: false,
+                    linkedRecipeIndex: null,
+                  },
+                ],
+                steps: [{ text: "Simmer pulp with jaggery.", ingredientIndices: [0] }],
+                tips: [],
+                suggestedTags: [],
+                markedSpots: [],
+              },
+              {
+                title: "Mint Tea",
+                description: "Unrelated drink on the same page",
+                yieldCount: 2,
+                yieldNoun: "servings",
+                totalTimeMinutes: 10,
+                ingredients: [
+                  {
+                    section: null,
+                    name: "mint leaves",
+                    originalName: null,
+                    englishName: null,
+                    quantity: "1",
+                    unit: "handful",
+                    note: null,
+                    optional: false,
+                    linkedRecipeIndex: null,
+                  },
+                ],
+                steps: [{ text: "Steep mint in hot water.", ingredientIndices: [0] }],
+                tips: [],
+                suggestedTags: [],
+                markedSpots: [],
+              },
+            ],
+          }),
+        ),
+    })
+    const alice = await api.signUpWithGoogle({ name: "Alice" })
+    const photoId = await uploadOriginalPhoto(api, alice)
+
+    const created = await (
+      await api.call("/api/imports", {
+        as: alice,
+        method: "POST",
+        ...json({ kind: "photos", photoIds: [photoId] }),
+      })
+    ).json<ImportViewJson>()
+    await api.drainImportQueue()
+
+    // Multi-recipe Import appears in /api/me/imports with all 3 Draft summaries
+    const active = await (
+      await api.call("/api/me/imports", { as: alice })
+    ).json<
+      Array<
+        ImportViewJson & {
+          recipes: ReadonlyArray<{
+            id: string
+            title: string
+            state: string
+            openSpotCount: number
+          }>
+        }
+      >
+    >()
+    const card = active.find((i) => i.id === created.id)
+    expect(card).toBeDefined()
+    expect(card!.status).toBe("done")
+    expect(card!.recipeIds).toHaveLength(3)
+    expect(card!.recipes.map((r) => r.title)).toEqual(["Samosa", "Tamarind Chutney", "Mint Tea"])
+
+    const [samosaId, chutneyId, teaId] = card!.recipeIds
+    if (samosaId === undefined || chutneyId === undefined || teaId === undefined) {
+      throw new Error("Expected 3 recipeIds")
+    }
+
+    // Verify all 3 share one Original and Samosa links to Tamarind Chutney while Mint Tea has no links
+    const samosa = await (
+      await api.call(`/api/recipes/${samosaId}`, { as: alice })
+    ).json<{
+      recipe: {
+        originalId: string | null
+        ingredients: ReadonlyArray<{ linkedRecipeId: string | null }>
+      }
+      linkedRecipes: ReadonlyArray<{ id: string; title: string | null }>
+    }>()
+    const chutney = await (
+      await api.call(`/api/recipes/${chutneyId}`, { as: alice })
+    ).json<{
+      recipe: {
+        originalId: string | null
+        ingredients: ReadonlyArray<{ linkedRecipeId: string | null }>
+      }
+    }>()
+    const tea = await (
+      await api.call(`/api/recipes/${teaId}`, { as: alice })
+    ).json<{
+      recipe: {
+        originalId: string | null
+        ingredients: ReadonlyArray<{ linkedRecipeId: string | null }>
+      }
+    }>()
+
+    expect(samosa.recipe.originalId).toBe(created.originalId)
+    expect(chutney.recipe.originalId).toBe(created.originalId)
+    expect(tea.recipe.originalId).toBe(created.originalId)
+    expect(samosa.recipe.ingredients[0]!.linkedRecipeId).toBe(chutneyId)
+    expect(samosa.linkedRecipes).toEqual([
+      { id: chutneyId, access: "full", title: "Tamarind Chutney" },
+    ])
+    expect(chutney.recipe.ingredients[0]!.linkedRecipeId).toBeNull()
+    expect(tea.recipe.ingredients[0]!.linkedRecipeId).toBeNull()
+
+    // Dismissing the multi-recipe summary card hides it from /api/me/imports without deleting Drafts
+    const dismissRes = await api.call(`/api/imports/${created.id}/dismiss`, {
+      as: alice,
+      method: "POST",
+    })
+    expect(dismissRes.status).toBe(204)
+
+    // Purging the first two Drafts keeps the Original alive for the third
+    await Promise.all(
+      [samosaId, chutneyId].map(async (id) => {
+        expect((await api.call(`/api/recipes/${id}`, { as: alice, method: "DELETE" })).status).toBe(
+          200,
+        )
+        expect(
+          (await api.call(`/api/me/recently-deleted/${id}`, { as: alice, method: "DELETE" }))
+            .status,
+        ).toBe(204)
+      }),
+    )
+    expect((await api.call(`/api/originals/${created.originalId}`, { as: alice })).status).toBe(200)
+
+    // Purging the last Recipe using the Original removes the Original (and its R2 photo) immediately
+    expect((await api.call(`/api/recipes/${teaId}`, { as: alice, method: "DELETE" })).status).toBe(
+      200,
+    )
+    expect(
+      (await api.call(`/api/me/recently-deleted/${teaId}`, { as: alice, method: "DELETE" })).status,
+    ).toBe(204)
+    expect((await api.call(`/api/originals/${created.originalId}`, { as: alice })).status).toBe(404)
+  })
 })

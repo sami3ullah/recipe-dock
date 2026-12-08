@@ -9,6 +9,7 @@ import * as Schema from "effect/Schema"
 import type { GroupId } from "./group.ts"
 import { NotInGroup } from "./group.ts"
 import { Original } from "./import.ts"
+import { removeOriginalIfUnused } from "./imports.ts"
 import type { MemberId } from "./member.ts"
 import { MemberProfile } from "./member.ts"
 import {
@@ -196,8 +197,15 @@ const linkGraphFrom = Effect.fn(function* (recipe: Pick<Recipe, "id" | "ingredie
 })
 
 /** Passes when `content`, saved as Recipe `id`, passes every Publish Check. */
-const requirePassing = Effect.fn(function* (id: RecipeId, content: RecipeContent) {
-  const recipe = { ...content, id }
+const requirePassing = Effect.fn(function* (
+  id: RecipeId,
+  content: RecipeContent,
+  meta: {
+    readonly importId?: string | null
+    readonly checkedAgainstOriginalAt?: number | null
+  } = {},
+) {
+  const recipe = { ...content, id, ...meta }
   const checklist = publishChecks(recipe, yield* linkGraphFrom(recipe))
   if (failingChecks(checklist).length > 0) yield* new PublishChecksFailed({ checklist })
 })
@@ -228,6 +236,8 @@ export const createDraft = Effect.fn("createDraft")(function* (
     moderatorHideReason: null,
     originalId: null,
     importId: null,
+    markedSpots: [],
+    checkedAgainstOriginalAt: null,
   }
   yield* store.insert(recipe)
   return recipe
@@ -243,17 +253,29 @@ export const saveRecipe = Effect.fn("saveRecipe")(function* (
   id: RecipeId,
   baseVersion: number,
   content: RecipeContent,
+  resolvedSpotIds: ReadonlyArray<string> = [],
 ) {
   const recipe = yield* ownRecipe(member, id)
   if (recipe.version !== baseVersion) return yield* new StaleRecipe({ latest: recipe })
-  if (recipe.state === "published") yield* requirePassing(id, content)
+  if (recipe.state === "published") {
+    yield* requirePassing(id, content, {
+      importId: recipe.importId,
+      checkedAgainstOriginalAt: recipe.checkedAgainstOriginalAt,
+    })
+  }
   const { coverPhotoId: before } = recipe
   const after = content.coverPhotoId
   if (after !== null && after !== before) yield* requireUploaded(member, after)
   const time = yield* now
+  const resolved = new Set(resolvedSpotIds)
+  const nextSpots =
+    resolved.size === 0
+      ? recipe.markedSpots
+      : recipe.markedSpots.filter((spot) => !resolved.has(spot.id))
   const saved = yield* write(recipe, {
     ...recipe,
     ...tidy(content),
+    markedSpots: nextSpots,
     version: recipe.version + 1,
     updatedAt: time,
   })
@@ -263,6 +285,40 @@ export const saveRecipe = Effect.fn("saveRecipe")(function* (
     yield* (yield* TeaserCache).purgeTeaser(id)
   }
   return saved
+})
+
+/**
+ * Confirms an imported Draft matches its Original (Publish Check 8).
+ * Idempotent: returns the Recipe unchanged if already confirmed.
+ */
+export const confirmRecipeOriginal = Effect.fn("confirmRecipeOriginal")(function* (
+  member: MemberId,
+  id: RecipeId,
+) {
+  const recipe = yield* ownRecipe(member, id)
+  if (recipe.checkedAgainstOriginalAt !== null) return recipe
+  const time = yield* now
+  return yield* write(recipe, {
+    ...recipe,
+    checkedAgainstOriginalAt: time,
+    version: recipe.version + 1,
+  })
+})
+
+/** Marks one uncertain/guessed spot as checked ("Looks right"). */
+export const resolveMarkedSpot = Effect.fn("resolveMarkedSpot")(function* (
+  member: MemberId,
+  id: RecipeId,
+  spotId: string,
+) {
+  const recipe = yield* ownRecipe(member, id)
+  const nextSpots = recipe.markedSpots.filter((spot) => spot.id !== spotId)
+  if (nextSpots.length === recipe.markedSpots.length) return recipe
+  return yield* write(recipe, {
+    ...recipe,
+    markedSpots: nextSpots,
+    version: recipe.version + 1,
+  })
 })
 
 /**
@@ -283,7 +339,10 @@ export const publishRecipe = Effect.fn("publishRecipe")(function* (
   if (recipe.moderatorHiddenAt !== null && visibility === "public") {
     return yield* new RecipeHiddenByModerator()
   }
-  yield* requirePassing(id, recipe)
+  yield* requirePassing(id, recipe, {
+    importId: recipe.importId,
+    checkedAgainstOriginalAt: recipe.checkedAgainstOriginalAt,
+  })
   const shared = visibility === "private" ? [] : [...new Set(groupIds)]
   const mine = new Set((yield* (yield* GroupStore).groupsOf(member)).map((group) => group.id))
   const outside = shared.find((groupId) => !mine.has(groupId))
@@ -385,6 +444,10 @@ const purge = Effect.fn(function* (ids: ReadonlyArray<RecipeId>) {
   yield* Effect.forEach(ids, (id) => cache.purgeTeaser(id), { concurrency: 10 })
   yield* Effect.forEach(ids, (id) => forgetLinksTo(id))
   yield* store.erase(ids)
+  const affectedOriginals = [
+    ...new Set(recipes.flatMap((r) => (r.originalId === null ? [] : [r.originalId]))),
+  ]
+  yield* Effect.forEach(affectedOriginals, (originalId) => removeOriginalIfUnused(originalId))
 })
 
 /** Delete forever: erases the owner's Deleted Recipe now instead of after 30 days. */
@@ -441,7 +504,13 @@ export const viewRecipe = Effect.fn("viewRecipe")(function* (viewer: MemberId, i
   const { linkedRecipes, shown } = yield* linksAsSeenBy(viewer, recipe, viewerGroupIds)
   if (viewer !== recipe.ownerId) {
     return {
-      recipe: { ...shown, originalId: null, importId: null },
+      recipe: {
+        ...shown,
+        originalId: null,
+        importId: null,
+        markedSpots: [],
+        checkedAgainstOriginalAt: null,
+      },
       author,
       linkedRecipes,
       suggestedVisibility: null,

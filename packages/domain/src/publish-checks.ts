@@ -25,6 +25,10 @@ export interface CheckedRecipe {
     readonly linkedRecipeId: string | null
   }>
   readonly steps: ReadonlyArray<{ readonly text: string }>
+  /** Originating Import id when this Recipe came from an Import. */
+  readonly importId?: string | null
+  /** Set when the owner confirmed an imported Draft matches their Original. */
+  readonly checkedAgainstOriginalAt?: number | null
 }
 
 /**
@@ -54,6 +58,8 @@ export const publishCheckNames = [
   "links",
   /** 7. Every other length and count limit respected. */
   "limits",
+  /** 8. For Drafts from an Import only: checked against the Original, confirmed at publish time. */
+  "original",
 ] as const
 
 export type PublishCheck = (typeof publishCheckNames)[number]
@@ -111,6 +117,10 @@ const passes: Record<PublishCheck, (recipe: CheckedRecipe, graph: LinkGraph) => 
       ({ name, note }) =>
         within(name, limits.ingredientName) && within(note, limits.ingredientNote),
     ),
+  original: (recipe) =>
+    recipe.importId === undefined ||
+    recipe.importId === null ||
+    (recipe.checkedAgainstOriginalAt !== undefined && recipe.checkedAgainstOriginalAt !== null),
 }
 
 /**

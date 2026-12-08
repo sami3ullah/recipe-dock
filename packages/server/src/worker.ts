@@ -13,6 +13,7 @@ import type { AuthSession } from "@recipe-dock/domain"
 import { AuthSessionLive } from "./auth/auth-session-live.ts"
 import { getAuth } from "./auth/auth.ts"
 import { DbLive } from "./db/db.ts"
+import { EngagementStoreD1 } from "./engagement/engagement-store-d1.ts"
 import type { Env } from "./env.ts"
 import { GroupStoreD1 } from "./groups/group-store-d1.ts"
 import { ApiLive } from "./handlers.ts"
@@ -43,9 +44,12 @@ export const makeWorker = (ports: Ports) => {
   const apiHandler = (env: Env): WebHandler => {
     const existing = handlers.get(env)
     if (existing !== undefined) return existing
-    const adapters = Layer.mergeAll(MemberStoreD1, RecipeStoreD1, GroupStoreD1).pipe(
-      Layer.provide(DbLive(env.DB)),
-    )
+    const adapters = Layer.mergeAll(
+      MemberStoreD1,
+      RecipeStoreD1,
+      EngagementStoreD1,
+      GroupStoreD1,
+    ).pipe(Layer.provide(DbLive(env.DB)))
     const { handler } = HttpRouter.toWebHandler(
       ApiLive.pipe(Layer.provide([adapters, ports(env)])),
       { disableLogger: true },

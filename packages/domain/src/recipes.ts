@@ -179,6 +179,11 @@ export const publishRecipe = Effect.fn("publishRecipe")(function* (
   })
 })
 
+/** The Groups a Member is in, for `recipeAccess`. */
+export const groupIdsOf = Effect.fn(function* (member: MemberId) {
+  return (yield* (yield* GroupStore).groupsOf(member)).map((group) => group.id)
+})
+
 /** A Recipe as `viewer` may see it. */
 export const viewRecipe = Effect.fn("viewRecipe")(function* (viewer: MemberId, id: RecipeId) {
   const store = yield* RecipeStore
@@ -186,7 +191,7 @@ export const viewRecipe = Effect.fn("viewRecipe")(function* (viewer: MemberId, i
   const found = yield* store.find(id)
   if (Option.isNone(found)) return yield* new RecipeNotAvailable()
   const recipe = found.value
-  const viewerGroupIds = (yield* (yield* GroupStore).groupsOf(viewer)).map((group) => group.id)
+  const viewerGroupIds = yield* groupIdsOf(viewer)
   const access = recipeAccess(viewer, recipe, viewerGroupIds)
   if (access === "notAvailable") return yield* new RecipeNotAvailable()
   if (access === "noAccess") return yield* new NoAccessToRecipe()

@@ -98,3 +98,37 @@ export {
   StaleRecipe,
   viewRecipe,
 } from "./recipes.ts"
+export { type EngagementCounts, EngagementStore } from "./ports.ts"
+export {
+  CannotLikeOwnRecipe,
+  Engagement,
+  favoriteRecipe,
+  myFavorites,
+  unfavoriteRecipe,
+  LikersAreOwnerOnly,
+  likeRecipe,
+  recipeLikers,
+  unlikeRecipe,
+  viewEngagement,
+} from "./engagement.ts"
+export {
+  Comment,
+  CommentEdit,
+  CommentId,
+  CommentReplyView,
+  CommentText,
+  CommentThread,
+  CommentView,
+  NewComment,
+} from "./comment.ts"
+export { commentLimits } from "./comment-limits.ts"
+export {
+  CannotChangeComment,
+  CommentNotAvailable,
+  CommentRateLimited,
+  deleteComment,
+  editComment,
+  postComment,
+  recipeComments,
+  RepliesAreOneLevel,
+} from "./comments.ts"

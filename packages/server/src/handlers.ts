@@ -28,6 +28,7 @@ import {
 } from "@recipe-dock/domain"
 
 import { Api, Authentication, CurrentMember } from "./api.ts"
+import { EngagementHandlers } from "./engagement/engagement-handlers.ts"
 
 const AuthenticationLive = Layer.effect(
   Authentication,
@@ -167,6 +168,7 @@ export const ApiLive = HttpApiBuilder.layer(Api).pipe(
     SystemHandlers,
     MembersHandlers,
     RecipesHandlers,
+    EngagementHandlers,
     GroupsHandlers,
     InvitesHandlers,
   ]),

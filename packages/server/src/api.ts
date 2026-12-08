@@ -23,6 +23,18 @@ import {
   GroupNotAvailable,
   GroupSummary,
   InviteNotValid,
+  CannotChangeComment,
+  CannotLikeOwnRecipe,
+  CommentEdit,
+  CommentId,
+  CommentNotAvailable,
+  CommentRateLimited,
+  CommentThread,
+  CommentView,
+  NewComment,
+  RepliesAreOneLevel,
+  Engagement,
+  LikersAreOwnerOnly,
   MemberId,
   MemberNotFound,
   MemberProfile,
@@ -226,6 +238,105 @@ export class GroupsGroup extends HttpApiGroup.make("groups")
   )
   .middleware(Authentication) {}
 
+export const CannotLikeOwnRecipeError = CannotLikeOwnRecipe.pipe(HttpApiSchema.status(403))
+export const LikersAreOwnerOnlyError = LikersAreOwnerOnly.pipe(HttpApiSchema.status(403))
+export const CommentNotAvailableError = CommentNotAvailable.pipe(HttpApiSchema.status(404))
+export const CannotChangeCommentError = CannotChangeComment.pipe(HttpApiSchema.status(403))
+export const RepliesAreOneLevelError = RepliesAreOneLevel.pipe(HttpApiSchema.status(422))
+export const CommentRateLimitedError = CommentRateLimited.pipe(HttpApiSchema.status(429))
+
+const commentParams = { commentId: CommentId }
+
+/**
+ * Likes, Favorites and Comments. They exist only on a Published Recipe the
+ * Member can see; anything else is RecipeNotAvailable (404). Like and
+ * Favorite are idempotent: PUT sets, DELETE clears.
+ */
+export class EngagementGroup extends HttpApiGroup.make("engagement")
+  .add(
+    HttpApiEndpoint.get("engagement", "/recipes/:recipeId/engagement", {
+      params: recipeParams,
+      success: Engagement,
+      error: RecipeNotAvailableError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.put("like", "/recipes/:recipeId/like", {
+      params: recipeParams,
+      success: Engagement,
+      error: [RecipeNotAvailableError, CannotLikeOwnRecipeError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.delete("unlike", "/recipes/:recipeId/like", {
+      params: recipeParams,
+      success: Engagement,
+      error: RecipeNotAvailableError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("likers", "/recipes/:recipeId/likers", {
+      params: recipeParams,
+      success: Schema.Array(MemberProfile),
+      error: [RecipeNotAvailableError, LikersAreOwnerOnlyError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.put("favorite", "/recipes/:recipeId/favorite", {
+      params: recipeParams,
+      success: Engagement,
+      error: RecipeNotAvailableError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.delete("unfavorite", "/recipes/:recipeId/favorite", {
+      params: recipeParams,
+      success: Engagement,
+      error: RecipeNotAvailableError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("myFavorites", "/me/favorites", {
+      query: { cursor: Schema.optional(Schema.String) },
+      success: RecipePage,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("comments", "/recipes/:recipeId/comments", {
+      params: recipeParams,
+      success: CommentThread,
+      error: RecipeNotAvailableError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("comment", "/recipes/:recipeId/comments", {
+      params: recipeParams,
+      payload: NewComment,
+      success: CommentView,
+      error: [
+        RecipeNotAvailableError,
+        CommentNotAvailableError,
+        RepliesAreOneLevelError,
+        CommentRateLimitedError,
+      ],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.patch("editComment", "/comments/:commentId", {
+      params: commentParams,
+      payload: CommentEdit,
+      success: CommentView,
+      error: [RecipeNotAvailableError, CommentNotAvailableError, CannotChangeCommentError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.delete("deleteComment", "/comments/:commentId", {
+      params: commentParams,
+      error: [RecipeNotAvailableError, CommentNotAvailableError, CannotChangeCommentError],
+    }),
+  )
+  .middleware(Authentication) {}
+
 /**
  * The join screen behind an invite link. Open to logged-out visitors, who
  * sign in with Google before "Join".
@@ -244,4 +355,5 @@ export class Api extends HttpApi.make("recipe-dock")
   .add(RecipesGroup)
   .add(GroupsGroup)
   .add(InvitesGroup)
+  .add(EngagementGroup)
   .prefix("/api") {}

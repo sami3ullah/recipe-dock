@@ -10,10 +10,12 @@ import type { GroupId } from "./group.ts"
 import { NotInGroup } from "./group.ts"
 import type { MemberId } from "./member.ts"
 import { MemberProfile } from "./member.ts"
+import type { CoverPhotoCopy } from "./photo-limits.ts"
+import { coverPhotoKey, eraseCoverPhoto, requireUploaded } from "./photos.ts"
 import { GroupStore, MemberStore, now, PhotoStore, RecipeStore } from "./ports.ts"
 import { directLinks, failingChecks, publishCheckNames, publishChecks } from "./publish-checks.ts"
-import type { RecipeContent } from "./recipe.ts"
-import { GroupIds, Recipe, RecipeId, Visibility } from "./recipe.ts"
+import type { PhotoId, RecipeContent, Tip } from "./recipe.ts"
+import { GroupIds, Recipe, RecipeId, Tag, Visibility } from "./recipe.ts"
 import { purgeAtOf, purgeDueBefore } from "./recently-deleted.ts"
 import {
   linkedRecipeAccess,
@@ -21,6 +23,7 @@ import {
   recipeAccess,
   withoutGroups,
 } from "./recipe-access.ts"
+import { suggestedTags } from "./recipe-tags.ts"
 
 export const PublishCheckResult = Schema.Struct({
   check: Schema.Literals(publishCheckNames),
@@ -131,6 +134,15 @@ const write = Effect.fn(function* (base: Recipe, next: Recipe) {
 
 const recipeIds = (ids: Iterable<string>) => [...ids].map((id) => RecipeId.make(id))
 
+const withText = (tips: ReadonlyArray<Tip>) => tips.filter(({ text }) => text !== "")
+
+/** What gets stored of what the owner wrote: empty Tips are dropped. */
+const tidy = (content: RecipeContent): RecipeContent => ({
+  ...content,
+  tips: withText(content.tips),
+  steps: content.steps.map((step) => ({ ...step, tips: withText(step.tips) })),
+})
+
 /**
  * The links of every Recipe reachable from `recipe`, as stored now, whoever
  * owns them: a cycle anywhere would make "How to make" loop for someone.
@@ -161,9 +173,10 @@ export const createDraft = Effect.fn("createDraft")(function* (
   content: RecipeContent,
 ) {
   const store = yield* RecipeStore
+  if (content.coverPhotoId !== null) yield* requireUploaded(owner, content.coverPhotoId)
   const time = yield* now
   const recipe: Recipe = {
-    ...content,
+    ...tidy(content),
     id: RecipeId.make(crypto.randomUUID()),
     ownerId: owner,
     state: "draft",
@@ -195,13 +208,19 @@ export const saveRecipe = Effect.fn("saveRecipe")(function* (
   const recipe = yield* ownRecipe(member, id)
   if (recipe.version !== baseVersion) return yield* new StaleRecipe({ latest: recipe })
   if (recipe.state === "published") yield* requirePassing(id, content)
+  const { coverPhotoId: before } = recipe
+  const after = content.coverPhotoId
+  if (after !== null && after !== before) yield* requireUploaded(member, after)
   const time = yield* now
-  return yield* write(recipe, {
+  const saved = yield* write(recipe, {
     ...recipe,
-    ...content,
+    ...tidy(content),
     version: recipe.version + 1,
     updatedAt: time,
   })
+  // A replaced or removed Cover Photo is erased: nothing else uses it.
+  if (before !== null && before !== after) yield* eraseCoverPhoto(member, before)
+  return saved
 })
 
 /**
@@ -291,6 +310,15 @@ export const restoreRecipe = Effect.fn("restoreRecipe")(function* (member: Membe
 const purge = Effect.fn(function* (ids: ReadonlyArray<RecipeId>) {
   const store = yield* RecipeStore
   const photos = yield* PhotoStore
+  const recipes = yield* store.findMany(ids)
+  yield* Effect.forEach(
+    recipes,
+    (recipe) =>
+      recipe.coverPhotoId === null
+        ? Effect.void
+        : eraseCoverPhoto(recipe.ownerId, recipe.coverPhotoId),
+    { concurrency: 10 },
+  )
   yield* Effect.forEach(ids, (id) => photos.deleteRecipePhotos(id), { concurrency: 10 })
   yield* Effect.forEach(ids, (id) => forgetLinksTo(id))
   yield* store.erase(ids)
@@ -453,6 +481,33 @@ export const linkableRecipes = Effect.fn("linkableRecipes")(function* (
   return yield* store.listLinkable(member, { query, cursor, limit: MY_RECIPES_PAGE })
 })
 
+/**
+ * One copy of a Recipe's Cover Photo, for whoever may see the Recipe. Its
+ * owner may also see a photo they uploaded for it but haven't saved yet.
+ */
+export const coverPhotoFile = Effect.fn("coverPhotoFile")(function* (
+  viewer: MemberId,
+  id: RecipeId,
+  photo: PhotoId,
+  copy: CoverPhotoCopy,
+) {
+  const store = yield* RecipeStore
+  const photos = yield* PhotoStore
+  const found = yield* store.find(id)
+  if (Option.isNone(found)) return yield* new RecipeNotAvailable()
+  const recipe = found.value
+  const viewerGroupIds = yield* groupIdsOf(viewer)
+  if (recipeAccess(viewer, recipe, viewerGroupIds) !== "full") {
+    return yield* new RecipeNotAvailable()
+  }
+  if (photo !== recipe.coverPhotoId && viewer !== recipe.ownerId) {
+    return yield* new RecipeNotAvailable()
+  }
+  const file = yield* photos.read(coverPhotoKey(recipe.ownerId, photo, copy))
+  if (Option.isNone(file)) return yield* new RecipeNotAvailable()
+  return file.value
+})
+
 /** My Recipes: the Member's own Recipes, Drafts included, most recently edited first. */
 export const myRecipes = Effect.fn("myRecipes")(function* (
   member: MemberId,
@@ -475,4 +530,26 @@ export const recentlyDeleted = Effect.fn("recentlyDeleted")(function* (member: M
       purgeAt: purgeAtOf(deletedAt),
     })),
   }
+})
+
+/**
+ * The Tags the editor offers: the short suggested list for everyone, plus
+ * the Tags this Member wrote on their own Recipes. A Member's own Tags are
+ * never suggested to anyone else.
+ */
+export const TagSuggestions = Schema.Struct({
+  suggested: Schema.Array(Tag),
+  yours: Schema.Array(Tag),
+})
+export type TagSuggestions = typeof TagSuggestions.Type
+
+const suggested: ReadonlySet<string> = new Set(suggestedTags)
+
+export const tagSuggestions = Effect.fn("tagSuggestions")(function* (member: MemberId) {
+  const store = yield* RecipeStore
+  const used = yield* store.tagsUsedBy(member)
+  return {
+    suggested: [...suggestedTags],
+    yours: used.filter((tag) => !suggested.has(tag)),
+  } satisfies TagSuggestions
 })

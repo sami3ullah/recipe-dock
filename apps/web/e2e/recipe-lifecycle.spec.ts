@@ -103,7 +103,7 @@ test("an edit after publishing shows when it was updated", async ({ page }) => {
 
   await page.getByRole("link", { name: "Edit" }).click()
   await page.getByLabel("Recipe name").fill("Karahi, Nani's way")
-  await page.getByRole("button", { name: "Close" }).click()
+  await page.getByRole("button", { name: /^(Close|My Recipes)$/ }).click()
 
   await expect(page.getByRole("heading", { level: 1, name: "Karahi, Nani's way" })).toBeVisible()
   await expect(page.getByText(/^Updated /)).toBeVisible()

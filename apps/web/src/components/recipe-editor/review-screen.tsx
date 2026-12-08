@@ -4,8 +4,9 @@ import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 
-import { myGroupsQuery, type RecipeContent, type Visibility } from "../../lib/api.ts"
+import { type EditorContent, myGroupsQuery, type Visibility } from "../../lib/api.ts"
 import { ingredientText, timeText, yieldText } from "../../lib/recipe-text.ts"
+import { CoverPhoto, TagList } from "../recipe-view.tsx"
 import { type Field, type Problem, type Screen, screenOf } from "./editor-model.ts"
 import { Question } from "./parts.tsx"
 
@@ -130,7 +131,7 @@ const GroupChoices = ({
   )
 }
 
-const WhoCanSeeIt = ({
+export const WhoCanSeeIt = ({
   visibility,
   groupIds,
   groupProblem,
@@ -180,29 +181,28 @@ const WhoCanSeeIt = ({
   </fieldset>
 )
 
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
 export const ReviewScreen = ({
   content,
+  recipeId,
   published,
   problems,
-  visibility,
-  groupIds,
-  groupProblem,
-  onVisibility,
-  onGroupIds,
   onGo,
+  children,
 }: {
-  readonly content: RecipeContent
+  readonly content: EditorContent
+  readonly recipeId: string | null
   readonly published: boolean
   /** Failing Publish Checks, shown only after Publish was pressed. */
   readonly problems: ReadonlyArray<Problem>
-  readonly visibility: Visibility
-  readonly groupIds: ReadonlyArray<string>
-  /** Why the chosen Groups can't be published to, shown only after Publish was pressed. */
-  readonly groupProblem: string | null
-  readonly onVisibility: (visibility: Visibility) => void
-  readonly onGroupIds: (groupIds: ReadonlyArray<string>) => void
   readonly onGo: (screen: Screen) => void
+  /** "Who can see it?", when it sits in this column (on a phone). */
+  readonly children?: ReactNode
 }) => {
+  const tipCount =
+    content.tips.filter(({ text }) => text.trim() !== "").length +
+    content.steps.flatMap(({ tips }) => tips).filter(({ text }) => text.trim() !== "").length
   const at = (card: (typeof cardOf)[Field]) =>
     problems.filter(({ field }) => cardOf[field] === card)
   const fix = (field: Field) => onGo(screenOf[field])
@@ -214,6 +214,12 @@ export const ReviewScreen = ({
         title={content.title.trim() === "" ? "Untitled recipe" : content.title}
         onEdit={() => onGo("name")}
       >
+        <CoverPhoto
+          recipeId={recipeId}
+          photoId={content.coverPhotoId}
+          copy="large"
+          className="aspect-[16/9] w-full rounded-xl"
+        />
         {content.description.trim() === "" ? null : (
           <p className="text-muted-foreground">{content.description}</p>
         )}
@@ -273,13 +279,17 @@ export const ReviewScreen = ({
         )}
         <Problems problems={at("steps")} onFix={fix} />
       </Card>
-      <WhoCanSeeIt
-        visibility={visibility}
-        groupIds={groupIds}
-        groupProblem={groupProblem}
-        onChange={onVisibility}
-        onGroupIds={onGroupIds}
-      />
+      <Card title="Extras" onEdit={() => onGo("photo")}>
+        <p className="text-sm text-muted-foreground">
+          {[
+            content.coverPhotoId === null ? "No cover photo" : "Cover photo",
+            content.tags.length === 0 ? "no tags" : count(content.tags.length, "tag", "tags"),
+            tipCount === 0 ? "no tips" : count(tipCount, "tip", "tips"),
+          ].join(" · ")}
+        </p>
+        <TagList tags={content.tags} />
+      </Card>
+      {children}
     </>
   )
 }

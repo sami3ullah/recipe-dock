@@ -99,6 +99,10 @@ const readQuantity = (text: string) => {
   return { quantity: { amount: first.value, upTo: null }, rest: first.rest }
 }
 
+/** The unit a word names ("tablespoons", "g"), if it names one. */
+export const unitOfWord = (word: string): Unit | null =>
+  unitByWord.get(word.toLowerCase().replace(/\.$/, "")) ?? null
+
 /** Reads a unit word at the start of `text`, if it is a whole word. */
 const readUnit = (text: string): { readonly unit: Unit; readonly rest: string } | null => {
   const fluid = /^(?:fl\.?\s*oz\.?|fluid\s+ounces?)(?=\s|$)/i.exec(text)

@@ -27,7 +27,9 @@ export type Ports = (env: Env) => Layer.Layer<AuthSession>
 
 type WebHandler = (request: Request) => Promise<Response>
 
+/** API responses are never cached, unless the endpoint says otherwise (Cover Photos). */
 const noStore = (response: Response) => {
+  if (response.headers.has("cache-control")) return response
   const headers = new Headers(response.headers)
   headers.set("cache-control", "private, no-store")
   return new Response(response.body, { status: response.status, headers })
@@ -42,7 +44,7 @@ const isAuthPath = (pathname: string) =>
 const adapters = (env: Env) =>
   Layer.mergeAll(MemberStoreD1, RecipeStoreD1, EngagementStoreD1, GroupStoreD1).pipe(
     Layer.provide(DbLive(env.DB)),
-    Layer.merge(PhotoStoreR2(env.PHOTOS)),
+    Layer.merge(PhotoStoreR2(env.PHOTOS, env.PHOTOS_S3)),
   )
 
 export const makeWorker = (ports: Ports) => {

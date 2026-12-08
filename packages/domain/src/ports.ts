@@ -11,7 +11,7 @@ import type {
 import type { Comment, CommentId } from "./comment.ts"
 import type { Group, GroupId, GroupSummary, Membership } from "./group.ts"
 import type { GroupLimit } from "./group-limits.ts"
-import type { Recipe, RecipeId, RecipePage, RecipeSummary, Sharing } from "./recipe.ts"
+import type { Recipe, RecipeId, RecipePage, RecipeSummary, Sharing, Tag } from "./recipe.ts"
 
 /**
  * Who is making this request. Implemented by packages/server with Better Auth
@@ -63,6 +63,8 @@ export class RecipeStore extends Context.Service<
       ownerId: MemberId,
       page: { readonly cursor: string | null; readonly limit: number },
     ) => Effect.Effect<RecipePage>
+    /** Every Tag on the owner's own Recipes, Drafts included, each once. */
+    readonly tagsUsedBy: (ownerId: MemberId) => Effect.Effect<ReadonlyArray<Tag>>
     /**
      * The Recipes `member` may see (as `recipeAccess` decides), whose title
      * contains `query` (any case), most recently edited first. Offered by
@@ -156,17 +158,34 @@ export class EngagementStore extends Context.Service<
   }
 >()("recipe-dock/EngagementStore") {}
 
+/** Where the browser PUTs a file, and the headers it must send. */
+export interface PhotoUploadTarget {
+  readonly url: string
+  readonly headers: Readonly<Record<string, string>>
+}
+
+export interface StoredPhoto {
+  readonly contentType: string
+  readonly size: number
+}
+
 /**
- * Photo objects (Cover Photos; later Import Originals). Implemented on R2.
- * The upload side (presigned URLs, confirming stored objects) arrives with
- * Cover Photos.
+ * Photo storage. Implemented on R2: uploads go straight from the browser to
+ * R2 with presigned URLs, never through the Worker.
  */
 export class PhotoStore extends Context.Service<
   PhotoStore,
   {
+    /** A presigned upload for `key` that only accepts exactly this type and size. */
+    readonly uploadTarget: (key: string, file: StoredPhoto) => Effect.Effect<PhotoUploadTarget>
+    readonly stat: (key: string) => Effect.Effect<Option.Option<StoredPhoto>>
+    readonly read: (
+      key: string,
+    ) => Effect.Effect<Option.Option<StoredPhoto & { readonly body: ReadableStream<Uint8Array> }>>
+    readonly remove: (keys: ReadonlyArray<string>) => Effect.Effect<void>
     /**
-     * Deletes every photo object of a Recipe: its Cover Photo copies, current
-     * and replaced. Deleting what isn't there is not an error.
+     * Deletes every photo object stored under a Recipe's prefix. Deleting what
+     * isn't there is not an error.
      */
     readonly deleteRecipePhotos: (id: RecipeId) => Effect.Effect<void>
   }
@@ -208,7 +227,6 @@ export class GroupStore extends Context.Service<
     readonly adminCount: (memberId: MemberId) => Effect.Effect<number>
   }
 >()("recipe-dock/GroupStore") {}
-
 /**
  * The Clock port. Every time-based rule reads time through Effect's `Clock`
  * (a `Context.Reference` with a live default), never `Date.now()`, so tests

@@ -25,6 +25,12 @@ export interface IngredientJson {
   readonly linkedRecipeId: string | null
 }
 
+export interface TipJson {
+  readonly id: string
+  readonly kind: "advice" | "warning"
+  readonly text: string
+}
+
 export interface StepJson {
   readonly id: string
   readonly text: string
@@ -32,6 +38,8 @@ export interface StepJson {
     readonly ingredientId: string
     readonly amount: QuantityJson | null
   }>
+  /** Optional on the wire: Recipes written before Tips have none. */
+  readonly tips?: ReadonlyArray<TipJson>
 }
 
 export interface RecipeContentJson {
@@ -42,6 +50,10 @@ export interface RecipeContentJson {
   readonly ingredientSections: ReadonlyArray<{ readonly id: string; readonly name: string }>
   readonly ingredients: ReadonlyArray<IngredientJson>
   readonly steps: ReadonlyArray<StepJson>
+  /** Recipe Tips, Tags and Cover Photo are optional on the wire, defaulting to none. */
+  readonly tips?: ReadonlyArray<TipJson>
+  readonly tags?: ReadonlyArray<string>
+  readonly coverPhotoId?: string | null
 }
 
 export type VisibilityJson = "private" | "group" | "public"
@@ -79,6 +91,12 @@ export const step = (text: string, more: Partial<StepJson> = {}): StepJson => ({
   text,
   ingredients: [],
   ...more,
+})
+
+export const tip = (text: string, kind: TipJson["kind"] = "advice"): TipJson => ({
+  id: partId("tip"),
+  kind,
+  text,
 })
 
 /** An empty Draft, as the editor starts one. */

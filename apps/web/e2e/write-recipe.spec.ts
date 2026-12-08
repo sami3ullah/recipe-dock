@@ -54,7 +54,7 @@ test("a Member writes a Recipe one question at a time and publishes it", async (
   const sheet = page.getByRole("dialog", { name: "Edit ingredient" })
   await sheet.getByLabel("Note").fill("chopped")
   await sheet.getByRole("button", { name: "Done" }).click()
-  await expect(page.getByText("chopped")).toBeVisible()
+  await expect(page.getByRole("main").getByText("chopped")).toBeVisible()
   await next.click()
 
   // Steps
@@ -105,7 +105,8 @@ test("a half-written Recipe stays a Draft only its owner can see", async ({ page
   await page.getByLabel("Recipe name").fill("Nani's biryani")
   await page.getByRole("button", { name: "Continue" }).click()
   await expect(page.getByText("Step 2 of 6")).toBeVisible()
-  await page.getByRole("button", { name: "Close" }).click()
+  // "Close" on a phone, "My Recipes" at the top left on desktop.
+  await page.getByRole("button", { name: /^(Close|My Recipes)$/ }).click()
 
   await expect(page).toHaveURL(/\/recipes$/)
   const draft = page.getByRole("link", { name: /Nani's biryani/ })

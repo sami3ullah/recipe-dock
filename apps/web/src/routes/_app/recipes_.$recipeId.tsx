@@ -13,7 +13,8 @@ import { MemberLink } from "../../components/member-link.tsx"
 import { RecipeBody } from "../../components/recipe-body.tsx"
 import { RecipeMenu } from "../../components/recipe-menu.tsx"
 import { RecipeNotLoaded } from "../../components/recipe-not-available.tsx"
-import { recipeQuery } from "../../lib/api.ts"
+import { CoverPhoto, TagList } from "../../components/recipe-view.tsx"
+import { editorContentOf, recipeQuery } from "../../lib/api.ts"
 import { countryName } from "../../lib/countries.ts"
 import { timeText, updatedText, yieldText } from "../../lib/recipe-text.ts"
 
@@ -30,6 +31,7 @@ const RecipeOverview = () => {
   if (data === undefined) return <RecipeNotLoaded error={error} />
 
   const { recipe, author, suggestedVisibility, linkedRecipes } = data
+  const content = editorContentOf(recipe)
   const isOwner = suggestedVisibility !== null
   const meta = [
     { Icon: UtensilsIcon, text: yieldText(recipe.yield) },
@@ -40,6 +42,13 @@ const RecipeOverview = () => {
 
   return (
     <article className="flex flex-col gap-6">
+      <CoverPhoto
+        recipeId={recipe.id}
+        photoId={content.coverPhotoId}
+        copy="large"
+        alt="Cover photo"
+        className="aspect-[4/3] w-full rounded-2xl sm:aspect-[16/9]"
+      />
       <header className="flex flex-col gap-3">
         {recipe.state === "draft" || isOwner ? (
           <div className="flex min-h-9 items-center justify-between gap-3">
@@ -66,6 +75,7 @@ const RecipeOverview = () => {
             ))}
           </ul>
         )}
+        <TagList tags={content.tags} />
         {isOwner ? (
           <div>
             <Link

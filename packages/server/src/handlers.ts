@@ -1,10 +1,12 @@
 import { Effect, Layer } from "effect"
-import { HttpServer, HttpServerRequest } from "effect/http"
+import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 
 import type { GroupStore, MemberId, PhotoStore, RecipeStore } from "@recipe-dock/domain"
 import {
   AuthSession,
+  confirmCoverPhoto,
+  coverPhotoFile,
   createDraft,
   createGroup,
   deleteGroup,
@@ -24,9 +26,11 @@ import {
   recentlyDeleted,
   removeGroupRecipe,
   removeMember,
+  requestCoverUpload,
   resetInvite,
   restoreRecipe,
   saveRecipe,
+  tagSuggestions,
   unpublishRecipe,
   updateGroup,
   viewGroup,
@@ -105,6 +109,7 @@ const RecipesHandlers = HttpApiBuilder.group(
       .handle("linkable", ({ query }) =>
         asMember((member) => linkableRecipes(member, query.q ?? "", query.cursor ?? null)),
       )
+      .handle("myTags", () => asMember(tagSuggestions))
       .handle("create", ({ payload }) => asMember((member) => createDraft(member, payload)))
       .handle("get", ({ params }) => asMember((member) => viewRecipe(member, params.recipeId)))
       .handle("save", ({ params, payload }) =>
@@ -136,6 +141,39 @@ const RecipesHandlers = HttpApiBuilder.group(
       )
       .handle("linksToShare", ({ params }) =>
         asMember((member) => linksToShare(member, params.recipeId)),
+      )
+      .handle("coverPhoto", ({ params }) =>
+        asMember((member) =>
+          coverPhotoFile(member, params.recipeId, params.photoId, params.copy),
+        ).pipe(
+          Effect.map((file) =>
+            HttpServerResponse.fromWeb(
+              new Response(file.body, {
+                headers: {
+                  "content-type": file.contentType,
+                  "content-length": String(file.size),
+                  // A photo id never changes what it shows.
+                  "cache-control": "private, max-age=31536000, immutable",
+                },
+              }),
+            ),
+          ),
+        ),
+      )
+  }),
+)
+
+const PhotosHandlers = HttpApiBuilder.group(
+  Api,
+  "photos",
+  Effect.fn(function* (handlers) {
+    const asMember = yield* memberRunner
+    return handlers
+      .handle("requestCoverUpload", ({ payload }) =>
+        asMember((member) => requestCoverUpload(member, payload)),
+      )
+      .handle("confirmCover", ({ params }) =>
+        asMember((member) => confirmCoverPhoto(member, params.photoId)),
       )
   }),
 )
@@ -192,6 +230,7 @@ export const ApiLive = HttpApiBuilder.layer(Api).pipe(
     SystemHandlers,
     MembersHandlers,
     RecipesHandlers,
+    PhotosHandlers,
     EngagementHandlers,
     GroupsHandlers,
     InvitesHandlers,

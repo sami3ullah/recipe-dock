@@ -31,8 +31,22 @@ export const Database = Cloudflare.D1.Database("Database", {
   migrations: "../packages/server/drizzle",
 })
 
-/** Photo objects: Cover Photos (and later Import Originals). */
-export const Photos = Cloudflare.R2.Bucket("Photos")
+/**
+ * Cover Photos (and later Import Originals). Browsers upload straight to R2
+ * with presigned URLs, so R2 must accept their cross-origin PUT. The URL's
+ * signature (type and size signed in, 10 minutes) is what guards uploads, not
+ * the origin; Previews live on changing workers.dev hosts, so any origin may PUT.
+ */
+export const Photos = Cloudflare.R2.Bucket("Photos", {
+  cors: [
+    {
+      allowedMethods: ["PUT"],
+      allowedOrigins: ["*"],
+      allowedHeaders: ["content-type"],
+      maxAgeSeconds: 3600,
+    },
+  ],
+})
 
 /** Hosts Better Auth accepts per stage. Previews live on workers.dev. */
 const authHosts = (s: string) => {
@@ -60,6 +74,8 @@ export const Web = Cloudflare.Website.Vite(
       env: {
         DB: Database,
         PHOTOS: Photos,
+        // S3 credentials scoped to the bucket, minted by Alchemy (local R2 under `alchemy dev`).
+        PHOTOS_S3: Cloudflare.R2.S3Credentials(Photos, { access: "read-write" }),
         STAGE: stage,
         AUTH_ALLOWED_HOSTS: authHosts(stage),
         BETTER_AUTH_SECRET: secret(

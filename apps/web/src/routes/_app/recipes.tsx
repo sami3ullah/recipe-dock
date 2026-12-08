@@ -7,32 +7,41 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { PageTitle } from "../../components/app-shell.tsx"
 import { EmptyState } from "../../components/empty-state.tsx"
 import { RecentlyDeletedList } from "../../components/recently-deleted.tsx"
+import { CoverPhoto } from "../../components/recipe-view.tsx"
 import { myRecipesQuery, recentlyDeletedQuery, type RecipeSummary } from "../../lib/api.ts"
 import { timeText, yieldText } from "../../lib/recipe-text.ts"
 
 const rowClass =
-  "flex flex-col gap-1 rounded-2xl border bg-card px-4 py-3.5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+  "flex items-center gap-3 rounded-2xl border bg-card p-2.5 pr-4 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
 
 const RecipeRow = ({ recipe }: { readonly recipe: RecipeSummary }) => {
   const title = recipe.title.trim() === "" ? "Untitled recipe" : recipe.title
   const meta = [yieldText(recipe.yield), timeText(recipe.totalTime)].filter((t) => t !== "")
   const body = (
     <>
-      <span className="flex items-center gap-2">
-        <span className="font-serif text-xl">{title}</span>
-        {recipe.state === "draft" ? <Badge variant="secondary">Draft</Badge> : null}
-      </span>
-      <span className="flex items-center gap-2 text-sm text-muted-foreground">
-        {recipe.state === "published" ? (
-          recipe.visibility === "public" ? (
-            <GlobeIcon className="size-3.5" aria-label="Public" />
-          ) : recipe.visibility === "group" ? (
-            <UsersIcon className="size-3.5" aria-label="Groups" />
-          ) : (
-            <LockIcon className="size-3.5" aria-label="Private" />
-          )
-        ) : null}
-        {meta.join(" · ")}
+      <CoverPhoto
+        recipeId={recipe.id}
+        photoId={recipe.coverPhotoId}
+        copy="small"
+        className="size-16 shrink-0 rounded-xl"
+      />
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="flex items-center gap-2">
+          <span className="font-serif text-xl">{title}</span>
+          {recipe.state === "draft" ? <Badge variant="secondary">Draft</Badge> : null}
+        </span>
+        <span className="flex items-center gap-2 text-sm text-muted-foreground">
+          {recipe.state === "published" ? (
+            recipe.visibility === "public" ? (
+              <GlobeIcon className="size-3.5" aria-label="Public" />
+            ) : recipe.visibility === "group" ? (
+              <UsersIcon className="size-3.5" aria-label="Groups" />
+            ) : (
+              <LockIcon className="size-3.5" aria-label="Private" />
+            )
+          ) : null}
+          {meta.join(" · ")}
+        </span>
       </span>
     </>
   )

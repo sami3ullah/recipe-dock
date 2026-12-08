@@ -1,10 +1,13 @@
+import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 
 import { GroupId } from "./group.ts"
 import { groupLimits } from "./group-limits.ts"
 import { MemberId } from "./member.ts"
 import { sharingProblem } from "./recipe-access.ts"
-import { storageLimits, yieldLimits } from "./recipe-limits.ts"
+import { storageLimits, tipLimits, yieldLimits } from "./recipe-limits.ts"
+import { normalTag, tagLimits } from "./recipe-tags.ts"
 import { totalTimeMinutes } from "./recipe-total-time.ts"
 import { units } from "./recipe-units.ts"
 
@@ -72,12 +75,41 @@ export const StepIngredient = Schema.Struct({
 })
 export type StepIngredient = typeof StepIngredient.Type
 
+/** Absent on the wire means empty, so Recipes and clients from before a list existed still read. */
+const NoneIfAbsent = <S extends Schema.Top>(list: S) =>
+  list.pipe(Schema.withDecodingDefaultKey(Effect.succeed([])))
+
+export const TipKind = Schema.Literals(["advice", "warning"])
+export type TipKind = typeof TipKind.Type
+
+/** The owner's advice, or a Warning against a mistake that can spoil the dish. */
+export const Tip = Schema.Struct({
+  id: PartId,
+  kind: TipKind,
+  text: Schema.Trim.check(Schema.isMaxLength(tipLimits.text)),
+})
+export type Tip = typeof Tip.Type
+
 export const Step = Schema.Struct({
   id: PartId,
   text: Text,
   ingredients: List(StepIngredient),
+  tips: NoneIfAbsent(List(Tip)),
 })
 export type Step = typeof Step.Type
+
+/** A Tag as typed: kept trimmed and lowercased, up to 30 characters. */
+export const Tag = Schema.String.pipe(
+  Schema.decode({
+    decode: SchemaGetter.transform(normalTag),
+    encode: SchemaGetter.transform((tag: string) => tag),
+  }),
+).check(Schema.isMinLength(1), Schema.isMaxLength(tagLimits.length))
+export type Tag = typeof Tag.Type
+
+/** A Cover Photo, stored as JPEG copies under its owner (see `photos.ts`). */
+export const PhotoId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("PhotoId"))
+export type PhotoId = typeof PhotoId.Type
 
 /** Everything the owner writes. A Draft may break any Publish Check. */
 export const RecipeContent = Schema.Struct({
@@ -88,6 +120,12 @@ export const RecipeContent = Schema.Struct({
   ingredientSections: List(IngredientSection),
   ingredients: List(Ingredient),
   steps: List(Step),
+  /** Recipe Tips, for the whole Recipe rather than one Step. */
+  tips: NoneIfAbsent(List(Tip)),
+  tags: NoneIfAbsent(
+    Schema.Array(Tag).check(Schema.isMaxLength(tagLimits.count), Schema.isUnique()),
+  ),
+  coverPhotoId: Schema.NullOr(PhotoId).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 export type RecipeContent = typeof RecipeContent.Type
 
@@ -156,6 +194,7 @@ export const RecipeSummary = Schema.Struct({
   description: Schema.String,
   yield: Schema.NullOr(Yield),
   totalTime: Schema.NullOr(TotalTime),
+  coverPhotoId: Schema.NullOr(PhotoId),
   state: RecipeState,
   visibility: Schema.NullOr(Visibility),
   updatedAt: Millis,

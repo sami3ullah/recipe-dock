@@ -46,7 +46,33 @@ export {
   viewGroup,
   viewInvite,
 } from "./groups.ts"
-export { AuthSession, GroupStore, MemberStore, now, PhotoStore, RecipeStore } from "./ports.ts"
+export {
+  AuthSession,
+  GroupStore,
+  MemberStore,
+  now,
+  PhotoStore,
+  type PhotoUploadTarget,
+  RecipeStore,
+  type StoredPhoto,
+} from "./ports.ts"
+export {
+  type CoverPhotoCopy,
+  coverPhotoCopies,
+  coverPhotoQuality,
+  coverPhotoType,
+} from "./photo-limits.ts"
+export {
+  confirmCoverPhoto,
+  ConfirmedPhoto,
+  CoverUpload,
+  CoverUploadRequest,
+  PhotoCopy,
+  PhotoNotUploaded,
+  PhotoRefused,
+  requestCoverUpload,
+  UploadTarget,
+} from "./photos.ts"
 export {
   failingChecks,
   type PublishCheck,
@@ -58,6 +84,7 @@ export {
   Ingredient,
   IngredientSection,
   PartId,
+  PhotoId,
   Quantity,
   DeletedRecipe,
   RecentlyDeleted,
@@ -70,12 +97,16 @@ export {
   Sharing,
   Step,
   StepIngredient,
+  Tag,
+  Tip,
+  TipKind,
   TotalTime,
   Unit,
   Visibility,
   Yield,
 } from "./recipe.ts"
-export { type IngredientLine, readIngredientLine } from "./ingredient-line.ts"
+export { type IngredientLine, readIngredientLine, unitOfWord } from "./ingredient-line.ts"
+export { matchStepIngredients, mentionsAmount, splitStepText } from "./step-ingredients.ts"
 export { daysLeft, purgeAtOf, purgeDueBefore, recentlyDeletedDays } from "./recently-deleted.ts"
 export {
   type AccessedRecipe,
@@ -89,11 +120,13 @@ export {
   sharingProblem,
   withoutGroups,
 } from "./recipe-access.ts"
-export { recipeLimits, storageLimits, yieldLimits, yieldNouns } from "./recipe-limits.ts"
+export { recipeLimits, storageLimits, tipLimits, yieldLimits, yieldNouns } from "./recipe-limits.ts"
+export { normalTag, suggestedTags, tagLimits } from "./recipe-tags.ts"
 export { totalTimeLabel, totalTimePresets } from "./recipe-total-time.ts"
 export { unitLabel, units } from "./recipe-units.ts"
 export {
   Checklist,
+  coverPhotoFile,
   createDraft,
   deleteRecipe,
   deleteRecipeForever,
@@ -112,6 +145,8 @@ export {
   restoreRecipe,
   saveRecipe,
   StaleRecipe,
+  TagSuggestions,
+  tagSuggestions,
   unpublishRecipe,
   viewRecipe,
 } from "./recipes.ts"

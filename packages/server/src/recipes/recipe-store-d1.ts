@@ -11,6 +11,7 @@ import {
   RecipeStore,
   RecipeSummary,
   Sharing,
+  Tag,
 } from "@recipe-dock/domain"
 
 import { Db } from "../db/db.ts"
@@ -21,6 +22,7 @@ type Row = typeof table.$inferSelect
 const decodeRecipe = Schema.decodeUnknownSync(Recipe)
 const decodeSummary = Schema.decodeUnknownSync(RecipeSummary)
 const decodeSharing = Schema.decodeUnknownSync(Sharing)
+const decodeTags = Schema.decodeUnknownSync(Schema.Array(Tag))
 const decodeDeleted = Schema.decodeUnknownSync(
   Schema.Struct({ id: RecipeId, title: Schema.String, state: RecipeState, deletedAt: Schema.Int }),
 )
@@ -41,6 +43,9 @@ const fromRow = (row: Row): Recipe =>
     ingredientSections: row.ingredientSections,
     ingredients: row.ingredients,
     steps: row.steps,
+    tips: row.tips,
+    tags: row.tags,
+    coverPhotoId: row.coverPhotoId,
     state: row.state,
     visibility: row.visibility,
     groupIds: row.groupIds,
@@ -64,6 +69,9 @@ const toRow = (recipe: Recipe): Row => ({
   ingredientSections: recipe.ingredientSections,
   ingredients: recipe.ingredients,
   steps: recipe.steps,
+  tips: recipe.tips,
+  tags: recipe.tags,
+  coverPhotoId: recipe.coverPhotoId,
   state: recipe.state,
   visibility: recipe.visibility,
   groupIds: recipe.groupIds,
@@ -109,6 +117,7 @@ const summaryColumns = {
   yieldCount: table.yieldCount,
   yieldNoun: table.yieldNoun,
   totalTime: table.totalTimeMinutes,
+  coverPhotoId: table.coverPhotoId,
   state: table.state,
   visibility: table.visibility,
   updatedAt: table.updatedAt,
@@ -319,6 +328,16 @@ export const RecipeStoreD1 = Layer.effect(
             }),
           )
       },
+
+      tagsUsedBy: (ownerId) =>
+        db
+          .selectDistinct({ tag: sql<string>`tag.value` })
+          .from(sql`${table}, json_each(${table.tags}) as tag`)
+          .where(and(eq(table.ownerId, ownerId), isNull(table.deletedAt)))
+          .pipe(
+            Effect.orDie,
+            Effect.map((rows) => decodeTags(rows.map(({ tag }) => tag))),
+          ),
 
       sharedTo: (groupId: GroupId, ownerId: MemberId | null) =>
         db

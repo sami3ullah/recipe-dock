@@ -1,7 +1,8 @@
 import { Link2Icon } from "@recipe-dock/ui/components/icons"
 
-import type { LinkedRecipe, Recipe } from "../lib/api.ts"
+import { editorContentOf, type LinkedRecipe, type Recipe } from "../lib/api.ts"
 import { ingredientText } from "../lib/recipe-text.ts"
+import { TipNotes } from "./recipe-view.tsx"
 
 type Ingredient = Recipe["ingredients"][number]
 
@@ -74,7 +75,8 @@ export const RecipeBody = ({
 }) => {
   const Heading = headingLevel === 2 ? "h2" : "h3"
   const SubHeading = headingLevel === 2 ? "h3" : "h4"
-  const loose = recipe.ingredients.filter(({ sectionId }) => sectionId === null)
+  const content = editorContentOf(recipe)
+  const loose = content.ingredients.filter(({ sectionId }) => sectionId === null)
   const list = (label: string, ingredients: ReadonlyArray<Ingredient>) => (
     <IngredientList
       label={label}
@@ -85,12 +87,14 @@ export const RecipeBody = ({
   )
   return (
     <>
-      {recipe.ingredients.length === 0 ? null : (
+      {content.ingredients.length === 0 ? null : (
         <section className="flex flex-col gap-2">
           <Heading className="font-serif text-2xl">Ingredients</Heading>
           {loose.length === 0 ? null : list("Ingredients", loose)}
-          {recipe.ingredientSections.map((section) => {
-            const inSection = recipe.ingredients.filter(({ sectionId }) => sectionId === section.id)
+          {content.ingredientSections.map((section) => {
+            const inSection = content.ingredients.filter(
+              ({ sectionId }) => sectionId === section.id,
+            )
             return inSection.length === 0 ? null : (
               <div key={section.id} className="flex flex-col gap-1 pt-2">
                 <SubHeading className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
@@ -103,11 +107,18 @@ export const RecipeBody = ({
         </section>
       )}
 
-      {recipe.steps.length === 0 ? null : (
+      {content.tips.some(({ text }) => text.trim() !== "") ? (
+        <section className="flex flex-col gap-2">
+          <Heading className="font-serif text-2xl">Tips</Heading>
+          <TipNotes tips={content.tips} label="Recipe tips" />
+        </section>
+      ) : null}
+
+      {content.steps.length === 0 ? null : (
         <section className="flex flex-col gap-3">
           <Heading className="font-serif text-2xl">Steps</Heading>
           <ol aria-label="Steps" className="flex flex-col gap-4">
-            {recipe.steps.map((step, i) => (
+            {content.steps.map((step, i) => (
               <li key={step.id} className="flex gap-3">
                 <span
                   aria-hidden="true"
@@ -115,7 +126,10 @@ export const RecipeBody = ({
                 >
                   {i + 1}
                 </span>
-                <p className="font-serif text-lg leading-snug">{step.text}</p>
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <p className="font-serif text-lg leading-snug">{step.text}</p>
+                  <TipNotes tips={step.tips} label={`Tips for step ${i + 1}`} />
+                </div>
               </li>
             ))}
           </ol>

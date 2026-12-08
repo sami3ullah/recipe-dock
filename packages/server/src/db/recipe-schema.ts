@@ -4,7 +4,8 @@ import { user } from "./auth-schema.ts"
 
 /**
  * One row per Recipe. Scalars the lists, filters and search need are
- * columns; the ordered parts (Ingredient Sections, Ingredients, Steps) are
+ * columns; the ordered parts (Ingredient Sections, Ingredients, Steps with
+ * their Tips, Recipe Tips, Tags) are
  * JSON written whole with the row, so every save is one guarded UPDATE. The
  * JSON is decoded with the domain's `effect/Schema` in the adapter, never
  * trusted as typed.
@@ -24,6 +25,10 @@ export const recipe = sqliteTable(
     ingredientSections: text("ingredient_sections", { mode: "json" }).notNull(),
     ingredients: text("ingredients", { mode: "json" }).notNull(),
     steps: text("steps", { mode: "json" }).notNull(),
+    /** Recipe Tips (Step Tips live inside `steps`). */
+    tips: text("tips", { mode: "json" }).notNull().default([]),
+    tags: text("tags", { mode: "json" }).notNull().default([]),
+    coverPhotoId: text("cover_photo_id"),
     state: text("state").notNull(),
     visibility: text("visibility"),
     /** The Groups it is shared to, as a JSON array; `group_recipe` indexes it. */

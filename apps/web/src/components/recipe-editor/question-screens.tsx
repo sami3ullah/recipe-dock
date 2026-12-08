@@ -1,18 +1,18 @@
 import { totalTimePresets } from "@recipe-dock/domain/recipe-total-time"
 import { recipeLimits, yieldLimits, yieldNouns } from "@recipe-dock/domain/recipe-limits"
 import { Button } from "@recipe-dock/ui/components/button"
-import { CameraIcon, MinusIcon, PlusIcon } from "@recipe-dock/ui/components/icons"
+import { MinusIcon, PlusIcon } from "@recipe-dock/ui/components/icons"
 import { Input } from "@recipe-dock/ui/components/input"
 import { Textarea } from "@recipe-dock/ui/components/textarea"
 import { useState } from "react"
 
-import type { RecipeContent } from "../../lib/api.ts"
+import type { EditorContent } from "../../lib/api.ts"
 import type { Problem } from "./editor-model.ts"
 import { FieldProblem, LabelRow, OptionChip, Question } from "./parts.tsx"
 
 export interface ScreenProps {
-  readonly content: RecipeContent
-  readonly change: (changes: Partial<RecipeContent>) => void
+  readonly content: EditorContent
+  readonly change: (changes: Partial<EditorContent>) => void
   /** The problem to show, once the Member has pressed Continue. */
   readonly problem: Problem | null
 }
@@ -185,17 +185,5 @@ export const TimeScreen = ({ content, change, problem }: ScreenProps) => (
       From start to finish, including any chilling or resting.
     </p>
     <FieldProblem message={messageFor(problem, "time")} />
-  </>
-)
-
-/** Cover Photo and Tags arrive with the editor's extras; the screen keeps its place. */
-export const PhotoScreen = () => (
-  <>
-    <Question>Photo and tags</Question>
-    <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed bg-card px-6 py-10 text-center text-muted-foreground">
-      <CameraIcon className="size-8" aria-hidden="true" />
-      <p className="font-medium text-foreground">Cover photos and tags are coming soon</p>
-      <p className="text-sm">You'll be able to add them here.</p>
-    </div>
   </>
 )

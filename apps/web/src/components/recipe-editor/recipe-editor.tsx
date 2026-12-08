@@ -1,57 +1,52 @@
 import { sharingProblem } from "@recipe-dock/domain/recipe-access"
 import { Button } from "@recipe-dock/ui/components/button"
-import { ChevronLeftIcon, XIcon } from "@recipe-dock/ui/components/icons"
+import { CheckIcon, ChevronLeftIcon, XIcon } from "@recipe-dock/ui/components/icons"
 import { cn } from "@recipe-dock/ui/lib/utils"
 import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { useState } from "react"
+import { useSyncExternalStore, useState } from "react"
 
 import {
   api,
+  type EditorContent,
+  editorContentOf,
   failureOf,
   type Recipe,
-  type RecipeContent,
   type RecipeDetail,
   type Visibility,
 } from "../../lib/api.ts"
+import { timeText, yieldText } from "../../lib/recipe-text.ts"
 import {
+  CoverPhoto,
+  IngredientsSection,
+  RecipeTipsSection,
+  StepsSection,
+  TagList,
+} from "../recipe-view.tsx"
+import {
+  continueLabel,
   emptyContent,
+  firstProblemBefore,
   type Problem,
   publishProblems,
   questionCount,
   type Screen,
   screenAfter,
   screenBefore,
+  screenDone,
   screenProblem,
   screens,
 } from "./editor-model.ts"
 import { RecipeMenu } from "../recipe-menu.tsx"
 import { IngredientsScreen, type LinkTitles } from "./ingredients-screen.tsx"
-import { NameScreen, PhotoScreen, ServingsScreen, TimeScreen } from "./question-screens.tsx"
-import { ReviewScreen } from "./review-screen.tsx"
+import { PhotoScreen } from "./photo-screen.tsx"
+import { NameScreen, ServingsScreen, TimeScreen } from "./question-screens.tsx"
+import { ReviewScreen, WhoCanSeeIt } from "./review-screen.tsx"
 import { ShareItTooSheet } from "./share-it-too-sheet.tsx"
 import { StepsScreen } from "./steps-screen.tsx"
 
-const contentOf = ({
-  title,
-  description,
-  yield: y,
-  totalTime,
-  ingredientSections,
-  ingredients,
-  steps,
-}: Recipe): RecipeContent => ({
-  title,
-  description,
-  yield: y,
-  totalTime,
-  ingredientSections,
-  ingredients,
-  steps,
-})
-
 /** A Draft may lack a Yield, but never carries a half-typed one. */
-const savable = (content: RecipeContent): RecipeContent => {
+const savable = (content: EditorContent): EditorContent => {
   const y = content.yield
   const validYield =
     y !== null && Number.isInteger(y.count) && y.count >= 1 && y.count <= 99 && y.noun.trim() !== ""
@@ -74,6 +69,30 @@ const baseOf = ({ id, version, state, visibility, groupIds }: Recipe): Base => (
   visibility,
   groupIds,
 })
+
+const desktopQuery = "(min-width: 1024px)"
+
+/** The desktop layout (rail, form, preview) from 1024 px. */
+const useDesktop = () =>
+  useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(desktopQuery)
+      query.addEventListener("change", onChange)
+      return () => query.removeEventListener("change", onChange)
+    },
+    () => window.matchMedia(desktopQuery).matches,
+    () => false,
+  )
+
+const screenNames: Record<Screen, string> = {
+  name: "Name",
+  servings: "Servings",
+  time: "Time",
+  ingredients: "Ingredients",
+  steps: "Steps",
+  photo: "Photo and tags",
+  review: "Look it over",
+}
 
 /** A segment per question; finished questions are filled. */
 const Progress = ({ screen }: { readonly screen: Screen }) => {
@@ -103,12 +122,94 @@ const sharedTo = (visibility: Visibility, groupIds: ReadonlyArray<string>) =>
 const sameGroups = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
   a.length === b.length && a.every((id) => b.includes(id))
 
+/** Desktop: every screen, ticked when done. Jumping ahead stops at the first problem. */
+const Rail = ({
+  screen,
+  content,
+  onJump,
+}: {
+  readonly screen: Screen
+  readonly content: EditorContent
+  readonly onJump: (to: Screen) => void
+}) => (
+  <nav aria-label="Recipe screens" className="sticky top-20 flex flex-col gap-1 self-start">
+    {screens.map((s, i) => {
+      const done = screenDone(s, content)
+      return (
+        <button
+          key={s}
+          type="button"
+          aria-current={s === screen ? "step" : undefined}
+          onClick={() => onJump(s)}
+          className={cn(
+            "flex h-11 items-center gap-3 rounded-xl px-3 text-left text-sm transition-colors hover:bg-muted",
+            s === screen && "bg-card font-semibold shadow-sm hover:bg-card",
+          )}
+        >
+          <span
+            className={cn(
+              "flex size-6 shrink-0 items-center justify-center rounded-full border text-xs",
+              done && "border-primary bg-primary text-primary-foreground",
+            )}
+          >
+            {done ? <CheckIcon className="size-3.5" aria-hidden="true" /> : i + 1}
+          </span>
+          {screenNames[s]}
+          {done ? <span className="sr-only"> (done)</span> : null}
+        </button>
+      )
+    })}
+  </nav>
+)
+
+/** Desktop: the Recipe as it will read, updated as the Member types. */
+const Preview = ({
+  content,
+  recipeId,
+}: {
+  readonly content: EditorContent
+  readonly recipeId: string | null
+}) => {
+  const meta = [yieldText(content.yield), timeText(content.totalTime)].filter((t) => t !== "")
+  return (
+    <aside
+      aria-label="Preview"
+      className="sticky top-20 flex max-h-[calc(100dvh-6rem)] flex-col gap-4 self-start overflow-y-auto rounded-2xl border bg-card p-5 text-sm [&_h2]:text-xl"
+    >
+      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Preview</p>
+      <CoverPhoto
+        recipeId={recipeId}
+        photoId={content.coverPhotoId}
+        copy="large"
+        className="aspect-[4/3] w-full rounded-xl"
+      />
+      <div className="flex flex-col gap-1">
+        <p className="font-serif text-2xl leading-tight">
+          {content.title.trim() === "" ? "Untitled recipe" : content.title}
+        </p>
+        {content.description.trim() === "" ? null : (
+          <p className="text-muted-foreground">{content.description}</p>
+        )}
+        {meta.length === 0 ? null : <p>{meta.join(" · ")}</p>}
+      </div>
+      <TagList tags={content.tags} />
+      {content.ingredients.length === 0 ? null : <IngredientsSection content={content} />}
+      <RecipeTipsSection content={content} />
+      {content.steps.length === 0 ? null : <StepsSection content={content} />}
+    </aside>
+  )
+}
+
 /**
  * The one-question-per-screen Recipe editor: Name, Servings, Time,
  * Ingredients, Steps, Photo and tags, then review. Continue is never greyed
  * out; a problem shows in red under its field only after Continue. The
- * Draft is saved on every Continue, Back and Close, against the version it
- * was loaded at.
+ * Draft is saved on every Continue, Back, jump and Close, against the
+ * version it was loaded at.
+ *
+ * On desktop a rail of screens sits on the left and a live preview on the
+ * right. The form, its bottom buttons and the composer share one column, so
+ * they share one left and one right edge.
  */
 export const RecipeEditor = ({
   detail,
@@ -120,8 +221,9 @@ export const RecipeEditor = ({
 }) => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const desktop = useDesktop()
   const [content, setContent] = useState(() =>
-    detail === null ? emptyContent() : contentOf(detail.recipe),
+    detail === null ? emptyContent() : editorContentOf(detail.recipe),
   )
   const [base, setBase] = useState<Base | null>(() =>
     detail === null ? null : baseOf(detail.recipe),
@@ -149,7 +251,7 @@ export const RecipeEditor = ({
   } | null>(null)
   const published = base?.state === "published"
 
-  const change = (changes: Partial<RecipeContent>) => {
+  const change = (changes: Partial<EditorContent>) => {
     const next = { ...content, ...changes }
     setContent(next)
     setDirty(true)
@@ -159,8 +261,8 @@ export const RecipeEditor = ({
     if (reviewProblems !== null) setReviewProblems(publishProblems(next))
   }
 
-  const go = (to: Screen, id = base?.id) => {
-    setProblem(null)
+  const go = (to: Screen, id = base?.id, shown: Problem | null = null) => {
+    setProblem(shown)
     if (id === undefined) return
     void navigate({
       to: "/recipes/$recipeId/edit",
@@ -191,6 +293,7 @@ export const RecipeEditor = ({
       setBase(next)
       setDirty(false)
       void queryClient.invalidateQueries({ queryKey: ["recipes"] })
+      void queryClient.invalidateQueries({ queryKey: ["me", "tags"] })
       return next
     } catch (error) {
       const stale = failureOf<"recipes", "save", "StaleRecipe">(error, "StaleRecipe")
@@ -232,6 +335,24 @@ export const RecipeEditor = ({
       if (before === null) return
       if (base !== null && (await persist()) === null) return
       go(before)
+    })
+
+  /** The rail: back is always fine; ahead stops at the first earlier screen with a problem. */
+  const jump = (to: Screen) =>
+    run(async () => {
+      if (to === screen) return
+      const stop = firstProblemBefore(to, content)
+      const target = stop === null ? to : stop.screen
+      if (target === screen) {
+        setProblem(stop?.problem ?? null)
+        return
+      }
+      if (base === null && screenProblem("name", content) !== null) {
+        setProblem(screenProblem("name", content))
+        return
+      }
+      const saved = await persist()
+      if (saved !== null) go(target, saved.id, stop?.problem ?? null)
     })
 
   const close = () =>
@@ -307,7 +428,7 @@ export const RecipeEditor = ({
     if (conflict === null) return
     setBase(baseOf(conflict))
     if (choice === "latest") {
-      setContent(contentOf(conflict))
+      setContent(editorContentOf(conflict))
       setDirty(false)
     }
     setConflict(null)
@@ -322,29 +443,56 @@ export const RecipeEditor = ({
           ? "Save changes"
           : "Done"
         : publishLabels[visibility]
-      : screen === "photo"
-        ? "Skip for now"
-        : "Continue"
+      : continueLabel(screen, content)
+  const whoCanSeeIt = (
+    <WhoCanSeeIt
+      visibility={visibility}
+      groupIds={groupIds}
+      groupProblem={groupProblem}
+      onChange={(chosen) => {
+        setVisibility(chosen)
+        setGroupProblem(null)
+      }}
+      onGroupIds={(chosen) => {
+        setGroupIds(chosen)
+        setGroupProblem(null)
+      }}
+    />
+  )
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <header className="sticky top-0 z-20 bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
-        <div className="mx-auto flex h-14 w-full max-w-[640px] items-center gap-3 px-5">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-lg"
-            className="-ml-2 rounded-full"
-            aria-label="Close"
-            onClick={() => void close()}
-          >
-            <XIcon className="size-5" />
-          </Button>
-          <Progress screen={screen} />
+        <div className="mx-auto flex h-14 w-full max-w-[640px] items-center gap-3 px-5 lg:max-w-[1360px] lg:px-8">
+          {desktop ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="-ml-3 gap-1 text-base"
+              onClick={() => void close()}
+            >
+              <ChevronLeftIcon className="size-5" />
+              My Recipes
+            </Button>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-lg"
+                className="-ml-2 rounded-full"
+                aria-label="Close"
+                onClick={() => void close()}
+              >
+                <XIcon className="size-5" />
+              </Button>
+              <Progress screen={screen} />
+            </>
+          )}
           {base === null ? null : (
             <RecipeMenu
               recipe={{ ...base, title: content.title }}
-              className="-mr-2"
+              className={cn("-mr-2", desktop && "ml-auto")}
               onChange={(changed) => {
                 // Unpublished or made Private: carry on from its new version and state.
                 setBase(baseOf(changed))
@@ -356,87 +504,102 @@ export const RecipeEditor = ({
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-[640px] flex-1 flex-col gap-6 px-5 pt-4 pb-6">
-        {screen === "review" ? null : (
-          <p className="-mb-3 text-sm text-muted-foreground">
-            {screen === "photo" ? "Last step" : `Step ${step} of ${questionCount}`}
-          </p>
-        )}
-        {conflict === null ? null : (
-          <div role="alert" className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
-            <p className="font-medium">This Recipe was changed on another device.</p>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={() => resolveConflict("latest")}>
-                Load latest
-              </Button>
-              <Button type="button" variant="outline" onClick={() => resolveConflict("mine")}>
-                Keep mine
+      <div className="mx-auto flex w-full flex-1 lg:grid lg:max-w-[1360px] lg:grid-cols-[200px_minmax(0,640px)_minmax(0,1fr)] lg:gap-10 lg:px-8">
+        {desktop ? <Rail screen={screen} content={content} onJump={(to) => void jump(to)} /> : null}
+
+        {/* One column for the form, its composer and its buttons: one left and one right edge. */}
+        <div className="mx-auto flex w-full max-w-[640px] flex-col px-5 lg:px-0">
+          <main className="flex flex-1 flex-col gap-6 pt-4 pb-6">
+            {screen === "review" ? null : (
+              <p className="-mb-3 text-sm text-muted-foreground">
+                {screen === "photo" ? "Last step" : `Step ${step} of ${questionCount}`}
+              </p>
+            )}
+            {conflict === null ? null : (
+              <div role="alert" className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+                <p className="font-medium">This Recipe was changed on another device.</p>
+                <div className="flex gap-2">
+                  <Button type="button" variant="outline" onClick={() => resolveConflict("latest")}>
+                    Load latest
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => resolveConflict("mine")}>
+                    Keep mine
+                  </Button>
+                </div>
+              </div>
+            )}
+            {failed ? (
+              <p role="alert" className="text-sm text-destructive">
+                We couldn't save that. Please try again.
+              </p>
+            ) : null}
+            {screen === "name" ? <NameScreen {...screenProps} /> : null}
+            {screen === "servings" ? <ServingsScreen {...screenProps} /> : null}
+            {screen === "time" ? <TimeScreen {...screenProps} /> : null}
+            {screen === "ingredients" ? (
+              <IngredientsScreen
+                {...screenProps}
+                recipeId={base?.id ?? null}
+                linkTitles={linkTitles}
+                onLinkTitle={(id, title) =>
+                  setLinkTitles((titles) => new Map(titles).set(id, title))
+                }
+              />
+            ) : null}
+            {screen === "steps" ? <StepsScreen {...screenProps} /> : null}
+            {screen === "photo" ? (
+              <PhotoScreen {...screenProps} recipeId={base?.id ?? null} />
+            ) : null}
+            {screen === "review" ? (
+              <ReviewScreen
+                content={content}
+                recipeId={base?.id ?? null}
+                published={published}
+                problems={reviewProblems ?? []}
+                onGo={(to) => go(to)}
+              >
+                {desktop ? null : whoCanSeeIt}
+              </ReviewScreen>
+            ) : null}
+          </main>
+
+          <footer className="sticky bottom-0 z-20 bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+            <div className="flex items-center gap-3 py-3">
+              {desktop ||
+              screenBefore(screen) === null ||
+              (screen === "review" && published) ? null : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="size-14 shrink-0 rounded-full"
+                  aria-label="Back"
+                  onClick={() => void back()}
+                >
+                  <ChevronLeftIcon className="size-6" />
+                </Button>
+              )}
+              <Button
+                type="button"
+                className="h-14 flex-1 rounded-full text-base"
+                aria-busy={busy || undefined}
+                onClick={() => void (screen === "review" ? publish() : next())}
+              >
+                {primaryLabel}
               </Button>
             </div>
-          </div>
-        )}
-        {failed ? (
-          <p role="alert" className="text-sm text-destructive">
-            We couldn't save that. Please try again.
-          </p>
-        ) : null}
-        {screen === "name" ? <NameScreen {...screenProps} /> : null}
-        {screen === "servings" ? <ServingsScreen {...screenProps} /> : null}
-        {screen === "time" ? <TimeScreen {...screenProps} /> : null}
-        {screen === "ingredients" ? (
-          <IngredientsScreen
-            {...screenProps}
-            recipeId={base?.id ?? null}
-            linkTitles={linkTitles}
-            onLinkTitle={(id, title) => setLinkTitles((titles) => new Map(titles).set(id, title))}
-          />
-        ) : null}
-        {screen === "steps" ? <StepsScreen {...screenProps} /> : null}
-        {screen === "photo" ? <PhotoScreen /> : null}
-        {screen === "review" ? (
-          <ReviewScreen
-            content={content}
-            published={published}
-            problems={reviewProblems ?? []}
-            visibility={visibility}
-            groupIds={groupIds}
-            groupProblem={groupProblem}
-            onVisibility={(chosen) => {
-              setVisibility(chosen)
-              setGroupProblem(null)
-            }}
-            onGroupIds={(chosen) => {
-              setGroupIds(chosen)
-              setGroupProblem(null)
-            }}
-            onGo={(to) => go(to)}
-          />
-        ) : null}
-      </main>
-
-      <footer className="sticky bottom-0 z-20 bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-        <div className="mx-auto flex w-full max-w-[640px] items-center gap-3 px-5 py-3">
-          {screenBefore(screen) === null || (screen === "review" && published) ? null : (
-            <Button
-              type="button"
-              variant="outline"
-              className="size-14 shrink-0 rounded-full"
-              aria-label="Back"
-              onClick={() => void back()}
-            >
-              <ChevronLeftIcon className="size-6" />
-            </Button>
-          )}
-          <Button
-            type="button"
-            className="h-14 flex-1 rounded-full text-base"
-            aria-busy={busy || undefined}
-            onClick={() => void (screen === "review" ? publish() : next())}
-          >
-            {primaryLabel}
-          </Button>
+          </footer>
         </div>
-      </footer>
+
+        {desktop ? (
+          <div className="pt-4">
+            {screen === "review" ? (
+              <div className="sticky top-20">{whoCanSeeIt}</div>
+            ) : (
+              <Preview content={content} recipeId={base?.id ?? null} />
+            )}
+          </div>
+        ) : null}
+      </div>
       {toShare === null ? null : (
         <ShareItTooSheet
           links={toShare.links}

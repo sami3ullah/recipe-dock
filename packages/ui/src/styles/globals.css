@@ -54,6 +54,9 @@
   --line-strong: #dccfc0;
   /* Technique drawings: Terracotta on light, Ember on dark. */
   --draw: #c2491d;
+  /* Warnings: amber, never the error red. */
+  --warning: #9a5a0c;
+  --warning-soft: #fcf1dc;
 
   @variant dark {
     color-scheme: dark;
@@ -78,6 +81,8 @@
     --brand-text: #ee9152;
     --sunken: #231b16;
     --draw: #e8833a;
+    --warning: #f0b45e;
+    --warning-soft: #33261a;
   }
 }
 
@@ -106,6 +111,8 @@
   --color-sunken: var(--sunken);
   --color-line-strong: var(--line-strong);
   --color-draw: var(--draw);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

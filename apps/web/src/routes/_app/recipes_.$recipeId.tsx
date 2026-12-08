@@ -8,57 +8,16 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { PageTitle } from "../../components/app-shell.tsx"
 import { MemberLink } from "../../components/member-link.tsx"
 import { RecipeNotLoaded } from "../../components/recipe-not-available.tsx"
-import { type Recipe, recipeQuery } from "../../lib/api.ts"
+import {
+  CoverPhoto,
+  IngredientsSection,
+  RecipeTipsSection,
+  StepsSection,
+  TagList,
+} from "../../components/recipe-view.tsx"
+import { editorContentOf, recipeQuery } from "../../lib/api.ts"
 import { countryName } from "../../lib/countries.ts"
-import { ingredientText, timeText, yieldText } from "../../lib/recipe-text.ts"
-
-type Ingredient = Recipe["ingredients"][number]
-
-const IngredientList = ({
-  label,
-  ingredients,
-}: {
-  readonly label: string
-  readonly ingredients: ReadonlyArray<Ingredient>
-}) => (
-  <ul aria-label={label} className="flex flex-col divide-y">
-    {ingredients.map((ingredient) => (
-      <li key={ingredient.id} className="flex flex-col py-2.5">
-        <span>
-          {ingredientText(ingredient)}
-          {ingredient.optional ? <span className="text-muted-foreground"> (optional)</span> : null}
-        </span>
-        {ingredient.note === "" ? null : (
-          <small className="text-sm text-muted-foreground">{ingredient.note}</small>
-        )}
-      </li>
-    ))}
-  </ul>
-)
-
-/** Ingredients outside any Section first, then each Ingredient Section under its heading. */
-const Ingredients = ({ recipe }: { readonly recipe: Recipe }) => {
-  const loose = recipe.ingredients.filter(({ sectionId }) => sectionId === null)
-  return (
-    <section aria-labelledby="ingredients-heading" className="flex flex-col gap-2">
-      <h2 id="ingredients-heading" className="font-serif text-2xl">
-        Ingredients
-      </h2>
-      {loose.length === 0 ? null : <IngredientList label="Ingredients" ingredients={loose} />}
-      {recipe.ingredientSections.map((section) => {
-        const inSection = recipe.ingredients.filter(({ sectionId }) => sectionId === section.id)
-        return inSection.length === 0 ? null : (
-          <div key={section.id} className="flex flex-col gap-1 pt-2">
-            <h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-              {section.name}
-            </h3>
-            <IngredientList label={section.name} ingredients={inSection} />
-          </div>
-        )
-      })}
-    </section>
-  )
-}
+import { timeText, yieldText } from "../../lib/recipe-text.ts"
 
 /**
  * The Recipe Overview: the whole Recipe at a glance. Cook Mode, scaling and
@@ -72,6 +31,7 @@ const RecipeOverview = () => {
   if (data === undefined) return <RecipeNotLoaded error={error} />
 
   const { recipe, author, suggestedVisibility } = data
+  const content = editorContentOf(recipe)
   const isOwner = suggestedVisibility !== null
   const meta = [
     { Icon: UtensilsIcon, text: yieldText(recipe.yield) },
@@ -80,6 +40,13 @@ const RecipeOverview = () => {
 
   return (
     <article className="flex flex-col gap-6">
+      <CoverPhoto
+        recipeId={recipe.id}
+        photoId={content.coverPhotoId}
+        copy="large"
+        alt="Cover photo"
+        className="aspect-[4/3] w-full rounded-2xl sm:aspect-[16/9]"
+      />
       <header className="flex flex-col gap-3">
         {recipe.state === "draft" ? <Badge variant="secondary">Draft</Badge> : null}
         <PageTitle>{recipe.title.trim() === "" ? "Untitled recipe" : recipe.title}</PageTitle>
@@ -100,6 +67,7 @@ const RecipeOverview = () => {
             ))}
           </ul>
         )}
+        <TagList tags={content.tags} />
         {isOwner ? (
           <div>
             <Link
@@ -115,28 +83,9 @@ const RecipeOverview = () => {
         ) : null}
       </header>
 
-      {recipe.ingredients.length === 0 ? null : <Ingredients recipe={recipe} />}
-
-      {recipe.steps.length === 0 ? null : (
-        <section aria-labelledby="steps-heading" className="flex flex-col gap-3">
-          <h2 id="steps-heading" className="font-serif text-2xl">
-            Steps
-          </h2>
-          <ol aria-label="Steps" className="flex flex-col gap-4">
-            {recipe.steps.map((step, i) => (
-              <li key={step.id} className="flex gap-3">
-                <span
-                  aria-hidden="true"
-                  className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
-                >
-                  {i + 1}
-                </span>
-                <p className="font-serif text-lg leading-snug">{step.text}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
+      {content.ingredients.length === 0 ? null : <IngredientsSection content={content} />}
+      <RecipeTipsSection content={content} />
+      {content.steps.length === 0 ? null : <StepsSection content={content} />}
     </article>
   )
 }

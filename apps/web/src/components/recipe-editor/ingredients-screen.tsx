@@ -307,7 +307,14 @@ export const IngredientsScreen = ({ content, change, problem }: ScreenProps) => 
         ingredient={ingredients.find(({ id }) => id === editing)}
         onChange={(changes) => (editing === null ? undefined : update(editing, changes))}
         onDelete={() => {
-          change({ ingredients: ingredients.filter(({ id }) => id !== editing) })
+          // Steps stop using a deleted Ingredient too.
+          change({
+            ingredients: ingredients.filter(({ id }) => id !== editing),
+            steps: content.steps.map((step) => ({
+              ...step,
+              ingredients: step.ingredients.filter(({ ingredientId }) => ingredientId !== editing),
+            })),
+          })
           setEditing(null)
         }}
         onClose={() => setEditing(null)}

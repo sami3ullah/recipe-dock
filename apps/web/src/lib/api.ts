@@ -110,6 +110,11 @@ export const api = {
     get: route<"recipes", "get">("GET", "/api/recipes/:recipeId"),
     save: route<"recipes", "save">("PUT", "/api/recipes/:recipeId"),
     publish: route<"recipes", "publish">("POST", "/api/recipes/:recipeId/publish"),
+    myTags: route<"recipes", "myTags">("GET", "/api/me/tags"),
+  },
+  photos: {
+    requestCoverUpload: route<"photos", "requestCoverUpload">("POST", "/api/photos/covers"),
+    confirmCover: route<"photos", "confirmCover">("POST", "/api/photos/covers/:photoId/confirm"),
   },
   /** Better Auth owns `/api/auth/*`; these are the only calls the app makes to it. */
   auth: {
@@ -150,6 +155,38 @@ export type Recipe = RecipeDetail["recipe"]
 export type RecipeContent = Wire<Endpoint<"recipes", "create">["~Payload"]>
 export type RecipeSummary = Success<"recipes", "myRecipes">["recipes"][number]
 export type Visibility = NonNullable<Recipe["visibility"]>
+type WireStep = RecipeContent["steps"][number]
+export type Tip = NonNullable<WireStep["tips"]>[number]
+export type Step = Omit<WireStep, "tips"> & { readonly tips: ReadonlyArray<Tip> }
+/** Content with every list present. The wire leaves the newer lists optional for older clients. */
+export type EditorContent = Omit<Required<RecipeContent>, "steps"> & {
+  readonly steps: ReadonlyArray<Step>
+}
+
+/** Fills in what an older Recipe or client left out. */
+export const editorContentOf = (content: RecipeContent): EditorContent => ({
+  title: content.title,
+  description: content.description,
+  yield: content.yield,
+  totalTime: content.totalTime,
+  ingredientSections: content.ingredientSections,
+  ingredients: content.ingredients,
+  steps: content.steps.map((step) => ({ ...step, tips: step.tips ?? [] })),
+  tips: content.tips ?? [],
+  tags: content.tags ?? [],
+  coverPhotoId: content.coverPhotoId ?? null,
+})
+
+/** One copy of a Recipe's Cover Photo. The URL never changes what it shows, so browsers cache it. */
+export const coverPhotoUrl = (recipeId: string, photoId: string, copy: "large" | "small") =>
+  `/api/recipes/${encodeURIComponent(recipeId)}/cover/${encodeURIComponent(photoId)}/${copy}`
+
+/** The Tags the editor offers this Member. */
+export const tagSuggestionsQuery = queryOptions({
+  queryKey: ["me", "tags"] as const,
+  queryFn: () => api.recipes.myTags(),
+  staleTime: 60_000,
+})
 
 /** My Recipes, a page at a time. */
 export const myRecipesQuery = infiniteQueryOptions({

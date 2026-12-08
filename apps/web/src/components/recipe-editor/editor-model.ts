@@ -6,7 +6,7 @@
 import { type PublishCheck, publishChecks } from "@recipe-dock/domain/publish-checks"
 import { recipeLimits, yieldLimits } from "@recipe-dock/domain/recipe-limits"
 
-import type { RecipeContent } from "../../lib/api.ts"
+import type { EditorContent, RecipeContent } from "../../lib/api.ts"
 
 /** One question per screen, then review. */
 export const screens = [
@@ -144,7 +144,7 @@ export const publishProblems = (
 ): ReadonlyArray<Problem> =>
   checklist.filter(({ passed }) => !passed).map(({ check }) => checkProblem[check](content))
 
-export const emptyContent = (): RecipeContent => ({
+export const emptyContent = (): EditorContent => ({
   title: "",
   description: "",
   yield: { count: 1, noun: "servings" },
@@ -152,7 +152,42 @@ export const emptyContent = (): RecipeContent => ({
   ingredientSections: [],
   ingredients: [],
   steps: [],
+  tips: [],
+  tags: [],
+  coverPhotoId: null,
 })
+
+/** The Photo and tags screen is optional: it is done once it has either. */
+const hasExtras = ({ coverPhotoId, tags }: EditorContent) =>
+  coverPhotoId !== null || tags.length > 0
+
+/** Whether a question screen is done, for the desktop rail's ticks. */
+export const screenDone = (screen: Screen, content: EditorContent): boolean =>
+  screen === "review"
+    ? false
+    : screen === "photo"
+      ? hasExtras(content)
+      : screenProblem(screen, content) === null
+
+/**
+ * Where jumping to `target` stops: the first earlier screen with a problem,
+ * so the rail can't skip past a missing answer. Null when every earlier
+ * screen is fine.
+ */
+export const firstProblemBefore = (
+  target: Screen,
+  content: EditorContent,
+): { readonly screen: Screen; readonly problem: Problem } | null => {
+  for (const screen of screens.slice(0, screens.indexOf(target))) {
+    const found = screenProblem(screen, content)
+    if (found !== null) return { screen, problem: found }
+  }
+  return null
+}
+
+/** "Skip for now" while the optional Photo and tags screen is still empty. */
+export const continueLabel = (screen: Screen, content: EditorContent) =>
+  screen === "photo" && !hasExtras(content) ? "Skip for now" : "Continue"
 
 /** An id for a new Ingredient or Step, unique within the Recipe. */
 export const newPartId = () => crypto.randomUUID()

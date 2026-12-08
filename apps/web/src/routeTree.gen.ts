@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as CookRouteImport } from './routes/_cook'
 import { Route as EditorRouteImport } from './routes/_editor'
 import { Route as LegalNoticeRouteImport } from './routes/legal-notice'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -27,6 +28,7 @@ import { Route as AppGroupsGroupIdRouteImport } from './routes/_app/groups_.$gro
 import { Route as AppMembersMemberIdRouteImport } from './routes/_app/members.$memberId'
 import { Route as AppRecipesRecipeIdRouteImport } from './routes/_app/recipes_.$recipeId'
 import { Route as EditorRecipesNewRouteImport } from './routes/_editor/recipes_.new'
+import { Route as CookRecipesRecipeIdCookRouteImport } from './routes/_cook/recipes_.$recipeId_.cook'
 import { Route as EditorRecipesRecipeIdEditRouteImport } from './routes/_editor/recipes_.$recipeId_.edit'
 
 const IndexRoute = IndexRouteImport.update({
@@ -36,6 +38,10 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AppRoute = AppRouteImport.update({
   id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CookRoute = CookRouteImport.update({
+  id: '/_cook',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EditorRoute = EditorRouteImport.update({
@@ -117,6 +123,11 @@ const EditorRecipesNewRoute = EditorRecipesNewRouteImport.update({
   path: '/recipes/new',
   getParentRoute: () => EditorRoute,
 } as any)
+const CookRecipesRecipeIdCookRoute = CookRecipesRecipeIdCookRouteImport.update({
+  id: '/recipes_/$recipeId_/cook',
+  path: '/recipes/$recipeId/cook',
+  getParentRoute: () => CookRoute,
+} as any)
 const EditorRecipesRecipeIdEditRoute =
   EditorRecipesRecipeIdEditRouteImport.update({
     id: '/recipes_/$recipeId_/edit',
@@ -141,6 +152,7 @@ export interface FileRoutesByFullPath {
   '/members/$memberId': typeof AppMembersMemberIdRoute
   '/recipes/$recipeId': typeof AppRecipesRecipeIdRoute
   '/recipes/new': typeof EditorRecipesNewRoute
+  '/recipes/$recipeId/cook': typeof CookRecipesRecipeIdCookRoute
   '/recipes/$recipeId/edit': typeof EditorRecipesRecipeIdEditRoute
 }
 export interface FileRoutesByTo {
@@ -160,12 +172,14 @@ export interface FileRoutesByTo {
   '/members/$memberId': typeof AppMembersMemberIdRoute
   '/recipes/$recipeId': typeof AppRecipesRecipeIdRoute
   '/recipes/new': typeof EditorRecipesNewRoute
+  '/recipes/$recipeId/cook': typeof CookRecipesRecipeIdCookRoute
   '/recipes/$recipeId/edit': typeof EditorRecipesRecipeIdEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
+  '/_cook': typeof CookRouteWithChildren
   '/_editor': typeof EditorRouteWithChildren
   '/legal-notice': typeof LegalNoticeRoute
   '/privacy': typeof PrivacyRoute
@@ -182,6 +196,7 @@ export interface FileRoutesById {
   '/_app/members/$memberId': typeof AppMembersMemberIdRoute
   '/_app/recipes_/$recipeId': typeof AppRecipesRecipeIdRoute
   '/_editor/recipes_/new': typeof EditorRecipesNewRoute
+  '/_cook/recipes_/$recipeId_/cook': typeof CookRecipesRecipeIdCookRoute
   '/_editor/recipes_/$recipeId_/edit': typeof EditorRecipesRecipeIdEditRoute
 }
 export interface FileRouteTypes {
@@ -203,6 +218,7 @@ export interface FileRouteTypes {
     | '/members/$memberId'
     | '/recipes/$recipeId'
     | '/recipes/new'
+    | '/recipes/$recipeId/cook'
     | '/recipes/$recipeId/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -222,11 +238,13 @@ export interface FileRouteTypes {
     | '/members/$memberId'
     | '/recipes/$recipeId'
     | '/recipes/new'
+    | '/recipes/$recipeId/cook'
     | '/recipes/$recipeId/edit'
   id:
     | '__root__'
     | '/'
     | '/_app'
+    | '/_cook'
     | '/_editor'
     | '/legal-notice'
     | '/privacy'
@@ -243,12 +261,14 @@ export interface FileRouteTypes {
     | '/_app/members/$memberId'
     | '/_app/recipes_/$recipeId'
     | '/_editor/recipes_/new'
+    | '/_cook/recipes_/$recipeId_/cook'
     | '/_editor/recipes_/$recipeId_/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
+  CookRoute: typeof CookRouteWithChildren
   EditorRoute: typeof EditorRouteWithChildren
   LegalNoticeRoute: typeof LegalNoticeRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -271,6 +291,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_cook': {
+      id: '/_cook'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof CookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_editor': {
@@ -385,6 +412,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EditorRecipesNewRouteImport
       parentRoute: typeof EditorRoute
     }
+    '/_cook/recipes_/$recipeId_/cook': {
+      id: '/_cook/recipes_/$recipeId_/cook'
+      path: '/recipes/$recipeId/cook'
+      fullPath: '/recipes/$recipeId/cook'
+      preLoaderRoute: typeof CookRecipesRecipeIdCookRouteImport
+      parentRoute: typeof CookRoute
+    }
     '/_editor/recipes_/$recipeId_/edit': {
       id: '/_editor/recipes_/$recipeId_/edit'
       path: '/recipes/$recipeId/edit'
@@ -421,6 +455,16 @@ const AppRouteChildren: AppRouteChildren = {
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
+interface CookRouteChildren {
+  CookRecipesRecipeIdCookRoute: typeof CookRecipesRecipeIdCookRoute
+}
+
+const CookRouteChildren: CookRouteChildren = {
+  CookRecipesRecipeIdCookRoute: CookRecipesRecipeIdCookRoute,
+}
+
+const CookRouteWithChildren = CookRoute._addFileChildren(CookRouteChildren)
+
 interface EditorRouteChildren {
   EditorRecipesNewRoute: typeof EditorRecipesNewRoute
   EditorRecipesRecipeIdEditRoute: typeof EditorRecipesRecipeIdEditRoute
@@ -437,6 +481,7 @@ const EditorRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
+  CookRoute: CookRouteWithChildren,
   EditorRoute: EditorRouteWithChildren,
   LegalNoticeRoute: LegalNoticeRoute,
   PrivacyRoute: PrivacyRoute,

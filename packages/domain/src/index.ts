@@ -107,6 +107,7 @@ export {
 } from "./recipe.ts"
 export { type IngredientLine, readIngredientLine, unitOfWord } from "./ingredient-line.ts"
 export { matchStepIngredients, mentionsAmount, splitStepText } from "./step-ingredients.ts"
+export { chooseTechnique, type Technique, techniques } from "./technique.ts"
 export { daysLeft, purgeAtOf, purgeDueBefore, recentlyDeletedDays } from "./recently-deleted.ts"
 export {
   type AccessedRecipe,

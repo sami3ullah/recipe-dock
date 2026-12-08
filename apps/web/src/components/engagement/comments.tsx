@@ -13,6 +13,7 @@ import {
   isNotFound,
 } from "../../lib/api.ts"
 import { MemberLink } from "../member-link.tsx"
+import { ReportSheet, type ReportTarget } from "../report-sheet.tsx"
 import { CommentBody } from "./comment-body.tsx"
 
 type Reply = CommentView["replies"][number]
@@ -113,10 +114,12 @@ const CommentItem = ({
   recipeId,
   comment,
   onReply,
+  onReport,
 }: {
   readonly recipeId: string
   readonly comment: Reply
   readonly onReply?: () => void
+  readonly onReport: (commentId: string) => void
 }) => {
   const refresh = useRefreshThread(recipeId)
   const [mode, setMode] = useState<"read" | "edit" | "confirmDelete">("read")
@@ -126,7 +129,14 @@ const CommentItem = ({
   })
 
   if (comment.deleted || comment.author === null || comment.text === null) {
-    return <p className="text-sm text-muted-foreground italic">Comment deleted</p>
+    return (
+      <div id={`comment-${comment.id}`} className="flex scroll-mt-20 flex-col gap-1">
+        <p className="text-sm text-muted-foreground italic">Comment deleted</p>
+        {comment.hiddenReason === null ? null : (
+          <p className="text-sm text-warning">Hidden by a Moderator: {comment.hiddenReason}</p>
+        )}
+      </div>
+    )
   }
   const { author, text } = comment
 
@@ -188,6 +198,11 @@ const CommentItem = ({
               Delete
             </Button>
           ) : null}
+          {comment.canReport ? (
+            <Button variant="ghost" size="sm" onClick={() => onReport(comment.id)}>
+              Report
+            </Button>
+          ) : null}
         </div>
       ) : null}
       {remove.isError ? (
@@ -202,9 +217,11 @@ const CommentItem = ({
 const TopLevelComment = ({
   recipeId,
   comment,
+  onReport,
 }: {
   readonly recipeId: string
   readonly comment: CommentView
+  readonly onReport: (commentId: string) => void
 }) => {
   const refresh = useRefreshThread(recipeId)
   const [replying, setReplying] = useState(false)
@@ -213,6 +230,7 @@ const TopLevelComment = ({
       <CommentItem
         recipeId={recipeId}
         comment={comment}
+        onReport={onReport}
         {...(comment.deleted ? {} : { onReply: () => setReplying(true) })}
       />
       {comment.replies.length === 0 && !replying ? null : (
@@ -221,7 +239,7 @@ const TopLevelComment = ({
             <ul aria-label="Replies" className="flex flex-col gap-3">
               {comment.replies.map((reply) => (
                 <li key={reply.id}>
-                  <CommentItem recipeId={recipeId} comment={reply} />
+                  <CommentItem recipeId={recipeId} comment={reply} onReport={onReport} />
                 </li>
               ))}
             </ul>
@@ -254,6 +272,8 @@ const TopLevelComment = ({
 export const Comments = ({ recipeId }: { readonly recipeId: string }) => {
   const refresh = useRefreshThread(recipeId)
   const { data, isError } = useQuery(commentsQuery(recipeId))
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null)
+  const reportComment = (commentId: string) => setReportTarget({ kind: "comment", id: commentId })
   return (
     <section aria-labelledby="comments-heading" className="flex flex-col gap-4">
       <h2 id="comments-heading" className="font-serif text-2xl">
@@ -265,7 +285,12 @@ export const Comments = ({ recipeId }: { readonly recipeId: string }) => {
       {data === undefined || data.length === 0 ? null : (
         <ul aria-label="Comments" className="flex flex-col gap-5">
           {data.map((comment) => (
-            <TopLevelComment key={comment.id} recipeId={recipeId} comment={comment} />
+            <TopLevelComment
+              key={comment.id}
+              recipeId={recipeId}
+              comment={comment}
+              onReport={reportComment}
+            />
           ))}
         </ul>
       )}
@@ -280,6 +305,7 @@ export const Comments = ({ recipeId }: { readonly recipeId: string }) => {
           await refresh()
         }}
       />
+      <ReportSheet target={reportTarget} onClose={() => setReportTarget(null)} />
     </section>
   )
 }

@@ -33,6 +33,24 @@ export class ProfileChanges extends Schema.Class<ProfileChanges>("ProfileChanges
 
 export class NotSignedIn extends Schema.TaggedError<NotSignedIn>()("NotSignedIn", {}) {}
 
+/**
+ * The Member's account is suspended. Returned on sign-in / API calls with
+ * the reason and the date (30 days after suspension) when the account is
+ * removed; the Member can still download their data until then (#50).
+ */
+export class AccountSuspended extends Schema.TaggedError<AccountSuspended>()("AccountSuspended", {
+  reason: Schema.String,
+  suspendedAt: Schema.Int,
+  removeAt: Schema.Int,
+}) {}
+
+/** Private moderation state of a Member; never included in `MemberProfile`. */
+export interface MemberAccountState {
+  readonly isModerator: boolean
+  readonly suspendedAt: number | null
+  readonly suspensionReason: string | null
+}
+
 export class MemberNotFound extends Schema.TaggedError<MemberNotFound>()("MemberNotFound", {
   id: MemberId,
 }) {}

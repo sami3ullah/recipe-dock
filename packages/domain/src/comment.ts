@@ -38,6 +38,9 @@ export const Comment = Schema.Struct({
   createdAt: Millis,
   editedAt: Schema.NullOr(Millis),
   deletedAt: Schema.NullOr(Millis),
+  /** Set while a Moderator has hidden this Comment. */
+  moderatorHiddenAt: Schema.NullOr(Millis),
+  moderatorHideReason: Schema.NullOr(Schema.String),
 })
 export type Comment = typeof Comment.Type
 
@@ -49,11 +52,15 @@ const commentViewFields = {
   text: Schema.NullOr(Schema.String),
   edited: Schema.Boolean,
   deleted: Schema.Boolean,
+  /** Set only for the Comment's author when hidden by a Moderator. */
+  hiddenReason: Schema.NullOr(Schema.String),
   createdAt: Millis,
   /** The viewer wrote it. */
   canEdit: Schema.Boolean,
   /** The viewer wrote it or owns the Recipe. */
   canDelete: Schema.Boolean,
+  /** True when the viewer may report this Comment (Public Recipe, not own, live). */
+  canReport: Schema.Boolean,
 }
 
 export const CommentReplyView = Schema.Struct(commentViewFields)

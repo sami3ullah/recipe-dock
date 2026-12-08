@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm"
+import { and, eq, inArray, isNotNull } from "drizzle-orm"
 import { Effect, Layer, Schema } from "effect"
 
 import { Country, MemberId, MemberNotFound, MemberProfile, MemberStore } from "@recipe-dock/domain"
@@ -8,92 +8,163 @@ import { memberProfile, user } from "../db/schema.ts"
 
 const decodeCountry = Schema.decodeUnknownSync(Schema.NullOr(Country))
 
-export const MemberStoreD1 = Layer.effect(
-  MemberStore,
-  Effect.gen(function* () {
-    const db = yield* Db
+const parseModeratorEmails = (raw?: string): ReadonlySet<string> =>
+  new Set(
+    (raw ?? "")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter((s) => s.length > 0),
+  )
 
-    const profile = (id: MemberId) =>
-      db
-        .select({
-          googleName: user.name,
-          image: user.image,
-          displayName: memberProfile.displayName,
-          country: memberProfile.country,
-        })
-        .from(user)
-        .leftJoin(memberProfile, eq(memberProfile.memberId, user.id))
-        .where(eq(user.id, id))
-        .pipe(
-          Effect.orDie,
-          Effect.flatMap(([row]) =>
-            row === undefined
-              ? Effect.fail(new MemberNotFound({ id }))
-              : Effect.succeed(
-                  new MemberProfile({
-                    id,
-                    // The Member's own name wins; Google's name shows until they set one.
-                    displayName: row.displayName ?? row.googleName,
-                    avatarUrl: row.image,
-                    country: decodeCountry(row.country),
-                  }),
-                ),
-          ),
-        )
+export const MemberStoreD1 = (moderatorEmailsRaw?: string) => {
+  const configModerators = parseModeratorEmails(moderatorEmailsRaw)
 
-    return MemberStore.of({
-      profile,
-      profiles: (ids) =>
-        ids.length === 0
-          ? Effect.succeed([])
-          : Effect.forEach(
-              // D1 binds at most 100 parameters per statement.
-              Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) =>
-                ids.slice(i * 90, i * 90 + 90),
-              ),
-              (chunk) =>
-                db
-                  .select({
-                    id: user.id,
-                    googleName: user.name,
-                    image: user.image,
-                    displayName: memberProfile.displayName,
-                    country: memberProfile.country,
-                  })
-                  .from(user)
-                  .leftJoin(memberProfile, eq(memberProfile.memberId, user.id))
-                  .where(inArray(user.id, chunk))
-                  .pipe(Effect.orDie),
-            ).pipe(
-              Effect.map((chunks) =>
-                chunks.flat().map(
-                  (row) =>
+  return Layer.effect(
+    MemberStore,
+    Effect.gen(function* () {
+      const db = yield* Db
+
+      const profile = (id: MemberId) =>
+        db
+          .select({
+            googleName: user.name,
+            image: user.image,
+            displayName: memberProfile.displayName,
+            country: memberProfile.country,
+          })
+          .from(user)
+          .leftJoin(memberProfile, eq(memberProfile.memberId, user.id))
+          .where(eq(user.id, id))
+          .pipe(
+            Effect.orDie,
+            Effect.flatMap(([row]) =>
+              row === undefined
+                ? Effect.fail(new MemberNotFound({ id }))
+                : Effect.succeed(
                     new MemberProfile({
-                      id: MemberId.make(row.id),
+                      id,
+                      // The Member's own name wins; Google's name shows until they set one.
                       displayName: row.displayName ?? row.googleName,
                       avatarUrl: row.image,
                       country: decodeCountry(row.country),
                     }),
+                  ),
+            ),
+          )
+
+      return MemberStore.of({
+        profile,
+        profiles: (ids) =>
+          ids.length === 0
+            ? Effect.succeed([])
+            : Effect.forEach(
+                // D1 binds at most 100 parameters per statement.
+                Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) =>
+                  ids.slice(i * 90, i * 90 + 90),
+                ),
+                (chunk) =>
+                  db
+                    .select({
+                      id: user.id,
+                      googleName: user.name,
+                      image: user.image,
+                      displayName: memberProfile.displayName,
+                      country: memberProfile.country,
+                    })
+                    .from(user)
+                    .leftJoin(memberProfile, eq(memberProfile.memberId, user.id))
+                    .where(inArray(user.id, chunk))
+                    .pipe(Effect.orDie),
+              ).pipe(
+                Effect.map((chunks) =>
+                  chunks.flat().map(
+                    (row) =>
+                      new MemberProfile({
+                        id: MemberId.make(row.id),
+                        displayName: row.displayName ?? row.googleName,
+                        avatarUrl: row.image,
+                        country: decodeCountry(row.country),
+                      }),
+                  ),
                 ),
               ),
+        updateProfile: (id, changes) =>
+          Effect.gen(function* () {
+            // Fails with MemberNotFound before writing for a Member who is gone.
+            yield* profile(id)
+            const set = {
+              ...(changes.displayName === undefined ? {} : { displayName: changes.displayName }),
+              ...(changes.country === undefined ? {} : { country: changes.country }),
+            }
+            if (Object.keys(set).length > 0) {
+              yield* db
+                .insert(memberProfile)
+                .values({ memberId: id, ...set })
+                .onConflictDoUpdate({ target: memberProfile.memberId, set })
+                .pipe(Effect.orDie)
+            }
+            return yield* profile(id)
+          }),
+        accountState: (id) =>
+          db
+            .select({
+              email: user.email,
+              isModerator: memberProfile.isModerator,
+              suspendedAt: memberProfile.suspendedAt,
+              suspensionReason: memberProfile.suspensionReason,
+            })
+            .from(user)
+            .leftJoin(memberProfile, eq(memberProfile.memberId, user.id))
+            .where(eq(user.id, id))
+            .pipe(
+              Effect.orDie,
+              Effect.flatMap(([row]) =>
+                row === undefined
+                  ? Effect.fail(new MemberNotFound({ id }))
+                  : Effect.succeed({
+                      isModerator:
+                        row.isModerator === 1 || configModerators.has(row.email.toLowerCase()),
+                      suspendedAt: row.suspendedAt ?? null,
+                      suspensionReason: row.suspensionReason ?? null,
+                    }),
+              ),
             ),
-      updateProfile: (id, changes) =>
-        Effect.gen(function* () {
-          // Fails with MemberNotFound before writing for a Member who is gone.
-          yield* profile(id)
-          const set = {
-            ...(changes.displayName === undefined ? {} : { displayName: changes.displayName }),
-            ...(changes.country === undefined ? {} : { country: changes.country }),
-          }
-          if (Object.keys(set).length > 0) {
+        suspendedIds: (ids) =>
+          ids.length === 0
+            ? Effect.succeed([])
+            : Effect.forEach(
+                Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) =>
+                  ids.slice(i * 90, i * 90 + 90),
+                ),
+                (chunk) =>
+                  db
+                    .select({ memberId: memberProfile.memberId })
+                    .from(memberProfile)
+                    .where(
+                      and(
+                        inArray(memberProfile.memberId, chunk),
+                        isNotNull(memberProfile.suspendedAt),
+                      ),
+                    )
+                    .pipe(Effect.orDie),
+              ).pipe(
+                Effect.map((chunks) =>
+                  chunks.flat().map(({ memberId }) => MemberId.make(memberId)),
+                ),
+              ),
+        suspend: (id, reason, at) =>
+          Effect.gen(function* () {
+            yield* profile(id)
             yield* db
               .insert(memberProfile)
-              .values({ memberId: id, ...set })
-              .onConflictDoUpdate({ target: memberProfile.memberId, set })
+              .values({ memberId: id, suspendedAt: at, suspensionReason: reason })
+              .onConflictDoUpdate({
+                target: memberProfile.memberId,
+                set: { suspendedAt: at, suspensionReason: reason },
+              })
               .pipe(Effect.orDie)
-          }
-          return yield* profile(id)
-        }),
-    })
-  }),
-)
+          }),
+      })
+    }),
+  )
+}

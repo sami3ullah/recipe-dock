@@ -11,6 +11,7 @@ import { comment, recipeFavorite, recipeLike } from "./engagement-schema.ts"
 import { memberProfile } from "./member-schema.ts"
 import { notification } from "./notification-schema.ts"
 import { recipe } from "./recipe-schema.ts"
+import { report } from "./report-schema.ts"
 
 export {
   account,
@@ -23,6 +24,7 @@ export {
   recipe,
   recipeFavorite,
   recipeLike,
+  report,
   session,
   user,
   verification,
@@ -37,6 +39,7 @@ export const relations = {
     memberProfile,
     notification,
     recipe,
+    report,
     groups,
     groupMember,
     groupRecipe,

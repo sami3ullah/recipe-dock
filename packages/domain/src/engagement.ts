@@ -13,7 +13,7 @@ import { EngagementStore, MemberStore, now, RecipeStore } from "./ports.ts"
 import { notifyLike, syncLikesNotification } from "./notifications.ts"
 import type { Recipe, RecipeId, RecipePage, RecipeSummary } from "./recipe.ts"
 import { recipeAccess } from "./recipe-access.ts"
-import { groupIdsOf, RecipeNotAvailable } from "./recipes.ts"
+import { groupIdsOf, isOwnerSuspended, RecipeNotAvailable } from "./recipes.ts"
 
 /** A Recipe's engagement as one Member sees it. */
 export const Engagement = Schema.Struct({
@@ -43,7 +43,7 @@ export class LikersAreOwnerOnly extends Schema.TaggedError<LikersAreOwnerOnly>()
  */
 export const canEngage = (
   member: MemberId,
-  recipe: Recipe,
+  recipe: Recipe & { readonly ownerSuspended?: boolean },
   memberGroupIds: ReadonlyArray<string>,
 ) => recipe.state === "published" && recipeAccess(member, recipe, memberGroupIds) === "full"
 
@@ -51,10 +51,13 @@ export const canEngage = (
 export const engageableRecipe = Effect.fn(function* (member: MemberId, id: RecipeId) {
   const store = yield* RecipeStore
   const found = yield* store.find(id)
-  if (Option.isNone(found) || !canEngage(member, found.value, yield* groupIdsOf(member))) {
+  if (Option.isNone(found)) return yield* new RecipeNotAvailable()
+  const recipe = found.value
+  const ownerSuspended = member === recipe.ownerId ? false : yield* isOwnerSuspended(recipe.ownerId)
+  if (!canEngage(member, { ...recipe, ownerSuspended }, yield* groupIdsOf(member))) {
     return yield* new RecipeNotAvailable()
   }
-  return found.value
+  return recipe
 })
 
 const engagementOf = Effect.fn(function* (member: MemberId, id: RecipeId) {
@@ -141,16 +144,26 @@ export const myFavorites = Effect.fn("myFavorites")(function* (
 ) {
   const store = yield* EngagementStore
   const recipes = yield* RecipeStore
+  const members = yield* MemberStore
   const page = yield* store.favoritesOf(member, { cursor, limit: FAVORITES_PAGE })
   const memberGroupIds = yield* groupIdsOf(member)
-  const found = yield* Effect.forEach(page.recipeIds, (id) => recipes.find(id), {
+  const found = (yield* Effect.forEach(page.recipeIds, (id) => recipes.find(id), {
     concurrency: "unbounded",
-  })
+  }))
+    .filter(Option.isSome)
+    .map(({ value }) => value)
+  const suspendedOwners = new Set(
+    yield* members.suspendedIds([...new Set(found.map(({ ownerId }) => ownerId))]),
+  )
   return {
     recipes: found
-      .filter(Option.isSome)
-      .map(({ value }) => value)
-      .filter((recipe) => canEngage(member, recipe, memberGroupIds))
+      .filter((recipe) =>
+        canEngage(
+          member,
+          { ...recipe, ownerSuspended: suspendedOwners.has(recipe.ownerId) },
+          memberGroupIds,
+        ),
+      )
       .map(summaryOf),
     nextCursor: page.nextCursor,
   } satisfies RecipePage

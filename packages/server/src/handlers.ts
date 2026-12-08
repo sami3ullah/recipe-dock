@@ -11,6 +11,7 @@ import type {
   TeaserCache,
 } from "@recipe-dock/domain"
 import {
+  AccountSuspended,
   AuthSession,
   confirmCoverPhoto,
   coverPhotoFile,
@@ -25,6 +26,7 @@ import {
   linkableRecipes,
   linksToShare,
   makeAdmin,
+  MemberNotFound,
   MemberStore,
   myGroups,
   myRecipes,
@@ -39,6 +41,7 @@ import {
   resetInvite,
   restoreRecipe,
   saveRecipe,
+  suspensionRemoveAt,
   tagSuggestions,
   unpublishRecipe,
   updateGroup,
@@ -49,18 +52,30 @@ import {
 
 import { Api, Authentication, CurrentMember } from "./api.ts"
 import { EngagementHandlers } from "./engagement/engagement-handlers.ts"
+import { ModerationHandlers } from "./moderation/moderation-handlers.ts"
 import { NotificationsHandlers } from "./notifications/notification-handlers.ts"
 
 const AuthenticationLive = Layer.effect(
   Authentication,
   Effect.gen(function* () {
     const auth = yield* AuthSession
+    const members = yield* MemberStore
     return Authentication.of((httpEffect) =>
       Effect.gen(function* () {
         const { source } = yield* HttpServerRequest.HttpServerRequest
         // Under HttpRouter.toWebHandler the source is always the Worker's Request.
         if (!(source instanceof Request)) return yield* Effect.die("expected a web Request")
         const memberId = yield* auth.currentMemberId(source)
+        const state = yield* members
+          .accountState(memberId)
+          .pipe(Effect.catchTag("MemberNotFound", () => Effect.succeed(null)))
+        if (state !== null && state.suspendedAt !== null) {
+          return yield* new AccountSuspended({
+            reason: state.suspensionReason ?? "Account suspended",
+            suspendedAt: state.suspendedAt,
+            removeAt: suspensionRemoveAt(state.suspendedAt),
+          })
+        }
         return yield* Effect.provideService(httpEffect, CurrentMember, memberId)
       }),
     )
@@ -90,7 +105,15 @@ const MembersHandlers = HttpApiBuilder.group(
           return yield* members.updateProfile(memberId, payload).pipe(Effect.orDie)
         }),
       )
-      .handle("profile", ({ params }) => members.profile(params.memberId))
+      .handle("profile", ({ params }) =>
+        Effect.gen(function* () {
+          const state = yield* members.accountState(params.memberId)
+          if (state.suspendedAt !== null) {
+            return yield* new MemberNotFound({ id: params.memberId })
+          }
+          return yield* members.profile(params.memberId)
+        }),
+      )
   }),
 )
 
@@ -273,6 +296,7 @@ export const ApiLive = HttpApiBuilder.layer(Api).pipe(
     InvitesHandlers,
     PublicHandlers,
     NotificationsHandlers,
+    ModerationHandlers,
   ]),
   Layer.provide(AuthenticationLive),
   Layer.provide(HttpServer.layerServices),

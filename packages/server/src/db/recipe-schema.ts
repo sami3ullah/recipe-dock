@@ -41,6 +41,9 @@ export const recipe = sqliteTable(
     lastPublishedAt: integer("last_published_at"),
     /** Set while the Recipe is in Recently deleted; the daily cleanup purges it 30 days on. */
     deletedAt: integer("deleted_at"),
+    /** Set while a Moderator has hidden this Recipe; survives every other transition. */
+    moderatorHiddenAt: integer("moderator_hidden_at"),
+    moderatorHideReason: text("moderator_hide_reason"),
   },
   (table) => [
     index("recipe_owner_updated_idx").on(table.ownerId, table.updatedAt, table.id),

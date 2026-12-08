@@ -92,6 +92,7 @@ export const Web = Cloudflare.Website.Vite(
         ...(stage === "prod"
           ? {}
           : { TEST_SIGNIN_SECRET: secret("TEST_SIGNIN_SECRET", "local-test-signin-secret") }),
+        ...(isLocal ? { MODERATOR_EMAILS: "moderator@example.com" } : {}),
       },
       observability: {
         enabled: true,

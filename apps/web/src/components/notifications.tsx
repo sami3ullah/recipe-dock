@@ -186,7 +186,10 @@ export const NotificationsProvider = ({ children }: { readonly children: ReactNo
       }
 
       if (
-        (item.kind === "recipe_comment" || item.kind === "comment_reply") &&
+        (item.kind === "recipe_comment" ||
+          item.kind === "comment_reply" ||
+          item.kind === "comment_hidden" ||
+          item.kind === "comment_restored") &&
         item.recipeId !== null
       ) {
         void navigate({
@@ -197,10 +200,16 @@ export const NotificationsProvider = ({ children }: { readonly children: ReactNo
         return
       }
       if (
-        (item.kind === "recipe_liked" || item.kind === "group_recipe_removed") &&
+        (item.kind === "recipe_liked" ||
+          item.kind === "group_recipe_removed" ||
+          item.kind === "recipe_hidden" ||
+          item.kind === "recipe_restored") &&
         item.recipeId !== null
       ) {
         void navigate({ to: "/recipes/$recipeId", params: { recipeId: item.recipeId } })
+        return
+      }
+      if (item.kind === "report_dismissed" || item.kind === "report_actioned") {
         return
       }
       if (

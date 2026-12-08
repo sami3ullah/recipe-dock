@@ -44,6 +44,8 @@ export class CommentRateLimited extends Schema.TaggedError<CommentRateLimited>()
 const HOUR = Duration.toMillis(Duration.hours(1))
 
 const isDeleted = (comment: Comment) => comment.deletedAt !== null
+const isHidden = (comment: Comment) => comment.moderatorHiddenAt !== null
+const isGone = (comment: Comment) => isDeleted(comment) || isHidden(comment)
 
 /** Builds the thread `viewer` reads from every stored Comment, oldest first. */
 const threadOf = Effect.fn(function* (
@@ -54,18 +56,24 @@ const threadOf = Effect.fn(function* (
   const members = yield* MemberStore
   const repliesTo = new Map<CommentId, Array<Comment>>()
   for (const comment of all) {
-    if (comment.parentId === null || isDeleted(comment)) continue
+    if (comment.parentId === null) continue
+    if (isDeleted(comment)) continue
+    if (isHidden(comment) && comment.authorId !== viewer) continue
     repliesTo.set(comment.parentId, [...(repliesTo.get(comment.parentId) ?? []), comment])
   }
   const shown = all.filter(
     (comment) =>
       comment.parentId === null &&
-      (!isDeleted(comment) || (repliesTo.get(comment.id)?.length ?? 0) > 0),
+      (!isGone(comment) ||
+        (repliesTo.get(comment.id)?.length ?? 0) > 0 ||
+        (isHidden(comment) && comment.authorId === viewer)),
   )
   const authorIds = new Set(
     shown.flatMap((comment) => [
-      ...(isDeleted(comment) ? [] : [comment.authorId]),
-      ...(repliesTo.get(comment.id) ?? []).map(({ authorId }) => authorId),
+      ...(isGone(comment) ? [] : [comment.authorId]),
+      ...(repliesTo.get(comment.id) ?? []).flatMap((reply) =>
+        isGone(reply) ? [] : [reply.authorId],
+      ),
     ]),
   )
   // Every author exists: a Member's Comments go with their account.
@@ -80,17 +88,25 @@ const threadOf = Effect.fn(function* (
     { concurrency: "unbounded", discard: true },
   )
 
+  const canReportRecipe =
+    recipe.state === "published" &&
+    recipe.visibility === "public" &&
+    recipe.moderatorHiddenAt === null
+
   const view = (comment: Comment): CommentReplyView =>
-    isDeleted(comment)
+    isGone(comment)
       ? {
           id: comment.id,
           author: null,
           text: null,
           edited: false,
           deleted: true,
+          hiddenReason:
+            isHidden(comment) && comment.authorId === viewer ? comment.moderatorHideReason : null,
           createdAt: comment.createdAt,
           canEdit: false,
           canDelete: false,
+          canReport: false,
         }
       : {
           id: comment.id,
@@ -98,9 +114,11 @@ const threadOf = Effect.fn(function* (
           text: comment.text,
           edited: comment.editedAt !== null,
           deleted: false,
+          hiddenReason: null,
           createdAt: comment.createdAt,
           canEdit: comment.authorId === viewer,
           canDelete: comment.authorId === viewer || recipe.ownerId === viewer,
+          canReport: canReportRecipe && comment.authorId !== viewer,
         }
 
   return shown.map((comment): CommentView =>
@@ -138,7 +156,7 @@ export const postComment = Effect.fn("postComment")(function* (
   let parentAuthorId: MemberId | null = null
   if (input.parentId !== null) {
     const parent = yield* store.findComment(input.parentId)
-    if (Option.isNone(parent) || parent.value.recipeId !== id || isDeleted(parent.value)) {
+    if (Option.isNone(parent) || parent.value.recipeId !== id || isGone(parent.value)) {
       return yield* new CommentNotAvailable()
     }
     if (parent.value.parentId !== null) return yield* new RepliesAreOneLevel()
@@ -157,6 +175,8 @@ export const postComment = Effect.fn("postComment")(function* (
     createdAt: time,
     editedAt: null,
     deletedAt: null,
+    moderatorHiddenAt: null,
+    moderatorHideReason: null,
   }
   yield* store.insertComment(comment)
   yield* notifyComment(comment, recipe, parentAuthorId)
@@ -167,7 +187,7 @@ export const postComment = Effect.fn("postComment")(function* (
 const liveComment = Effect.fn(function* (member: MemberId, commentId: CommentId) {
   const store = yield* EngagementStore
   const found = yield* store.findComment(commentId)
-  if (Option.isNone(found) || isDeleted(found.value)) return yield* new CommentNotAvailable()
+  if (Option.isNone(found) || isGone(found.value)) return yield* new CommentNotAvailable()
   const recipe = yield* engageableRecipe(member, found.value.recipeId)
   return { comment: found.value, recipe }
 })

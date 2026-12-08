@@ -91,6 +91,71 @@ describe("formatNotification", () => {
       ),
     ).toBe("Nihari was removed from Family Kitchen")
   })
+
+  it("formats Moderation Notifications without naming any reporter", () => {
+    expect(
+      formatNotification(
+        view({
+          kind: "report_dismissed",
+          leadActor: null,
+          actorCount: 0,
+          recipeId: null,
+          targetTitle: null,
+        }),
+      ),
+    ).toBe("Your report was reviewed and no action was taken")
+    expect(
+      formatNotification(
+        view({
+          kind: "report_actioned",
+          leadActor: null,
+          actorCount: 0,
+          recipeId: null,
+          targetTitle: null,
+        }),
+      ),
+    ).toBe("Your report was reviewed and the content was hidden")
+    expect(
+      formatNotification(
+        view({
+          kind: "recipe_hidden",
+          leadActor: null,
+          actorCount: 0,
+          targetTitle: "Nihari",
+        }),
+      ),
+    ).toBe("Nihari was hidden by a Moderator")
+    expect(
+      formatNotification(
+        view({
+          kind: "recipe_restored",
+          leadActor: null,
+          actorCount: 0,
+          targetTitle: "Nihari",
+        }),
+      ),
+    ).toBe("Nihari was restored by a Moderator")
+    expect(
+      formatNotification(
+        view({
+          kind: "comment_hidden",
+          leadActor: null,
+          actorCount: 0,
+          targetTitle: "Nihari",
+        }),
+      ),
+    ).toBe("Your comment on Nihari was hidden by a Moderator")
+    expect(
+      formatNotification(
+        view({
+          kind: "comment_restored",
+          leadActor: null,
+          actorCount: 0,
+          targetTitle: "Nihari",
+        }),
+      ),
+    ).toBe("Your comment on Nihari was restored by a Moderator")
+  })
 })
 
 describe("unreadBadgeLabel", () => {

@@ -2,6 +2,7 @@ import type { Effect, Option } from "effect"
 import { Clock, Context } from "effect"
 
 import type {
+  MemberAccountState,
   MemberId,
   MemberNotFound,
   MemberProfile,
@@ -14,6 +15,7 @@ import type { GroupLimit } from "./group-limits.ts"
 import type { Notification, NotificationId, NotificationKind } from "./notification.ts"
 import type { Recipe, RecipeId, RecipePage, RecipeSummary, Sharing, Tag } from "./recipe.ts"
 import type { TotalTimeRange } from "./recipe-total-time.ts"
+import type { Report, ReportId, ReportTargetKind } from "./report.ts"
 
 /**
  * Who is making this request. Implemented by packages/server with Better Auth
@@ -38,6 +40,16 @@ export class MemberStore extends Context.Service<
       id: MemberId,
       changes: ProfileChanges,
     ) => Effect.Effect<MemberProfile, MemberNotFound>
+    /** Private moderation/suspension state of a Member; never exposed on MemberProfile. */
+    readonly accountState: (id: MemberId) => Effect.Effect<MemberAccountState, MemberNotFound>
+    /** The subset of `ids` whose accounts are currently suspended. */
+    readonly suspendedIds: (ids: ReadonlyArray<MemberId>) => Effect.Effect<ReadonlyArray<MemberId>>
+    /** Marks a Member as suspended with `reason` at `at`. */
+    readonly suspend: (
+      id: MemberId,
+      reason: string,
+      at: number,
+    ) => Effect.Effect<void, MemberNotFound>
   }
 >()("recipe-dock/MemberStore") {}
 
@@ -386,6 +398,26 @@ export class NotificationStore extends Context.Service<
     readonly deleteExpiredBefore: (beforeMs: number, limit: number) => Effect.Effect<number>
   }
 >()("recipe-dock/NotificationStore") {}
+
+/**
+ * Reads and writes Reports. Implemented with Drizzle on D1. Enforces at most
+ * one Report per (reporter, target) pair.
+ */
+export class ReportStore extends Context.Service<
+  ReportStore,
+  {
+    readonly insert: (report: Report) => Effect.Effect<"inserted" | "duplicate">
+    readonly find: (id: ReportId) => Effect.Effect<Option.Option<Report>>
+    /** Reports for the Moderator queue: `"open"` or `"all"`, open first then newest. */
+    readonly list: (status: "open" | "all") => Effect.Effect<ReadonlyArray<Report>>
+    /** Every Report targeting `(targetKind, targetId)`. */
+    readonly findByTarget: (
+      targetKind: ReportTargetKind,
+      targetId: string,
+    ) => Effect.Effect<ReadonlyArray<Report>>
+    readonly update: (report: Report) => Effect.Effect<void>
+  }
+>()("recipe-dock/ReportStore") {}
 
 /**
  * The Clock port. Every time-based rule reads time through Effect's `Clock`

@@ -85,6 +85,12 @@ export class PublishChecksFailed extends Schema.TaggedError<PublishChecksFailed>
   { checklist: Checklist },
 ) {}
 
+/** A Moderator-hidden Recipe cannot be published as Public until a Moderator restores it. */
+export class RecipeHiddenByModerator extends Schema.TaggedError<RecipeHiddenByModerator>()(
+  "RecipeHiddenByModerator",
+  {},
+) {}
+
 /**
  * A Linked Recipe as the viewer of the outer Recipe meets it. The title is
  * only given with full access. A link the viewer would see as a plain
@@ -212,6 +218,8 @@ export const createDraft = Effect.fn("createDraft")(function* (
     firstPublicAt: null,
     lastPublishedAt: null,
     deletedAt: null,
+    moderatorHiddenAt: null,
+    moderatorHideReason: null,
   }
   yield* store.insert(recipe)
   return recipe
@@ -264,6 +272,9 @@ export const publishRecipe = Effect.fn("publishRecipe")(function* (
 ) {
   const recipe = yield* ownRecipe(member, id)
   if (recipe.version !== baseVersion) return yield* new StaleRecipe({ latest: recipe })
+  if (recipe.moderatorHiddenAt !== null && visibility === "public") {
+    return yield* new RecipeHiddenByModerator()
+  }
   yield* requirePassing(id, recipe)
   const shared = visibility === "private" ? [] : [...new Set(groupIds)]
   const mine = new Set((yield* (yield* GroupStore).groupsOf(member)).map((group) => group.id))
@@ -395,6 +406,14 @@ export const groupIdsOf = Effect.fn(function* (member: MemberId) {
   return (yield* (yield* GroupStore).groupsOf(member)).map((group) => group.id)
 })
 
+/** True when `ownerId` is suspended (or gone), hiding their content from everyone else. */
+export const isOwnerSuspended = Effect.fn(function* (ownerId: MemberId) {
+  return yield* (yield* MemberStore).accountState(ownerId).pipe(
+    Effect.map((state) => state.suspendedAt !== null),
+    Effect.catchTag("MemberNotFound", () => Effect.succeed(true)),
+  )
+})
+
 /** A Recipe as `viewer` may see it. */
 export const viewRecipe = Effect.fn("viewRecipe")(function* (viewer: MemberId, id: RecipeId) {
   const store = yield* RecipeStore
@@ -403,7 +422,8 @@ export const viewRecipe = Effect.fn("viewRecipe")(function* (viewer: MemberId, i
   if (Option.isNone(found)) return yield* new RecipeNotAvailable()
   const recipe = found.value
   const viewerGroupIds = yield* groupIdsOf(viewer)
-  const access = recipeAccess(viewer, recipe, viewerGroupIds)
+  const ownerSuspended = viewer === recipe.ownerId ? false : yield* isOwnerSuspended(recipe.ownerId)
+  const access = recipeAccess(viewer, { ...recipe, ownerSuspended }, viewerGroupIds)
   if (access === "notAvailable") return yield* new RecipeNotAvailable()
   if (access === "noAccess") return yield* new NoAccessToRecipe()
   // A Recipe whose owner is gone is not available; Account Deletion refines this later.
@@ -428,12 +448,16 @@ export const viewRecipe = Effect.fn("viewRecipe")(function* (viewer: MemberId, i
     suggested,
     suggested.groupIds.filter((groupId) => !viewerGroupIds.includes(groupId)),
   )
+  const suggestedVisibility =
+    recipe.moderatorHiddenAt !== null && visibility === "public"
+      ? "private"
+      : (visibility ?? "private")
   return {
     recipe: shown,
     author,
     linkedRecipes,
-    suggestedVisibility: visibility ?? "private",
-    suggestedGroupIds: groupIds,
+    suggestedVisibility,
+    suggestedGroupIds: suggestedVisibility === "private" ? [] : groupIds,
   }
 })
 
@@ -444,11 +468,21 @@ const linksAsSeenBy = Effect.fn(function* (
   viewerGroupIds: ReadonlyArray<string>,
 ) {
   const store = yield* RecipeStore
+  const members = yield* MemberStore
   const ids = recipeIds(directLinks(recipe))
-  const found = new Map((yield* store.findMany(ids)).map((linked) => [linked.id, linked]))
+  const foundList = yield* store.findMany(ids)
+  const suspendedOwners = new Set(
+    yield* members.suspendedIds([...new Set(foundList.map(({ ownerId }) => ownerId))]),
+  )
+  const found = new Map(foundList.map((linked) => [linked.id, linked]))
   const linkedRecipes = ids.flatMap((id): ReadonlyArray<LinkedRecipe> => {
     const linked = found.get(id) ?? null
-    const access = linkedRecipeAccess(viewer, recipe, linked, viewerGroupIds)
+    const access = linkedRecipeAccess(
+      viewer,
+      recipe,
+      linked === null ? null : { ...linked, ownerSuspended: suspendedOwners.has(linked.ownerId) },
+      viewerGroupIds,
+    )
     if (access === "plain") return []
     return [{ id, access, title: access === "full" ? (linked?.title ?? null) : null }]
   })
@@ -541,7 +575,8 @@ export const coverPhotoFile = Effect.fn("coverPhotoFile")(function* (
   if (Option.isNone(found)) return yield* new RecipeNotAvailable()
   const recipe = found.value
   const viewerGroupIds = yield* groupIdsOf(viewer)
-  if (recipeAccess(viewer, recipe, viewerGroupIds) !== "full") {
+  const ownerSuspended = viewer === recipe.ownerId ? false : yield* isOwnerSuspended(recipe.ownerId)
+  if (recipeAccess(viewer, { ...recipe, ownerSuspended }, viewerGroupIds) !== "full") {
     return yield* new RecipeNotAvailable()
   }
   if (photo !== recipe.coverPhotoId && viewer !== recipe.ownerId) {
@@ -563,7 +598,11 @@ export const publicCoverPhotoFile = Effect.fn("publicCoverPhotoFile")(function* 
   const found = yield* store.find(id)
   if (Option.isNone(found)) return yield* new RecipeNotAvailable()
   const recipe = found.value
-  if (recipeAccess(null, recipe) !== "teaser" || photo !== recipe.coverPhotoId) {
+  const ownerSuspended = yield* isOwnerSuspended(recipe.ownerId)
+  if (
+    recipeAccess(null, { ...recipe, ownerSuspended }) !== "teaser" ||
+    photo !== recipe.coverPhotoId
+  ) {
     return yield* new RecipeNotAvailable()
   }
   const file = yield* photos.read(coverPhotoKey(recipe.ownerId, photo, copy))
@@ -651,7 +690,8 @@ export const viewTeaser = Effect.fn("viewTeaser")(function* (id: RecipeId) {
   const found = yield* store.find(id)
   if (Option.isNone(found)) return yield* new RecipeNotAvailable()
   const recipe = found.value
-  if (recipeAccess(null, recipe) !== "teaser") {
+  const ownerSuspended = yield* isOwnerSuspended(recipe.ownerId)
+  if (recipeAccess(null, { ...recipe, ownerSuspended }) !== "teaser") {
     return recipe.firstPublicAt !== null
       ? yield* new RecipeTeaserGone()
       : yield* new RecipeNotAvailable()

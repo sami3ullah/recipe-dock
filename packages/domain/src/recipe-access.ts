@@ -22,7 +22,12 @@ export interface AccessedRecipe {
   readonly visibility: "private" | "group" | "public" | null
   readonly groupIds: ReadonlyArray<string>
   readonly deletedAt: number | null
+  readonly moderatorHiddenAt?: number | null
+  readonly ownerSuspended?: boolean
 }
+
+const isModeratorHidden = (recipe: Pick<AccessedRecipe, "moderatorHiddenAt">) =>
+  recipe.moderatorHiddenAt !== null && recipe.moderatorHiddenAt !== undefined
 
 /**
  * How much of `recipe` the `viewer` (null when logged out) may see.
@@ -36,6 +41,7 @@ export const recipeAccess = (
   // Hidden everywhere, from its owner too: they see it only in Recently deleted.
   if (recipe.deletedAt !== null) return "notAvailable"
   if (viewer !== null && viewer === recipe.ownerId) return "full"
+  if (isModeratorHidden(recipe) || recipe.ownerSuspended === true) return "notAvailable"
   if (recipe.state === "draft") return "notAvailable"
   if (viewer === null) {
     return recipe.visibility === "public" ? "teaser" : "notAvailable"
@@ -71,6 +77,8 @@ export const linkedRecipeAccess = (
 ): LinkedRecipeAccess => {
   if (linked === null) return "plain"
   if (recipeAccess(viewer, linked, viewerGroupIds) === "full") return "full"
+  // A Moderator-hidden or suspended owner's Recipe disappears completely for non-owners.
+  if (isModeratorHidden(linked) || linked.ownerSuspended === true) return "plain"
   // Only a Recipe its owner can still open (so not a Deleted one) is "not shared".
   return linked.ownerId === outer.ownerId &&
     linked.state === "published" &&
@@ -90,7 +98,14 @@ export const reachesAudienceOf = (
   if (outer.visibility === null || outer.visibility === "private") {
     return recipeAccess(outer.ownerId, linked) === "full"
   }
-  if (linked.deletedAt !== null || linked.state !== "published") return false
+  if (
+    linked.deletedAt !== null ||
+    linked.state !== "published" ||
+    isModeratorHidden(linked) ||
+    linked.ownerSuspended === true
+  ) {
+    return false
+  }
   if (linked.visibility === "public") return true
   if (outer.visibility === "group" && linked.visibility === "group") {
     return outer.groupIds.every((id) => linked.groupIds.includes(id))

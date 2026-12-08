@@ -45,7 +45,7 @@ export const EngagementStoreD1 = Layer.effect(
                 Number,
               ),
             commentCount:
-              sql<number>`(select count(*) from ${comment} where ${comment.recipeId} = ${recipeId} and ${comment.deletedAt} is null)`.mapWith(
+              sql<number>`(select count(*) from ${comment} where ${comment.recipeId} = ${recipeId} and ${comment.deletedAt} is null and ${comment.moderatorHiddenAt} is null)`.mapWith(
                 Number,
               ),
           })
@@ -69,7 +69,7 @@ export const EngagementStoreD1 = Layer.effect(
                 Number,
               ),
             commentCount:
-              sql<number>`(select count(*) from ${comment} where ${comment.recipeId} = ${recipeId} and ${comment.deletedAt} is null)`.mapWith(
+              sql<number>`(select count(*) from ${comment} where ${comment.recipeId} = ${recipeId} and ${comment.deletedAt} is null and ${comment.moderatorHiddenAt} is null)`.mapWith(
                 Number,
               ),
           })
@@ -100,7 +100,13 @@ export const EngagementStoreD1 = Layer.effect(
       updateComment: (row) =>
         db
           .update(comment)
-          .set({ text: row.text, editedAt: row.editedAt, deletedAt: row.deletedAt })
+          .set({
+            text: row.text,
+            editedAt: row.editedAt,
+            deletedAt: row.deletedAt,
+            moderatorHiddenAt: row.moderatorHiddenAt,
+            moderatorHideReason: row.moderatorHideReason,
+          })
           .where(eq(comment.id, row.id))
           .pipe(Effect.orDie, Effect.asVoid),
 

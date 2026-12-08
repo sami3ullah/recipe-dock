@@ -62,6 +62,8 @@ const fromRow = (row: Row): Recipe =>
     firstPublicAt: row.firstPublicAt,
     lastPublishedAt: row.lastPublishedAt,
     deletedAt: row.deletedAt,
+    moderatorHiddenAt: row.moderatorHiddenAt,
+    moderatorHideReason: row.moderatorHideReason,
   })
 
 const toRow = (recipe: Recipe): Row => ({
@@ -88,6 +90,8 @@ const toRow = (recipe: Recipe): Row => ({
   firstPublicAt: recipe.firstPublicAt,
   lastPublishedAt: recipe.lastPublishedAt,
   deletedAt: recipe.deletedAt,
+  moderatorHiddenAt: recipe.moderatorHiddenAt,
+  moderatorHideReason: recipe.moderatorHideReason,
 })
 
 /** D1 allows 100 bound parameters per query. */
@@ -166,15 +170,22 @@ const searchScopeClause = (
 ): { readonly sql: string; readonly params: ReadonlyArray<string> } =>
   groupId !== null
     ? {
-        sql: " and exists (select 1 from group_recipe gr where gr.recipe_id = r.id and gr.group_id = ?)",
-        params: [groupId],
+        sql: ` and exists (select 1 from group_recipe gr where gr.recipe_id = r.id and gr.group_id = ?)
+          and (r.owner_id = ? or (r.moderator_hidden_at is null and not exists (
+            select 1 from member_profile mp_susp
+            where mp_susp.member_id = r.owner_id and mp_susp.suspended_at is not null
+          )))`,
+        params: [groupId, member],
       }
     : {
-        sql: ` and (r.owner_id = ? or r.visibility = 'public' or (r.visibility = 'group' and exists (
+        sql: ` and (r.owner_id = ? or (r.moderator_hidden_at is null and not exists (
+          select 1 from member_profile mp_susp
+          where mp_susp.member_id = r.owner_id and mp_susp.suspended_at is not null
+        ) and (r.visibility = 'public' or (r.visibility = 'group' and exists (
           select 1 from group_recipe gr
           join group_member gm on gm.group_id = gr.group_id
           where gr.recipe_id = r.id and gm.member_id = ?
-        )))`,
+        )))))`,
         params: [member, member],
       }
 
@@ -224,7 +235,6 @@ const syncGroupsSql = [
   `insert or ignore into group_recipe (group_id, recipe_id, shared_at)
      select id, ?, ? from groups where id in ${groupIdsOfRecipe}`,
 ] as const
-
 /**
  * Brings `recipe_fts` in line with the winning Recipe row: Published,
  * non-Deleted Recipes are indexed by title, Ingredient names, Tags and
@@ -244,6 +254,9 @@ const syncFtsSql = [
      left join member_profile mp on mp.member_id = r.owner_id
      where r.id = ? and r.state = 'published' and r.deleted_at is null`,
 ] as const
+
+/** True when the Recipe's owner is not suspended. */
+const ownerNotSuspended = sql`NOT EXISTS (SELECT 1 FROM member_profile WHERE member_profile.member_id = ${table.ownerId} AND member_profile.suspended_at IS NOT NULL)`
 
 export const RecipeStoreD1 = Layer.effect(
   RecipeStore,
@@ -365,6 +378,8 @@ export const RecipeStoreD1 = Layer.effect(
               eq(table.state, "published"),
               eq(table.visibility, "public"),
               isNull(table.deletedAt),
+              isNull(table.moderatorHiddenAt),
+              ownerNotSuspended,
               isNotNull(table.firstPublicAt),
               totalTimeWhere(totalTime),
               after === null
@@ -408,6 +423,8 @@ export const RecipeStoreD1 = Layer.effect(
               eq(table.state, "published"),
               eq(table.visibility, "public"),
               isNull(table.deletedAt),
+              isNull(table.moderatorHiddenAt),
+              ownerNotSuspended,
               isNotNull(table.firstPublicAt),
             ),
           )
@@ -422,7 +439,8 @@ export const RecipeStoreD1 = Layer.effect(
           ),
 
       // Mirrors `recipeAccess` for a signed-in Member: their own, Published and Public,
-      // or Published and shared to a Group they are in (never Deleted).
+      // or Published and shared to a Group they are in (never Deleted, Moderator-hidden
+      // for non-owners, or owned by a suspended Member).
       listLinkable: (member, { query, ...page }) => {
         const words = query.trim()
         return listPage(
@@ -430,8 +448,15 @@ export const RecipeStoreD1 = Layer.effect(
             isNull(table.deletedAt),
             or(
               eq(table.ownerId, member),
-              and(eq(table.state, "published"), eq(table.visibility, "public")),
               and(
+                isNull(table.moderatorHiddenAt),
+                ownerNotSuspended,
+                eq(table.state, "published"),
+                eq(table.visibility, "public"),
+              ),
+              and(
+                isNull(table.moderatorHiddenAt),
+                ownerNotSuspended,
                 eq(table.state, "published"),
                 eq(table.visibility, "group"),
                 sql`EXISTS (SELECT 1 FROM group_recipe JOIN group_member ON group_member.group_id = group_recipe.group_id WHERE group_recipe.recipe_id = ${table.id} AND group_member.member_id = ${member})`,
@@ -469,6 +494,8 @@ export const RecipeStoreD1 = Layer.effect(
               eq(table.state, "published"),
               isNull(table.deletedAt),
               totalTimeWhere(totalTime),
+              isNull(table.moderatorHiddenAt),
+              ownerNotSuspended,
               after === null
                 ? undefined
                 : or(

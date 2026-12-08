@@ -135,40 +135,53 @@ export const WhoCanSeeIt = ({
   visibility,
   groupIds,
   groupProblem,
+  moderatorHidden = false,
   onChange,
   onGroupIds,
 }: {
   readonly visibility: Visibility
   readonly groupIds: ReadonlyArray<string>
   readonly groupProblem: string | null
+  readonly moderatorHidden?: boolean
   readonly onChange: (visibility: Visibility) => void
   readonly onGroupIds: (groupIds: ReadonlyArray<string>) => void
 }) => (
   <fieldset className="flex flex-col gap-3 rounded-2xl border bg-card p-5">
     <legend className="float-left mb-1 font-serif text-xl">Who can see it?</legend>
     <div className="flex flex-col divide-y">
-      {visibilityChoices.map(({ value, label, detail, Icon }) => (
-        <label
-          key={value}
-          className="flex cursor-pointer items-center gap-3 py-3 has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
-        >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sunken">
-            <Icon className="size-5" aria-hidden="true" />
-          </span>
-          <span className="flex flex-1 flex-col">
-            <span className="font-medium">{label}</span>
-            <span className="text-sm text-muted-foreground">{detail}</span>
-          </span>
-          <input
-            type="radio"
-            name="visibility"
-            value={value}
-            checked={visibility === value}
-            onChange={() => onChange(value)}
-            className="size-5 accent-primary"
-          />
-        </label>
-      ))}
+      {visibilityChoices.map(({ value, label, detail, Icon }) => {
+        const disabled = moderatorHidden && value === "public"
+        return (
+          <label
+            key={value}
+            className={cn(
+              "flex items-center gap-3 py-3 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+              disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
+            )}
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sunken">
+              <Icon className="size-5" aria-hidden="true" />
+            </span>
+            <span className="flex flex-1 flex-col">
+              <span className="font-medium">{label}</span>
+              <span className="text-sm text-muted-foreground">
+                {disabled
+                  ? "Hidden by a Moderator — cannot be made Public until restored."
+                  : detail}
+              </span>
+            </span>
+            <input
+              type="radio"
+              name="visibility"
+              value={value}
+              checked={visibility === value}
+              disabled={disabled}
+              onChange={() => onChange(value)}
+              className="size-5 accent-primary"
+            />
+          </label>
+        )
+      })}
     </div>
     {visibility === "private" ? null : (
       <GroupChoices

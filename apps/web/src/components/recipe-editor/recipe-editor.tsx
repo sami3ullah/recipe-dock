@@ -66,14 +66,16 @@ interface Base {
   /** The Visibility it is published with, or kept for republishing. */
   readonly visibility: Recipe["visibility"]
   readonly groupIds: ReadonlyArray<string>
+  readonly moderatorHiddenAt: number | null
 }
 
-const baseOf = ({ id, version, state, visibility, groupIds }: Recipe): Base => ({
+const baseOf = ({ id, version, state, visibility, groupIds, moderatorHiddenAt }: Recipe): Base => ({
   id,
   version,
   state,
   visibility,
   groupIds,
+  moderatorHiddenAt,
 })
 
 const desktopQuery = "(min-width: 1024px)"
@@ -508,6 +510,7 @@ export const RecipeEditor = ({
       visibility={visibility}
       groupIds={groupIds}
       groupProblem={groupProblem}
+      moderatorHidden={base !== null && base.moderatorHiddenAt !== null}
       onChange={(chosen) => {
         setVisibility(chosen)
         setGroupProblem(null)

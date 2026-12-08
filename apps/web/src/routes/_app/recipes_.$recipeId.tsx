@@ -2,10 +2,12 @@ import { Badge } from "@recipe-dock/ui/components/badge"
 import { Button, buttonVariants } from "@recipe-dock/ui/components/button"
 import {
   ClockIcon,
+  FlagIcon,
   Link2Icon,
   PenLineIcon,
   PlayIcon,
   RotateCcwIcon,
+  ShieldAlertIcon,
   UtensilsIcon,
 } from "@recipe-dock/ui/components/icons"
 import { cn } from "@recipe-dock/ui/lib/utils"
@@ -22,6 +24,7 @@ import { RecipeBody } from "../../components/recipe-body.tsx"
 import { RecipeMenu } from "../../components/recipe-menu.tsx"
 import { RecipeNotLoaded } from "../../components/recipe-not-available.tsx"
 import { CoverPhoto, TagList } from "../../components/recipe-view.tsx"
+import { ReportSheet, type ReportTarget } from "../../components/report-sheet.tsx"
 import { editorContentOf, recipeQuery } from "../../lib/api.ts"
 import {
   setCookRevealOrigin,
@@ -30,6 +33,7 @@ import {
   useCookRecipeState,
 } from "../../lib/cook-state.ts"
 import { countryName } from "../../lib/countries.ts"
+import { legal } from "../../lib/legal.ts"
 import { timeText, updatedText, yieldText } from "../../lib/recipe-text.ts"
 
 const isInteractiveTarget = (target: EventTarget | null): boolean => {
@@ -52,6 +56,7 @@ const RecipeOverview = () => {
   const { data, error, isPending } = useQuery(recipeQuery(recipeId))
   const howToMake = useLinkedRecipeSheet(data?.recipe.title ?? "")
   const [copiedLink, setCopiedLink] = useState(false)
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null)
   const cookState = useCookRecipeState(recipeId)
 
   const tickedSet = useMemo(() => new Set(cookState.ticked), [cookState.ticked])
@@ -104,6 +109,11 @@ const RecipeOverview = () => {
   const timeLabel = timeText(recipe.totalTime)
   const stepCountLabel = `${stepsCount} ${stepsCount === 1 ? "Step" : "Steps"}`
   const cookMeta = timeLabel === "" ? stepCountLabel : `${stepCountLabel} · ${timeLabel}`
+  const canReportRecipe =
+    !isOwner &&
+    recipe.state === "published" &&
+    recipe.visibility === "public" &&
+    recipe.moderatorHiddenAt === null
   const meta = [
     { Icon: UtensilsIcon, text: yieldText(recipe.yield) },
     { Icon: ClockIcon, text: timeLabel },
@@ -113,6 +123,31 @@ const RecipeOverview = () => {
 
   return (
     <article className="flex flex-col gap-6 md:grid md:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] md:items-start md:gap-8">
+      {isOwner && recipe.moderatorHiddenAt !== null ? (
+        <section
+          aria-label="Moderation notice"
+          className="flex items-start gap-3 rounded-2xl bg-warning-soft p-4 text-warning md:col-span-2"
+        >
+          <ShieldAlertIcon className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+          <div className="flex flex-col gap-1 text-sm">
+            <p className="font-medium">
+              Hidden by a Moderator: {recipe.moderatorHideReason ?? "Policy violation"}
+            </p>
+            <p className="text-foreground/80">
+              Only you can see this recipe. You can still edit it and share it privately or with
+              Groups, but it cannot be made Public until a Moderator restores it. Questions? Write
+              to{" "}
+              <a
+                href={`mailto:${legal.contactEmail}`}
+                className="font-medium underline underline-offset-4"
+              >
+                {legal.contactEmail}
+              </a>
+              .
+            </p>
+          </div>
+        </section>
+      ) : null}
       <div className="flex flex-col gap-5 md:sticky md:top-8">
         <CoverPhoto
           recipeId={recipe.id}
@@ -210,6 +245,24 @@ const RecipeOverview = () => {
               <Link2Icon className="size-4" />
               {copiedLink ? "Link copied" : "Copy share link"}
             </Button>
+            {canReportRecipe ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="lg"
+                className="h-10 gap-2 px-3 text-muted-foreground"
+                onClick={() =>
+                  setReportTarget({
+                    kind: "recipe",
+                    id: recipe.id,
+                    label: recipe.title.trim() === "" ? "this recipe" : recipe.title,
+                  })
+                }
+              >
+                <FlagIcon className="size-4" />
+                Report
+              </Button>
+            ) : null}
           </div>
         </header>
 
@@ -264,6 +317,8 @@ const RecipeOverview = () => {
           ) : null}
         </div>
       ) : null}
+
+      <ReportSheet target={reportTarget} onClose={() => setReportTarget(null)} />
     </article>
   )
 }

@@ -233,13 +233,68 @@ export const notifyGroupRecipeRemoved = Effect.fn("notifyGroupRecipeRemoved")(fu
   })
 })
 
+/** Notifies a reporter of the outcome of their Report (dismissed or content hidden). */
+export const notifyReportOutcome = Effect.fn("notifyReportOutcome")(function* (
+  reporterId: MemberId,
+  reportId: string,
+  outcome: "dismissed" | "hidden",
+) {
+  yield* notify({
+    recipientId: reporterId,
+    actorId: null,
+    kind: outcome === "dismissed" ? "report_dismissed" : "report_actioned",
+    eventKey: `report_outcome:${reportId}:${outcome}`,
+  })
+})
+
+/** Notifies a Recipe's owner when a Moderator hides or restores it. Never names any reporter. */
+export const notifyRecipeModerated = Effect.fn("notifyRecipeModerated")(function* (
+  recipe: Recipe,
+  action: "hidden" | "restored",
+  at: number,
+) {
+  yield* notify({
+    recipientId: recipe.ownerId,
+    actorId: null,
+    kind: action === "hidden" ? "recipe_hidden" : "recipe_restored",
+    eventKey: `recipe_moderated:${recipe.id}:${action}:${at}`,
+    recipeId: recipe.id,
+    targetTitle: recipe.title,
+  })
+})
+
+/** Notifies a Comment's author when a Moderator hides or restores it. Never names any reporter. */
+export const notifyCommentModerated = Effect.fn("notifyCommentModerated")(function* (
+  authorId: MemberId,
+  recipe: Recipe,
+  commentId: CommentId,
+  action: "hidden" | "restored",
+  at: number,
+) {
+  yield* notify({
+    recipientId: authorId,
+    actorId: null,
+    kind: action === "hidden" ? "comment_hidden" : "comment_restored",
+    eventKey: `comment_moderated:${commentId}:${action}:${at}`,
+    recipeId: recipe.id,
+    commentId,
+    targetTitle: recipe.title,
+  })
+})
+
 const isRecipeNotificationVisible = (
   item: Notification,
   recipe: Recipe,
   recipientGroupIds: ReadonlyArray<string>,
 ): boolean => {
   if (recipe.deletedAt !== null) return false
-  if (item.kind === "group_recipe_removed") return recipe.ownerId === item.recipientId
+  if (
+    item.kind === "group_recipe_removed" ||
+    item.kind === "recipe_hidden" ||
+    item.kind === "recipe_restored"
+  ) {
+    return recipe.ownerId === item.recipientId
+  }
   return (
     recipe.state === "published" &&
     recipeAccess(item.recipientId, recipe, recipientGroupIds) === "full"

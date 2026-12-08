@@ -13,6 +13,12 @@ export const notificationKinds = [
   "group_joined",
   "group_admin",
   "group_recipe_removed",
+  "report_dismissed",
+  "report_actioned",
+  "recipe_hidden",
+  "recipe_restored",
+  "comment_hidden",
+  "comment_restored",
 ] as const
 
 export type NotificationKind = (typeof notificationKinds)[number]
@@ -59,6 +65,18 @@ export const formatNotification = (notification: FormattableNotification): strin
       return `You are now Group Admin of ${group}`
     case "group_recipe_removed":
       return `${title} was removed from ${group}`
+    case "report_dismissed":
+      return "Your report was reviewed and no action was taken"
+    case "report_actioned":
+      return "Your report was reviewed and the content was hidden"
+    case "recipe_hidden":
+      return `${title} was hidden by a Moderator`
+    case "recipe_restored":
+      return `${title} was restored by a Moderator`
+    case "comment_hidden":
+      return `Your comment on ${title} was hidden by a Moderator`
+    case "comment_restored":
+      return `Your comment on ${title} was restored by a Moderator`
     default:
       return `${actor} updated ${title}`
   }

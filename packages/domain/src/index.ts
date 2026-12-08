@@ -1,7 +1,9 @@
 export { Country } from "./country.ts"
 export { countryCodes } from "./country-codes.ts"
 export {
+  AccountSuspended,
   DisplayName,
+  type MemberAccountState,
   MemberId,
   MemberNotFound,
   MemberProfile,
@@ -55,6 +57,7 @@ export {
   PhotoStore,
   type PhotoUploadTarget,
   RecipeStore,
+  ReportStore,
   type StoredPhoto,
   TeaserCache,
 } from "./ports.ts"
@@ -172,6 +175,7 @@ export {
   publishRecipe,
   purgeExpiredRecipes,
   RecipeDetail,
+  RecipeHiddenByModerator,
   RecipeNotAvailable,
   RecipeTeaser,
   RecipeTeaserGone,
@@ -241,3 +245,41 @@ export {
   purgeExpiredNotifications,
   unreadNotificationsCount,
 } from "./notifications.ts"
+export {
+  reportLimits,
+  reportReasons,
+  reportStatuses,
+  reportTargetKinds,
+  suspensionGraceDays,
+  suspensionRemoveAt,
+} from "./report-limits.ts"
+export {
+  AlreadyReported,
+  CannotReportOwnContent,
+  CannotReportTarget,
+  CannotSuspendSelf,
+  ModerationDecision,
+  ModerationReason,
+  NewReport,
+  NotModerator,
+  Report,
+  ReportAlreadyResolved,
+  ReportDetails,
+  ReportId,
+  ReportNotFound,
+  ReportQueueItem,
+  ReportReason,
+  ReportStatus,
+  ReportTargetKind,
+  SuspensionRecord,
+} from "./report.ts"
+export {
+  dismissReport,
+  hideReportedContent,
+  moderationQueue,
+  moderationStatus,
+  reportComment,
+  reportRecipe,
+  restoreReportedContent,
+  suspendMember,
+} from "./moderation.ts"

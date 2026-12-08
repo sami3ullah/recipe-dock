@@ -186,6 +186,13 @@ export const Recipe = Schema.Struct({
    * its state and Visibility underneath, for restoring.
    */
   deletedAt: Schema.NullOr(Millis),
+  /**
+   * Set while a Moderator has hidden this Recipe. Survives unpublish,
+   * Visibility changes, delete and restore; cleared only when a Moderator
+   * restores it.
+   */
+  moderatorHiddenAt: Schema.NullOr(Millis),
+  moderatorHideReason: Schema.NullOr(Schema.String),
 })
 export type Recipe = typeof Recipe.Type
 

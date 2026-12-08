@@ -65,6 +65,9 @@ export const comment = sqliteTable(
     createdAt: integer("created_at").notNull(),
     editedAt: integer("edited_at"),
     deletedAt: integer("deleted_at"),
+    /** Set while a Moderator has hidden this Comment. */
+    moderatorHiddenAt: integer("moderator_hidden_at"),
+    moderatorHideReason: text("moderator_hide_reason"),
   },
   (table) => [
     index("comment_recipe_created_idx").on(table.recipeId, table.createdAt, table.id),

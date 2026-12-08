@@ -21,4 +21,6 @@ export interface Env {
   readonly AUTH_ALLOWED_HOSTS: string
   /** Enables the test-only sign-in endpoint. Never set on prod. */
   readonly TEST_SIGNIN_SECRET?: string
+  /** Comma-separated emails granted the Moderator role via config (in addition to DB). */
+  readonly MODERATOR_EMAILS?: string
 }

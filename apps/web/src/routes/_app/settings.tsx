@@ -1,4 +1,4 @@
-import { Button } from "@recipe-dock/ui/components/button"
+import { Button, buttonVariants } from "@recipe-dock/ui/components/button"
 import {
   Field,
   FieldDescription,
@@ -12,13 +12,13 @@ import { Input } from "@recipe-dock/ui/components/input"
 import { NativeSelect, NativeSelectOption } from "@recipe-dock/ui/components/native-select"
 import { RadioGroup, RadioGroupItem } from "@recipe-dock/ui/components/radio-group"
 import { type ColorSchemeChoice, useColorScheme } from "@recipe-dock/ui/theme"
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { type FormEvent, useState } from "react"
 
 import { PageTitle } from "../../components/app-shell.tsx"
 import { MemberAvatar } from "../../components/member-avatar.tsx"
-import { api, isRefused, meQuery } from "../../lib/api.ts"
+import { api, isRefused, meQuery, moderationStatusQuery } from "../../lib/api.ts"
 import { countryOptions, isCountryCode } from "../../lib/countries.ts"
 import { signOut } from "../../lib/sign-out.ts"
 
@@ -184,6 +184,7 @@ const legalLinkClass = "underline underline-offset-4 decoration-line-strong hove
 const Settings = () => {
   const queryClient = useQueryClient()
   const [signingOut, setSigningOut] = useState(false)
+  const { data: modStatus } = useQuery(moderationStatusQuery)
   return (
     <>
       <PageTitle>Settings</PageTitle>
@@ -193,6 +194,18 @@ const Settings = () => {
       <Section title="Appearance">
         <ThemeChoice />
       </Section>
+      {modStatus?.isModerator ? (
+        <Section title="Moderation">
+          <p className="text-sm text-muted-foreground">
+            Review reported Public Recipes and Comments.
+          </p>
+          <div>
+            <Link to="/moderation" className={buttonVariants({ variant: "outline", size: "lg" })}>
+              Open Moderator queue
+            </Link>
+          </div>
+        </Section>
+      ) : null}
       <Section title="About">
         <nav
           aria-label="Legal"

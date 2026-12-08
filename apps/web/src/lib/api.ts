@@ -51,6 +51,37 @@ export const isRefused = (error: unknown) => error instanceof ApiError && error.
 /** A Group Recipe the Member isn't in any Group of: "You don't have access to this Recipe". */
 export const isNoAccess = (error: unknown) => error instanceof ApiError && error.status === 403
 
+export interface AccountSuspendedInfo {
+  readonly reason: string
+  readonly suspendedAt: number
+  readonly removeAt: number
+}
+
+/** Returns the suspension details when the server answered 403 AccountSuspended, else undefined. */
+export const suspendedOf = (error: unknown): AccountSuspendedInfo | undefined => {
+  if (!(error instanceof ApiError) || error.status !== 403) return undefined
+  const { body } = error
+  if (
+    typeof body !== "object" ||
+    body === null ||
+    !("_tag" in body) ||
+    body["_tag"] !== "AccountSuspended" ||
+    !("reason" in body) ||
+    typeof body["reason"] !== "string" ||
+    !("suspendedAt" in body) ||
+    typeof body["suspendedAt"] !== "number" ||
+    !("removeAt" in body) ||
+    typeof body["removeAt"] !== "number"
+  ) {
+    return undefined
+  }
+  return {
+    reason: body["reason"],
+    suspendedAt: body["suspendedAt"],
+    removeAt: body["removeAt"],
+  }
+}
+
 type Failure<G extends string, E extends string> = Wire<Endpoint<G, E>["~Error"]>
 
 /** The error body when `error` is the endpoint's tagged failure `tag`, else undefined. */
@@ -182,6 +213,16 @@ export const api = {
       "POST",
       "/api/me/notifications/:notificationId/read",
     ),
+  },
+  moderation: {
+    reportRecipe: route<"moderation", "reportRecipe">("POST", "/api/recipes/:recipeId/reports"),
+    reportComment: route<"moderation", "reportComment">("POST", "/api/comments/:commentId/reports"),
+    status: route<"moderation", "status">("GET", "/api/moderation/status"),
+    queue: route<"moderation", "queue">("GET", "/api/moderation/queue"),
+    dismiss: route<"moderation", "dismiss">("POST", "/api/moderation/reports/:reportId/dismiss"),
+    hide: route<"moderation", "hide">("POST", "/api/moderation/reports/:reportId/hide"),
+    restore: route<"moderation", "restore">("POST", "/api/moderation/reports/:reportId/restore"),
+    suspend: route<"moderation", "suspend">("POST", "/api/moderation/members/:memberId/suspend"),
   },
   /** Better Auth owns `/api/auth/*`; these are the only calls the app makes to it. */
   auth: {
@@ -453,4 +494,20 @@ export const searchSuggestionsQuery = (options: {
       }),
     enabled: options.query.trim() !== "",
     staleTime: 15_000,
+  })
+
+export type ReportQueueItem = Success<"moderation", "queue">[number]
+
+/** Whether the signed-in Member is a Moderator (never shown on public profiles). */
+export const moderationStatusQuery = queryOptions({
+  queryKey: ["moderation", "status"] as const,
+  queryFn: () => api.moderation.status(),
+  staleTime: 60_000,
+})
+
+/** The Moderator queue, filtered to open Reports or all Reports. */
+export const moderationQueueQuery = (status: "open" | "all") =>
+  queryOptions({
+    queryKey: ["moderation", "queue", status] as const,
+    queryFn: () => api.moderation.queue({ query: { status } }),
   })

@@ -1,6 +1,7 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router"
 
 import { AppPending } from "../components/app-pending.tsx"
+import { SignedInError } from "../components/suspended-screen.tsx"
 import { requireMember, signedInHead, signedInHeaders } from "../lib/require-member.ts"
 
 /**
@@ -13,5 +14,6 @@ export const Route = createFileRoute("/_cook")({
   head: signedInHead,
   beforeLoad: requireMember,
   pendingComponent: AppPending,
+  errorComponent: SignedInError,
   component: Outlet,
 })

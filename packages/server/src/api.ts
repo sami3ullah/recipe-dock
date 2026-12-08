@@ -13,8 +13,13 @@ import {
 } from "effect/http-api"
 
 import {
+  AccountSuspended,
+  AlreadyReported,
   CannotChangeComment,
   CannotLikeOwnRecipe,
+  CannotReportOwnContent,
+  CannotReportTarget,
+  CannotSuspendSelf,
   CommentEdit,
   CommentId,
   CommentNotAvailable,
@@ -36,7 +41,10 @@ import {
   GroupSummary,
   InviteNotValid,
   LikersAreOwnerOnly,
+  ModerationDecision,
   NewComment,
+  NewReport,
+  NotModerator,
   RepliesAreOneLevel,
   MemberId,
   MemberNotFound,
@@ -58,15 +66,22 @@ import {
   Recipe,
   RecipeContent,
   RecipeDetail,
+  RecipeHiddenByModerator,
   RecipeId,
   RecipeNotAvailable,
   RecipePage,
   RecentlyDeleted,
+  Report,
+  ReportAlreadyResolved,
+  ReportId,
+  ReportNotFound,
+  ReportQueueItem,
   SearchPage,
   SearchSuggestions,
   SharedRecipePage,
   sharingProblem,
   StaleRecipe,
+  SuspensionRecord,
   TagSuggestions,
   TotalTimeFilter,
   Visibility,
@@ -77,11 +92,12 @@ export class CurrentMember extends Context.Service<CurrentMember, MemberId>()(
 ) {}
 
 export const NotSignedInError = NotSignedIn.pipe(HttpApiSchema.status(401))
+export const AccountSuspendedError = AccountSuspended.pipe(HttpApiSchema.status(403))
 
 export class Authentication extends HttpApiMiddleware.Service<
   Authentication,
   { provides: CurrentMember }
->()("recipe-dock/Authentication", { error: NotSignedInError }) {}
+>()("recipe-dock/Authentication", { error: [NotSignedInError, AccountSuspendedError] }) {}
 
 export class SystemGroup extends HttpApiGroup.make("system").add(
   HttpApiEndpoint.get("health", "/health", {
@@ -106,6 +122,7 @@ export class MembersGroup extends HttpApiGroup.make("members")
   .middleware(Authentication) {}
 
 export const RecipeNotAvailableError = RecipeNotAvailable.pipe(HttpApiSchema.status(404))
+export const RecipeHiddenByModeratorError = RecipeHiddenByModerator.pipe(HttpApiSchema.status(403))
 export const StaleRecipeError = StaleRecipe.pipe(HttpApiSchema.status(409))
 export const PublishChecksFailedError = PublishChecksFailed.pipe(HttpApiSchema.status(422))
 export const NoAccessToRecipeError = NoAccessToRecipe.pipe(HttpApiSchema.status(403))
@@ -188,7 +205,13 @@ export class RecipesGroup extends HttpApiGroup.make("recipes")
         ),
       ),
       success: Recipe,
-      error: [RecipeNotAvailableError, StaleRecipeError, PublishChecksFailedError, NotInGroupError],
+      error: [
+        RecipeNotAvailableError,
+        RecipeHiddenByModeratorError,
+        StaleRecipeError,
+        PublishChecksFailedError,
+        NotInGroupError,
+      ],
     }),
   )
   .add(
@@ -535,6 +558,93 @@ export class SearchGroup extends HttpApiGroup.make("search")
   )
   .middleware(Authentication) {}
 
+export const CannotReportOwnContentError = CannotReportOwnContent.pipe(HttpApiSchema.status(403))
+export const CannotReportTargetError = CannotReportTarget.pipe(HttpApiSchema.status(422))
+export const AlreadyReportedError = AlreadyReported.pipe(HttpApiSchema.status(409))
+export const NotModeratorError = NotModerator.pipe(HttpApiSchema.status(403))
+export const ReportNotFoundError = ReportNotFound.pipe(HttpApiSchema.status(404))
+export const ReportAlreadyResolvedError = ReportAlreadyResolved.pipe(HttpApiSchema.status(409))
+export const CannotSuspendSelfError = CannotSuspendSelf.pipe(HttpApiSchema.status(422))
+
+const reportParams = { reportId: ReportId }
+
+/**
+ * Reports and moderation: Members report Public Recipes or Comments on them;
+ * Moderators (role set outside the app) review the queue, dismiss, hide with
+ * a reason, restore, or suspend an account.
+ */
+export class ModerationGroup extends HttpApiGroup.make("moderation")
+  .add(
+    HttpApiEndpoint.post("reportRecipe", "/recipes/:recipeId/reports", {
+      params: recipeParams,
+      payload: NewReport,
+      success: Report,
+      error: [
+        RecipeNotAvailableError,
+        CannotReportOwnContentError,
+        CannotReportTargetError,
+        AlreadyReportedError,
+      ],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("reportComment", "/comments/:commentId/reports", {
+      params: commentParams,
+      payload: NewReport,
+      success: Report,
+      error: [
+        RecipeNotAvailableError,
+        CommentNotAvailableError,
+        CannotReportOwnContentError,
+        CannotReportTargetError,
+        AlreadyReportedError,
+      ],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("status", "/moderation/status", {
+      success: Schema.Struct({ isModerator: Schema.Boolean }),
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("queue", "/moderation/queue", {
+      query: { status: Schema.optional(Schema.Literals(["open", "all"])) },
+      success: Schema.Array(ReportQueueItem),
+      error: NotModeratorError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("dismiss", "/moderation/reports/:reportId/dismiss", {
+      params: reportParams,
+      success: Report,
+      error: [NotModeratorError, ReportNotFoundError, ReportAlreadyResolvedError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("hide", "/moderation/reports/:reportId/hide", {
+      params: reportParams,
+      payload: ModerationDecision,
+      success: Report,
+      error: [NotModeratorError, ReportNotFoundError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("restore", "/moderation/reports/:reportId/restore", {
+      params: reportParams,
+      success: Report,
+      error: [NotModeratorError, ReportNotFoundError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("suspend", "/moderation/members/:memberId/suspend", {
+      params: { memberId: MemberId },
+      payload: ModerationDecision,
+      success: SuspensionRecord,
+      error: [NotModeratorError, MemberNotFoundError, CannotSuspendSelfError],
+    }),
+  )
+  .middleware(Authentication) {}
+
 export class Api extends HttpApi.make("recipe-dock")
   .add(SystemGroup)
   .add(MembersGroup)
@@ -546,4 +656,5 @@ export class Api extends HttpApi.make("recipe-dock")
   .add(PublicGroup)
   .add(EngagementGroup)
   .add(NotificationsGroup)
+  .add(ModerationGroup)
   .prefix("/api") {}

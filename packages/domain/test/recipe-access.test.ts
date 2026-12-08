@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { recipeAccess, visibilityNarrowing } from "../src/recipe-access.ts"
+import {
+  linkedRecipeAccess,
+  reachesAudienceOf,
+  recipeAccess,
+  visibilityNarrowing,
+} from "../src/recipe-access.ts"
 
 const base = {
   ownerId: "aisha",
@@ -20,8 +25,44 @@ describe("recipeAccess for logged-out visitors", () => {
     ["Private", { ...base, visibility: "private" as const }],
     ["Group", { ...base, visibility: "group" as const, groupIds: ["g1"] }],
     ["Deleted Public", { ...base, deletedAt: 1000 }],
+    ["Moderator-hidden Public", { ...base, moderatorHiddenAt: 1000 }],
+    ["Suspended owner Public", { ...base, ownerSuspended: true }],
   ])("returns notAvailable for %s", (_label, recipe) => {
     expect(recipeAccess(null, recipe)).toBe("notAvailable")
+  })
+})
+
+describe("recipeAccess for Moderator-hidden and suspended owners", () => {
+  it("keeps a Moderator-hidden Recipe visible only to its owner", () => {
+    const hidden = { ...base, moderatorHiddenAt: 1000 }
+    expect(recipeAccess("aisha", hidden)).toBe("full")
+    expect(recipeAccess("bilal", hidden)).toBe("notAvailable")
+    expect(recipeAccess(null, hidden)).toBe("notAvailable")
+
+    const hiddenGroup = {
+      ...base,
+      visibility: "group" as const,
+      groupIds: ["g1"],
+      moderatorHiddenAt: 1000,
+    }
+    expect(recipeAccess("aisha", hiddenGroup, ["g1"])).toBe("full")
+    expect(recipeAccess("bilal", hiddenGroup, ["g1"])).toBe("notAvailable")
+  })
+
+  it("hides a suspended owner's Recipe from everyone else", () => {
+    const suspended = { ...base, ownerSuspended: true }
+    expect(recipeAccess("bilal", suspended)).toBe("notAvailable")
+    expect(recipeAccess(null, suspended)).toBe("notAvailable")
+  })
+
+  it("turns a Moderator-hidden or suspended Linked Recipe into plain for non-owners", () => {
+    const hidden = { ...base, moderatorHiddenAt: 1000 }
+    expect(linkedRecipeAccess("bilal", { ownerId: "aisha" }, hidden)).toBe("plain")
+    expect(reachesAudienceOf(hidden, base)).toBe(false)
+
+    const suspended = { ...base, ownerSuspended: true }
+    expect(linkedRecipeAccess("bilal", { ownerId: "aisha" }, suspended)).toBe("plain")
+    expect(reachesAudienceOf(suspended, base)).toBe(false)
   })
 })
 

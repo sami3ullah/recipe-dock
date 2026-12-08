@@ -64,6 +64,8 @@ const fromRow = (row: Row): Recipe =>
     deletedAt: row.deletedAt,
     moderatorHiddenAt: row.moderatorHiddenAt,
     moderatorHideReason: row.moderatorHideReason,
+    originalId: row.originalId,
+    importId: row.importId,
   })
 
 const toRow = (recipe: Recipe): Row => ({
@@ -92,6 +94,8 @@ const toRow = (recipe: Recipe): Row => ({
   deletedAt: recipe.deletedAt,
   moderatorHiddenAt: recipe.moderatorHiddenAt,
   moderatorHideReason: recipe.moderatorHideReason,
+  originalId: recipe.originalId,
+  importId: recipe.importId,
 })
 
 /** D1 allows 100 bound parameters per query. */

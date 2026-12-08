@@ -8,8 +8,15 @@
 import { Effect, Layer } from "effect"
 import { HttpRouter } from "effect/http"
 
-import type { AuthSession } from "@recipe-dock/domain"
-import { dailyCleanup, publicSitemap, RecipeId, viewTeaser } from "@recipe-dock/domain"
+import type { AiReader, AuthSession } from "@recipe-dock/domain"
+import {
+  dailyCleanup,
+  ImportId,
+  processImport,
+  publicSitemap,
+  RecipeId,
+  viewTeaser,
+} from "@recipe-dock/domain"
 
 import { AuthSessionLive } from "./auth/auth-session-live.ts"
 import { getAuth } from "./auth/auth.ts"
@@ -18,6 +25,9 @@ import { EngagementStoreD1 } from "./engagement/engagement-store-d1.ts"
 import type { Env } from "./env.ts"
 import { GroupStoreD1 } from "./groups/group-store-d1.ts"
 import { ApiLive } from "./handlers.ts"
+import { AiReaderLive } from "./imports/ai-reader-workers.ts"
+import { ImportQueueCF } from "./imports/import-queue-cf.ts"
+import { ImportStoreD1 } from "./imports/import-store-d1.ts"
 import { MemberStoreD1 } from "./members/member-store-d1.ts"
 import { ReportStoreD1 } from "./moderation/report-store-d1.ts"
 import { NotificationStoreD1 } from "./notifications/notification-store-d1.ts"
@@ -27,7 +37,7 @@ import { renderGoneHtml, renderSitemapXml, renderTeaserHtml } from "./teaser/ren
 import { getCachedTeaser, putCachedTeaser, TeaserCacheLive } from "./teaser/teaser-cache.ts"
 
 /** Ports that differ between production and tests. Clock defaults to the live clock. */
-export type Ports = (env: Env) => Layer.Layer<AuthSession>
+export type Ports = (env: Env) => Layer.Layer<AuthSession | AiReader>
 
 type WebHandler = (request: Request) => Promise<Response>
 
@@ -61,10 +71,12 @@ const adapters = (env: Env) =>
     GroupStoreD1,
     NotificationStoreD1,
     ReportStoreD1,
+    ImportStoreD1,
   ).pipe(
     Layer.provide(DbLive(env.DB)),
     Layer.merge(PhotoStoreR2(env.PHOTOS, env.PHOTOS_S3)),
     Layer.merge(TeaserCacheLive),
+    Layer.merge(ImportQueueCF(env.IMPORT_QUEUE)),
   )
 
 export const makeWorker = (ports: Ports) => {
@@ -153,9 +165,32 @@ export const makeWorker = (ports: Ports) => {
       return new Response("Not found", { status: 404 })
     },
 
-    /** Import and Data Export consumers arrive in later tickets. */
-    async queue(batch: MessageBatch, _env: Env, _ctx: ExecutionContext): Promise<void> {
-      batch.ackAll()
+    /** Runs background Import jobs (and later Data Export). */
+    async queue(batch: MessageBatch, env: Env, _ctx: ExecutionContext): Promise<void> {
+      const layer = Layer.mergeAll(adapters(env), ports(env))
+      const jobs: Array<Effect.Effect<void>> = []
+      for (const message of batch.messages) {
+        const body: unknown = message.body
+        if (
+          typeof body === "object" &&
+          body !== null &&
+          "kind" in body &&
+          body.kind === "import" &&
+          "importId" in body &&
+          typeof body.importId === "string"
+        ) {
+          const importId = ImportId.make(body.importId)
+          jobs.push(
+            processImport(importId).pipe(
+              Effect.provide(layer),
+              Effect.ensuring(Effect.sync(() => message.ack())),
+            ),
+          )
+        } else {
+          message.ack()
+        }
+      }
+      await Effect.runPromise(Effect.forEach(jobs, (job) => job, { concurrency: 1 }))
     },
 
     /**
@@ -182,4 +217,4 @@ export const makeWorker = (ports: Ports) => {
   }
 }
 
-export const worker = makeWorker(AuthSessionLive)
+export const worker = makeWorker((env) => Layer.mergeAll(AuthSessionLive(env), AiReaderLive(env)))

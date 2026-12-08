@@ -3,6 +3,8 @@
  * directly. Add an icon here before using it.
  */
 export {
+  ArrowDownIcon,
+  ArrowUpIcon,
   BellIcon,
   BookOpenIcon,
   CameraIcon,
@@ -13,10 +15,12 @@ export {
   CompassIcon,
   EllipsisIcon,
   EyeOffIcon,
+  FileTextIcon,
   FlagIcon,
   GlobeIcon,
   GripVerticalIcon,
   HeartIcon,
+  ImageIcon,
   ImagePlusIcon,
   LightbulbIcon,
   Link2Icon,
@@ -36,8 +40,11 @@ export {
   ThumbsUpIcon,
   Trash2Icon,
   TriangleAlertIcon,
+  UploadIcon,
   UserIcon,
   UsersIcon,
   UtensilsIcon,
   XIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
 } from "lucide-react"

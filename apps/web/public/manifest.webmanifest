@@ -1,0 +1,17 @@
+{
+  "name": "Recipe Dock",
+  "short_name": "Recipe Dock",
+  "start_url": "/recipes",
+  "display": "standalone",
+  "background_color": "#FBF7F1",
+  "theme_color": "#FBF7F1",
+  "share_target": {
+    "action": "/import",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
+}

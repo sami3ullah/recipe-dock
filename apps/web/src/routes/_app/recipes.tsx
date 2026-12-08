@@ -8,6 +8,7 @@ import { useState } from "react"
 
 import { PageTitle } from "../../components/app-shell.tsx"
 import { EmptyState } from "../../components/empty-state.tsx"
+import { ImportCards, useImportCards } from "../../components/import-cards.tsx"
 import { RecentlyDeletedList } from "../../components/recently-deleted.tsx"
 import { RecipeSearchToolbar, SearchResultsView } from "../../components/recipe-search.tsx"
 import { CoverPhoto } from "../../components/recipe-view.tsx"
@@ -90,6 +91,7 @@ const MyRecipes = () => {
   const [totalTime, setTotalTime] = useState<TotalTimeRange | null>(null)
   const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useInfiniteQuery(myRecipesQuery(totalTime))
+  const importCards = useImportCards()
   const recipes = data?.pages.flatMap((page) => page.recipes)
   return (
     <>
@@ -104,6 +106,7 @@ const MyRecipes = () => {
         <SearchResultsView query={query} totalTime={totalTime} onClear={() => setQuery("")} />
       ) : (
         <>
+          <ImportCards items={importCards} />
           {isPending ? <p className="text-muted-foreground">Opening your notebook...</p> : null}
           {isError ? (
             <EmptyState technique="wait" title="Your recipes didn't load.">
@@ -112,9 +115,11 @@ const MyRecipes = () => {
           ) : null}
           {recipes?.length === 0 ? (
             totalTime === null ? (
-              <EmptyState technique="pan" title="Your notebook is empty.">
-                Start with a dish someone taught you.
-              </EmptyState>
+              importCards.length === 0 ? (
+                <EmptyState technique="pan" title="Your notebook is empty.">
+                  Start with a dish someone taught you.
+                </EmptyState>
+              ) : null
             ) : (
               <EmptyState technique="pan" title="No recipes in this time.">
                 Tap the selected chip again to see all of your recipes.

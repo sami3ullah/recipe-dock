@@ -12,6 +12,14 @@ import type {
 import type { Comment, CommentId } from "./comment.ts"
 import type { Group, GroupId, GroupSummary, Membership } from "./group.ts"
 import type { GroupLimit } from "./group-limits.ts"
+import type {
+  AiBudgetExhausted,
+  AiReadFailed,
+  ImportId,
+  Original,
+  OriginalId,
+  RecipeImport,
+} from "./import.ts"
 import type { Notification, NotificationId, NotificationKind } from "./notification.ts"
 import type { Recipe, RecipeId, RecipePage, RecipeSummary, Sharing, Tag } from "./recipe.ts"
 import type { TotalTimeRange } from "./recipe-total-time.ts"
@@ -418,6 +426,61 @@ export class ReportStore extends Context.Service<
     readonly update: (report: Report) => Effect.Effect<void>
   }
 >()("recipe-dock/ReportStore") {}
+
+/**
+ * Reads and writes Originals and Imports. Implemented with Drizzle on D1.
+ */
+export class ImportStore extends Context.Service<
+  ImportStore,
+  {
+    readonly insertOriginal: (original: Original) => Effect.Effect<void>
+    readonly findOriginal: (id: OriginalId) => Effect.Effect<Option.Option<Original>>
+    readonly deleteOriginal: (id: OriginalId) => Effect.Effect<void>
+    /** Clears `original_id` on every Recipe pointing to `originalId`. */
+    readonly clearOriginalFromRecipes: (originalId: OriginalId) => Effect.Effect<void>
+    readonly insertImport: (recipeImport: RecipeImport) => Effect.Effect<void>
+    readonly findImport: (id: ImportId) => Effect.Effect<Option.Option<RecipeImport>>
+    readonly updateImport: (recipeImport: RecipeImport) => Effect.Effect<void>
+    /** Atomically cancels an Import only if its status is still `queued`. */
+    readonly cancelIfQueued: (id: ImportId, updatedAt: number) => Effect.Effect<boolean>
+    /** The Member's active / non-done Imports (queued, running, waiting_for_budget, failed, not_a_recipe), newest first. */
+    readonly listActiveFor: (ownerId: MemberId) => Effect.Effect<ReadonlyArray<RecipeImport>>
+    /** Imports in `waiting_for_budget` whose `retryAfter <= nowMs`. */
+    readonly listDueBudgetImports: (
+      nowMs: number,
+      limit: number,
+    ) => Effect.Effect<ReadonlyArray<ImportId>>
+    /** Originals referenced by no Recipe and no non-terminal Import, for daily cleanup. */
+    readonly findOrphanedOriginals: (limit: number) => Effect.Effect<ReadonlyArray<Original>>
+  }
+>()("recipe-dock/ImportStore") {}
+
+/** Enqueues background Import work onto Cloudflare Queues. */
+export class ImportQueue extends Context.Service<
+  ImportQueue,
+  {
+    readonly enqueue: (importId: ImportId, delaySeconds?: number) => Effect.Effect<void>
+  }
+>()("recipe-dock/ImportQueue") {}
+
+export type AiReadInput =
+  | { readonly kind: "text"; readonly text: string }
+  | {
+      readonly kind: "photos"
+      readonly photos: ReadonlyArray<{ readonly contentType: string; readonly bytes: Uint8Array }>
+    }
+
+/**
+ * Reads a recipe from photos or text and returns raw JSON matching the
+ * Draft schema. Implemented with Workers AI Gemma 4 26B (reasoning off);
+ * tests swap in a scripted fake.
+ */
+export class AiReader extends Context.Service<
+  AiReader,
+  {
+    readonly read: (input: AiReadInput) => Effect.Effect<string, AiBudgetExhausted | AiReadFailed>
+  }
+>()("recipe-dock/AiReader") {}
 
 /**
  * The Clock port. Every time-based rule reads time through Effect's `Clock`

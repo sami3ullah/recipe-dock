@@ -16,6 +16,7 @@
  */
 import {
   createExecutionContext,
+  createMessageBatch,
   createScheduledController,
   waitOnExecutionContext,
 } from "cloudflare:test"
@@ -24,7 +25,15 @@ import type { Duration } from "effect"
 import { Clock, Effect, Layer, Scope } from "effect"
 import { TestClock } from "effect/testing"
 
-import { AuthSession, MemberId, NotSignedIn } from "@recipe-dock/domain"
+import {
+  type AiBudgetExhausted,
+  AiReader,
+  type AiReadFailed,
+  type AiReadInput,
+  AuthSession,
+  MemberId,
+  NotSignedIn,
+} from "@recipe-dock/domain"
 
 import { AuthSessionLive } from "../src/auth/auth-session-live.ts"
 import type { Env } from "../src/env.ts"
@@ -55,15 +64,87 @@ const makeClock = () => {
 
 type CallInit = RequestInit & { readonly as?: string }
 
+export type FakeAiHandler = (
+  input: AiReadInput,
+) => Effect.Effect<string, AiBudgetExhausted | AiReadFailed>
+
 interface SetupOptions {
   readonly sessions?: "fake" | "real"
   readonly env?: Env
+  readonly aiReader?: FakeAiHandler
 }
 
-export const setup = ({ sessions = "fake", env: bindings = env }: SetupOptions = {}) => {
+export interface QueuedMessage {
+  readonly body: unknown
+  readonly delaySeconds?: number
+}
+
+const defaultFakeAi: FakeAiHandler = () =>
+  Effect.succeed(
+    JSON.stringify({
+      isRecipe: true,
+      recipes: [
+        {
+          title: "Simple Toast",
+          description: null,
+          yieldCount: 1,
+          yieldNoun: "serving",
+          totalTimeMinutes: 5,
+          ingredients: [
+            {
+              section: null,
+              name: "bread",
+              originalName: null,
+              englishName: null,
+              quantity: "2",
+              unit: "slice",
+              note: null,
+              optional: false,
+            },
+          ],
+          steps: [{ text: "Toast the bread until golden.", ingredientIndices: [0] }],
+          tips: [],
+          suggestedTags: ["quick"],
+        },
+      ],
+    }),
+  )
+
+export const setup = ({
+  sessions = "fake",
+  env: baseBindings = env,
+  aiReader = defaultFakeAi,
+}: SetupOptions = {}) => {
   const clock = makeClock()
+  const queued: Array<QueuedMessage> = []
+  const fakeQueue: Queue = {
+    metrics: async () => ({ backlogCount: queued.length, backlogBytes: 0, delayedCount: 0 }),
+    send: async (body, options) => {
+      queued.push(
+        options?.delaySeconds === undefined
+          ? { body }
+          : { body, delaySeconds: options.delaySeconds },
+      )
+      return { metadata: { metrics: { backlogCount: queued.length, backlogBytes: 0 } } }
+    },
+    sendBatch: async () => ({
+      metadata: { metrics: { backlogCount: queued.length, backlogBytes: 0 } },
+    }),
+  }
+
+  const bindings: Env =
+    baseBindings.IMPORT_QUEUE === undefined
+      ? { ...baseBindings, IMPORT_QUEUE: fakeQueue }
+      : baseBindings
+
+  const FakeAiReader = Layer.succeed(AiReader, AiReader.of({ read: aiReader }))
+
   const worker = makeWorker((e) =>
-    Layer.mergeAll(sessions === "real" ? AuthSessionLive(e) : FakeAuthSession, clock.layer),
+    Layer.mergeAll(
+      sessions === "real" ? AuthSessionLive(e) : FakeAuthSession,
+      FakeAiReader,
+      clock.layer,
+    ),
   )
 
   const call = async (path: string, { as, ...init }: CallInit = {}) => {
@@ -110,5 +191,24 @@ export const setup = ({ sessions = "fake", env: bindings = env }: SetupOptions =
     await waitOnExecutionContext(ctx)
   }
 
-  return { call, clock, runDailyCleanup, signUpWithGoogle, worker }
+  /** Delivers one wave of queued Import messages through `worker.queue`. */
+  const drainImportQueue = async () => {
+    const wave = queued.splice(0, queued.length)
+    if (wave.length === 0) return 0
+    const batch = createMessageBatch(
+      "import-queue",
+      wave.map((msg, idx) => ({
+        id: `msg-${idx}-${crypto.randomUUID()}`,
+        timestamp: new Date(),
+        body: msg.body,
+        attempts: 1,
+      })),
+    )
+    const ctx = createExecutionContext()
+    await worker.queue(batch, bindings, ctx)
+    await waitOnExecutionContext(ctx)
+    return wave.length
+  }
+
+  return { call, clock, drainImportQueue, queued, runDailyCleanup, signUpWithGoogle, worker }
 }

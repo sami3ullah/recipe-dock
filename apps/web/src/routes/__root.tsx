@@ -42,7 +42,11 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { name: "theme-color", content: "#17120F", media: "(prefers-color-scheme: dark)" },
       { title: "Recipe Dock" },
     ],
-    links: [{ rel: "stylesheet", href: appCss }, ...fontPreloads],
+    links: [
+      { rel: "stylesheet", href: appCss },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      ...fontPreloads,
+    ],
   }),
   shellComponent: RootDocument,
   component: Root,

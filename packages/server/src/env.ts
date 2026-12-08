@@ -23,4 +23,8 @@ export interface Env {
   readonly TEST_SIGNIN_SECRET?: string
   /** Comma-separated emails granted the Moderator role via config (in addition to DB). */
   readonly MODERATOR_EMAILS?: string
+  /** Cloudflare Queue for background Import jobs. */
+  readonly IMPORT_QUEUE?: Queue
+  /** Workers AI binding for Gemma 4 26B Import reader. */
+  readonly AI?: Ai
 }

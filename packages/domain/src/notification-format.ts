@@ -19,6 +19,7 @@ export const notificationKinds = [
   "recipe_restored",
   "comment_hidden",
   "comment_restored",
+  "import_done",
 ] as const
 
 export type NotificationKind = (typeof notificationKinds)[number]
@@ -77,6 +78,10 @@ export const formatNotification = (notification: FormattableNotification): strin
       return `Your comment on ${title} was hidden by a Moderator`
     case "comment_restored":
       return `Your comment on ${title} was restored by a Moderator`
+    case "import_done":
+      return notification.targetTitle !== null && notification.targetTitle.trim() !== ""
+        ? `Your imported recipe "${notification.targetTitle}" is ready to check`
+        : "Your imported recipe is ready to check"
     default:
       return `${actor} updated ${title}`
   }

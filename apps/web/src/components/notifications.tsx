@@ -185,6 +185,18 @@ export const NotificationsProvider = ({ children }: { readonly children: ReactNo
           .then(() => queryClient.invalidateQueries({ queryKey: notificationsQuery.queryKey }))
       }
 
+      if (item.kind === "import_done") {
+        if (item.recipeId !== null) {
+          void navigate({
+            to: "/recipes/$recipeId/edit",
+            params: { recipeId: item.recipeId },
+            search: { screen: "review" },
+          })
+        } else {
+          void navigate({ to: "/recipes" })
+        }
+        return
+      }
       if (
         (item.kind === "recipe_comment" ||
           item.kind === "comment_reply" ||

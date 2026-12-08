@@ -12,6 +12,7 @@ export {
   EyeOffIcon,
   GlobeIcon,
   HeartIcon,
+  Link2Icon,
   LockIcon,
   MinusIcon,
   PenLineIcon,

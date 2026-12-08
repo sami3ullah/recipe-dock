@@ -118,6 +118,8 @@ export const api = {
       "DELETE",
       "/api/me/recently-deleted/:recipeId",
     ),
+    linkable: route<"recipes", "linkable">("GET", "/api/me/linkable-recipes"),
+    linksToShare: route<"recipes", "linksToShare">("GET", "/api/recipes/:recipeId/links-to-share"),
   },
   engagement: {
     get: route<"engagement", "engagement">("GET", "/api/recipes/:recipeId/engagement"),
@@ -188,6 +190,20 @@ export const recentlyDeletedQuery = queryOptions({
   queryKey: ["recipes", "deleted"] as const,
   queryFn: () => api.recipes.recentlyDeleted(),
 })
+
+export type LinkedRecipe = RecipeDetail["linkedRecipes"][number]
+
+/** What "Link a recipe" offers for `query`, a page at a time. */
+export const linkableRecipesQuery = (query: string) =>
+  infiniteQueryOptions({
+    queryKey: ["recipes", "linkable", query] as const,
+    queryFn: ({ pageParam }) =>
+      api.recipes.linkable({
+        query: { q: query, ...(pageParam === null ? {} : { cursor: pageParam }) },
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+  })
 
 export const recipeQuery = (recipeId: string) =>
   queryOptions({

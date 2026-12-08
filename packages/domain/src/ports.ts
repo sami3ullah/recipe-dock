@@ -45,6 +45,10 @@ export class RecipeStore extends Context.Service<
   {
     readonly insert: (recipe: Recipe) => Effect.Effect<void>
     readonly find: (id: RecipeId) => Effect.Effect<Option.Option<Recipe>>
+    /** Every Recipe, whoever owns it, with an Ingredient linked to `id`. */
+    readonly findLinkingTo: (id: RecipeId) => Effect.Effect<ReadonlyArray<Recipe>>
+    /** The Recipes among `ids` that exist, in no particular order. */
+    readonly findMany: (ids: ReadonlyArray<RecipeId>) => Effect.Effect<ReadonlyArray<Recipe>>
     /**
      * Replaces the stored Recipe only if it is still at `baseVersion`, so two
      * devices can never silently overwrite each other.
@@ -54,6 +58,15 @@ export class RecipeStore extends Context.Service<
     readonly listOwnedBy: (
       ownerId: MemberId,
       page: { readonly cursor: string | null; readonly limit: number },
+    ) => Effect.Effect<RecipePage>
+    /**
+     * The Recipes `member` may see (as `recipeAccess` decides), whose title
+     * contains `query` (any case), most recently edited first. Offered by
+     * "Link a recipe".
+     */
+    readonly listLinkable: (
+      member: MemberId,
+      page: { readonly query: string; readonly cursor: string | null; readonly limit: number },
     ) => Effect.Effect<RecipePage>
     /** The Visibility of the owner's most recently published Recipe, if any. */
     readonly lastUsedVisibility: (ownerId: MemberId) => Effect.Effect<Visibility | null>

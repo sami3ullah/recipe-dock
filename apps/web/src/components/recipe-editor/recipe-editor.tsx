@@ -25,9 +25,10 @@ import {
   screens,
 } from "./editor-model.ts"
 import { RecipeMenu } from "../recipe-menu.tsx"
-import { IngredientsScreen } from "./ingredients-screen.tsx"
+import { IngredientsScreen, type LinkTitles } from "./ingredients-screen.tsx"
 import { NameScreen, PhotoScreen, ServingsScreen, TimeScreen } from "./question-screens.tsx"
 import { ReviewScreen } from "./review-screen.tsx"
+import { ShareItTooSheet } from "./share-it-too-sheet.tsx"
 import { StepsScreen } from "./steps-screen.tsx"
 
 const contentOf = ({
@@ -119,6 +120,18 @@ export const RecipeEditor = ({
   const [conflict, setConflict] = useState<Recipe | null>(null)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [linkTitles, setLinkTitles] = useState<LinkTitles>(
+    () =>
+      new Map(
+        (detail?.linkedRecipes ?? []).flatMap(({ id, title }) =>
+          title === null ? [] : [[id, title]],
+        ),
+      ),
+  )
+  const [toShare, setToShare] = useState<{
+    readonly recipeId: string
+    readonly links: ReadonlyArray<Recipe>
+  } | null>(null)
   const published = base?.state === "published"
 
   const change = (changes: Partial<RecipeContent>) => {
@@ -221,6 +234,18 @@ export const RecipeEditor = ({
       )
     })
 
+  const openOverview = async (recipeId: string) => {
+    await queryClient.invalidateQueries({ queryKey: ["recipes"] })
+    void navigate({ to: "/recipes/$recipeId", params: { recipeId } })
+  }
+
+  /** After publishing: "share it too?" when some own Linked Recipes don't reach as far. */
+  const finish = async (recipeId: string) => {
+    const links = await api.recipes.linksToShare({ params: { recipeId } }).catch(() => [])
+    if (links.length > 0) setToShare({ recipeId, links })
+    else await openOverview(recipeId)
+  }
+
   const publish = () =>
     run(async () => {
       const problems = publishProblems(content)
@@ -230,8 +255,7 @@ export const RecipeEditor = ({
       if (saved === null) return
       // A Published Recipe's edit went live on save; only a new Visibility needs publishing.
       if (saved.state === "published" && saved.visibility === visibility) {
-        await queryClient.invalidateQueries({ queryKey: ["recipes"] })
-        void navigate({ to: "/recipes/$recipeId", params: { recipeId: saved.id } })
+        await finish(saved.id)
         return
       }
       try {
@@ -239,8 +263,7 @@ export const RecipeEditor = ({
           params: { recipeId: saved.id },
           payload: { baseVersion: saved.version, visibility },
         })
-        await queryClient.invalidateQueries({ queryKey: ["recipes"] })
-        void navigate({ to: "/recipes/$recipeId", params: { recipeId: saved.id } })
+        await finish(saved.id)
       } catch (error) {
         const refused = failureOf<"recipes", "publish", "PublishChecksFailed">(
           error,
@@ -332,7 +355,14 @@ export const RecipeEditor = ({
         {screen === "name" ? <NameScreen {...screenProps} /> : null}
         {screen === "servings" ? <ServingsScreen {...screenProps} /> : null}
         {screen === "time" ? <TimeScreen {...screenProps} /> : null}
-        {screen === "ingredients" ? <IngredientsScreen {...screenProps} /> : null}
+        {screen === "ingredients" ? (
+          <IngredientsScreen
+            {...screenProps}
+            recipeId={base?.id ?? null}
+            linkTitles={linkTitles}
+            onLinkTitle={(id, title) => setLinkTitles((titles) => new Map(titles).set(id, title))}
+          />
+        ) : null}
         {screen === "steps" ? <StepsScreen {...screenProps} /> : null}
         {screen === "photo" ? <PhotoScreen /> : null}
         {screen === "review" ? (
@@ -370,6 +400,13 @@ export const RecipeEditor = ({
           </Button>
         </div>
       </footer>
+      {toShare === null ? null : (
+        <ShareItTooSheet
+          links={toShare.links}
+          visibility={visibility}
+          onDone={() => void openOverview(toShare.recipeId)}
+        />
+      )}
     </div>
   )
 }

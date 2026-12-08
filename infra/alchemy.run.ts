@@ -20,7 +20,8 @@ import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 
 const APP = "recipe-dock"
-const LOCAL_PORT = 5173
+/** `RECIPE_DOCK_PORT` lets parallel checkouts each run their own local stack (and e2e). */
+const LOCAL_PORT = Number(process.env["RECIPE_DOCK_PORT"] ?? 5173)
 
 const isLocal = process.env["ALCHEMY_STAGE"] === "local"
 const isPreview = (s: string) => s.startsWith("pr-")

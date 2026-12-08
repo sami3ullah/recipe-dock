@@ -69,6 +69,7 @@ describe("Publishing", () => {
         { check: "totalTime", passed: false },
         { check: "ingredients", passed: false },
         { check: "steps", passed: false },
+        { check: "links", passed: true },
         { check: "limits", passed: true },
       ],
     })

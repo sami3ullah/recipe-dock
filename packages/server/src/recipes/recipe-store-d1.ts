@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm"
+import type { SQL } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
 import type { MemberId } from "@recipe-dock/domain"
@@ -72,7 +73,16 @@ const toRow = (recipe: Recipe): Row => ({
   deletedAt: recipe.deletedAt,
 })
 
-const ERASE_CHUNK = 90
+/** D1 allows 100 bound parameters per query. */
+const MAX_BOUND_IDS = 90
+
+const chunks = <A>(items: ReadonlyArray<A>, size: number): Array<Array<A>> =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, i) =>
+    items.slice(i * size, (i + 1) * size),
+  )
+
+/** Makes `%`, `_` and `\` in typed text match themselves in `LIKE ... ESCAPE '\'`. */
+const escapeLike = (text: string) => text.replaceAll(/[\\%_]/g, (c) => `\\${c}`)
 
 /** An opaque list position: the last row's `updatedAt` and `id`. */
 const encodeCursor = (row: { readonly updatedAt: number; readonly id: string }) =>
@@ -83,10 +93,60 @@ const decodeCursor = (cursor: string | null) => {
   return match === null ? null : { updatedAt: Number(match[1]), id: String(match[2]) }
 }
 
+interface Page {
+  readonly cursor: string | null
+  readonly limit: number
+}
+
 export const RecipeStoreD1 = Layer.effect(
   RecipeStore,
   Effect.gen(function* () {
     const db = yield* Db
+
+    /** One page of the Recipes matching `where`, most recently edited first. */
+    const listPage = (where: SQL | undefined, { cursor, limit }: Page) => {
+      const after = decodeCursor(cursor)
+      return db
+        .select({
+          id: table.id,
+          ownerId: table.ownerId,
+          title: table.title,
+          description: table.description,
+          yieldCount: table.yieldCount,
+          yieldNoun: table.yieldNoun,
+          totalTime: table.totalTimeMinutes,
+          state: table.state,
+          visibility: table.visibility,
+          updatedAt: table.updatedAt,
+        })
+        .from(table)
+        .where(
+          and(
+            where,
+            after === null
+              ? undefined
+              : or(
+                  lt(table.updatedAt, after.updatedAt),
+                  and(eq(table.updatedAt, after.updatedAt), lt(table.id, after.id)),
+                ),
+          ),
+        )
+        .orderBy(desc(table.updatedAt), desc(table.id))
+        .limit(limit + 1)
+        .pipe(
+          Effect.orDie,
+          Effect.map((rows) => {
+            const page = rows.slice(0, limit)
+            const last = page.at(-1)
+            return {
+              recipes: page.map(({ yieldCount, yieldNoun, ...row }) =>
+                decodeSummary({ ...row, yield: yieldOf({ yieldCount, yieldNoun }) }),
+              ),
+              nextCursor: rows.length > limit && last !== undefined ? encodeCursor(last) : null,
+            }
+          }),
+        )
+    }
 
     return RecipeStore.of({
       insert: (recipe) => db.insert(table).values(toRow(recipe)).pipe(Effect.orDie, Effect.asVoid),
@@ -101,6 +161,23 @@ export const RecipeStoreD1 = Layer.effect(
             Effect.map(([row]) => (row === undefined ? Option.none() : Option.some(fromRow(row)))),
           ),
 
+      findMany: (ids) =>
+        Effect.forEach(chunks([...new Set(ids)], MAX_BOUND_IDS), (chunk) =>
+          db.select().from(table).where(inArray(table.id, chunk)).pipe(Effect.orDie),
+        ).pipe(Effect.map((pages) => pages.flat().map(fromRow))),
+
+      findLinkingTo: (id) =>
+        db
+          .select()
+          .from(table)
+          .where(
+            sql`EXISTS (SELECT 1 FROM json_each(${table.ingredients}) WHERE json_extract(value, '$.linkedRecipeId') = ${id})`,
+          )
+          .pipe(
+            Effect.orDie,
+            Effect.map((rows) => rows.map(fromRow)),
+          ),
+
       update: (recipe, baseVersion) =>
         db
           .update(table)
@@ -112,49 +189,25 @@ export const RecipeStoreD1 = Layer.effect(
             Effect.map((rows) => (rows.length === 0 ? ("stale" as const) : ("written" as const))),
           ),
 
-      listOwnedBy: (ownerId: MemberId, { cursor, limit }) => {
-        const after = decodeCursor(cursor)
-        return db
-          .select({
-            id: table.id,
-            ownerId: table.ownerId,
-            title: table.title,
-            description: table.description,
-            yieldCount: table.yieldCount,
-            yieldNoun: table.yieldNoun,
-            totalTime: table.totalTimeMinutes,
-            state: table.state,
-            visibility: table.visibility,
-            updatedAt: table.updatedAt,
-          })
-          .from(table)
-          .where(
-            and(
-              eq(table.ownerId, ownerId),
-              isNull(table.deletedAt),
-              after === null
-                ? undefined
-                : or(
-                    lt(table.updatedAt, after.updatedAt),
-                    and(eq(table.updatedAt, after.updatedAt), lt(table.id, after.id)),
-                  ),
+      listOwnedBy: (ownerId: MemberId, page) =>
+        listPage(and(eq(table.ownerId, ownerId), isNull(table.deletedAt)), page),
+
+      // Mirrors `recipeAccess` for a signed-in Member: their own, or Published and Public (never Deleted).
+      listLinkable: (member, { query, ...page }) => {
+        const words = query.trim()
+        return listPage(
+          and(
+            isNull(table.deletedAt),
+            or(
+              eq(table.ownerId, member),
+              and(eq(table.state, "published"), eq(table.visibility, "public")),
             ),
-          )
-          .orderBy(desc(table.updatedAt), desc(table.id))
-          .limit(limit + 1)
-          .pipe(
-            Effect.orDie,
-            Effect.map((rows) => {
-              const page = rows.slice(0, limit)
-              const last = page.at(-1)
-              return {
-                recipes: page.map(({ yieldCount, yieldNoun, ...row }) =>
-                  decodeSummary({ ...row, yield: yieldOf({ yieldCount, yieldNoun }) }),
-                ),
-                nextCursor: rows.length > limit && last !== undefined ? encodeCursor(last) : null,
-              }
-            }),
-          )
+            words === ""
+              ? undefined
+              : sql`${table.title} LIKE ${`%${escapeLike(words)}%`} ESCAPE '\\'`,
+          ),
+          page,
+        )
       },
 
       lastUsedVisibility: (ownerId) =>
@@ -185,9 +238,7 @@ export const RecipeStoreD1 = Layer.effect(
       // most 100 parameters per statement.
       erase: (ids) =>
         Effect.forEach(
-          Array.from({ length: Math.ceil(ids.length / ERASE_CHUNK) }, (_, i) =>
-            ids.slice(i * ERASE_CHUNK, (i + 1) * ERASE_CHUNK),
-          ),
+          chunks(ids, MAX_BOUND_IDS),
           (chunk) => db.delete(table).where(inArray(table.id, chunk)).pipe(Effect.orDie),
           { discard: true },
         ),

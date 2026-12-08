@@ -12,19 +12,32 @@ import { recipeLimits as limits } from "./recipe-limits.ts"
  * its wire-format content as well as the server its decoded `RecipeContent`.
  */
 export interface CheckedRecipe {
+  /** Absent for a Recipe not saved yet, which nothing can link to. */
+  readonly id?: string
   readonly title: string
   readonly description: string
   readonly yield: object | null
   readonly totalTime: number | null
   readonly ingredientSections: ReadonlyArray<{ readonly name: string }>
-  readonly ingredients: ReadonlyArray<{ readonly name: string; readonly note: string }>
+  readonly ingredients: ReadonlyArray<{
+    readonly name: string
+    readonly note: string
+    readonly linkedRecipeId: string | null
+  }>
   readonly steps: ReadonlyArray<{ readonly text: string }>
 }
 
 /**
- * In the spec's order. Check 6 (no Linked Recipe cycle) and check 8
- * (checked against the Original, for imported Drafts) join this list with
- * Linked Recipes and Import.
+ * The direct Linked Recipes of every Recipe reachable through the checked
+ * Recipe's links, by Recipe id. A Recipe missing from it links to nothing.
+ */
+export type LinkGraph = ReadonlyMap<string, ReadonlyArray<string>>
+
+const noLinks: LinkGraph = new Map()
+
+/**
+ * In the spec's order. Check 8 (checked against the Original, for imported
+ * Drafts) joins this list with Import.
  */
 export const publishCheckNames = [
   /** 1. Title present (up to 80 characters). */
@@ -37,6 +50,8 @@ export const publishCheckNames = [
   "ingredients",
   /** 5. At least one Step, each non-empty and up to 250 characters. */
   "steps",
+  /** 6. No Linked Recipe cycle, including a link to itself, anywhere its links lead. */
+  "links",
   /** 7. Every other length and count limit respected. */
   "limits",
 ] as const
@@ -53,7 +68,30 @@ export type Checklist = ReadonlyArray<PublishCheckResult>
 
 const within = (text: string, max: number) => text.length <= max
 
-const passes: Record<PublishCheck, (recipe: CheckedRecipe) => boolean> = {
+/** The Recipe's own Linked Recipes, by id. */
+export const directLinks = (recipe: Pick<CheckedRecipe, "ingredients">): ReadonlyArray<string> => [
+  ...new Set(recipe.ingredients.flatMap(({ linkedRecipeId: id }) => (id === null ? [] : [id]))),
+]
+
+/** True when following links from `recipe` ever comes back to a Recipe already on the way. */
+const leadsToCycle = (recipe: CheckedRecipe, graph: LinkGraph): boolean => {
+  const root = recipe.id ?? ""
+  const linksOf = (id: string) => (id === root ? directLinks(recipe) : (graph.get(id) ?? []))
+  const onPath = new Set<string>()
+  const done = new Set<string>()
+  const visit = (id: string): boolean => {
+    if (onPath.has(id)) return true
+    if (done.has(id)) return false
+    onPath.add(id)
+    const cycle = linksOf(id).some(visit)
+    onPath.delete(id)
+    done.add(id)
+    return cycle
+  }
+  return visit(root)
+}
+
+const passes: Record<PublishCheck, (recipe: CheckedRecipe, graph: LinkGraph) => boolean> = {
   title: ({ title }) => title.trim().length > 0 && within(title, limits.title),
   yield: (recipe) => recipe.yield !== null,
   totalTime: ({ totalTime }) => totalTime !== null,
@@ -62,6 +100,7 @@ const passes: Record<PublishCheck, (recipe: CheckedRecipe) => boolean> = {
   steps: ({ steps }) =>
     steps.length > 0 &&
     steps.every(({ text }) => text.trim().length > 0 && within(text, limits.stepText)),
+  links: (recipe, graph) => !leadsToCycle(recipe, graph),
   limits: (recipe) =>
     within(recipe.description, limits.description) &&
     recipe.ingredients.length <= limits.ingredients &&
@@ -74,8 +113,12 @@ const passes: Record<PublishCheck, (recipe: CheckedRecipe) => boolean> = {
     ),
 }
 
-export const publishChecks = (recipe: CheckedRecipe): Checklist =>
-  publishCheckNames.map((check) => ({ check, passed: passes[check](recipe) }))
+/**
+ * Every Publish Check for `recipe`. Check 6 follows links through `graph`;
+ * without one (as in the editor) it only sees the Recipe's own links.
+ */
+export const publishChecks = (recipe: CheckedRecipe, graph: LinkGraph = noLinks): Checklist =>
+  publishCheckNames.map((check) => ({ check, passed: passes[check](recipe, graph) }))
 
 export const failingChecks = (checklist: Checklist): ReadonlyArray<PublishCheck> =>
   checklist.filter(({ passed }) => !passed).map(({ check }) => check)

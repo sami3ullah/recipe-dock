@@ -8,6 +8,8 @@ import {
   createDraft,
   deleteRecipe,
   deleteRecipeForever,
+  linkableRecipes,
+  linksToShare,
   MemberStore,
   myRecipes,
   now,
@@ -78,6 +80,9 @@ const RecipesHandlers = HttpApiBuilder.group(
       .handle("myRecipes", ({ query }) =>
         asMember((member) => myRecipes(member, query.cursor ?? null)),
       )
+      .handle("linkable", ({ query }) =>
+        asMember((member) => linkableRecipes(member, query.q ?? "", query.cursor ?? null)),
+      )
       .handle("create", ({ payload }) => asMember((member) => createDraft(member, payload)))
       .handle("get", ({ params }) => asMember((member) => viewRecipe(member, params.recipeId)))
       .handle("save", ({ params, payload }) =>
@@ -100,6 +105,9 @@ const RecipesHandlers = HttpApiBuilder.group(
       .handle("recentlyDeleted", () => asMember((member) => recentlyDeleted(member)))
       .handle("deleteForever", ({ params }) =>
         asMember((member) => deleteRecipeForever(member, params.recipeId)),
+      )
+      .handle("linksToShare", ({ params }) =>
+        asMember((member) => linksToShare(member, params.recipeId)),
       )
   }),
 )

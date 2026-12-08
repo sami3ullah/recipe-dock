@@ -1,17 +1,23 @@
 import type { SQL } from "drizzle-orm"
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
-import type { GroupId, MemberId } from "@recipe-dock/domain"
+import type { GroupId, MemberId, TotalTimeRange } from "@recipe-dock/domain"
 import {
+  ftsMatchExpression,
+  ftsTitleMatchExpression,
+  MemberId as MemberIdSchema,
   now,
   Recipe,
   RecipeId,
   RecipeState,
   RecipeStore,
   RecipeSummary,
+  searchTerms,
   Sharing,
   Tag,
+  totalTimeRangeBounds,
+  wordPrefixMatches,
 } from "@recipe-dock/domain"
 
 import { Db } from "../db/db.ts"
@@ -103,6 +109,75 @@ const decodeCursor = (cursor: string | null) => {
   return match === null ? null : { at: Number(match[1]), id: String(match[2]) }
 }
 
+const encodeSearchCursor = (tier: number, titleRank: number, updatedAt: number, id: string) =>
+  `${tier}.${titleRank}.${updatedAt}.${id}`
+
+const decodeSearchCursor = (cursor: string | null) => {
+  const match = cursor === null ? null : /^(\d+)\.(\d+)\.(\d+)\.(.+)$/.exec(cursor)
+  return match === null
+    ? null
+    : {
+        tier: Number(match[1]),
+        titleRank: Number(match[2]),
+        updatedAt: Number(match[3]),
+        id: String(match[4]),
+      }
+}
+
+const parseJson = (value: unknown): unknown => {
+  if (typeof value !== "string") return value
+  try {
+    return JSON.parse(value)
+  } catch {
+    return []
+  }
+}
+
+const totalTimeWhere = (range: TotalTimeRange | null | undefined): SQL | undefined => {
+  if (range === null || range === undefined) return undefined
+  const { minMinutes, maxMinutes } = totalTimeRangeBounds(range)
+  if (minMinutes !== null && maxMinutes !== null) {
+    return and(gte(table.totalTimeMinutes, minMinutes), lte(table.totalTimeMinutes, maxMinutes))
+  }
+  if (maxMinutes !== null) return lte(table.totalTimeMinutes, maxMinutes)
+  if (minMinutes !== null) return gte(table.totalTimeMinutes, minMinutes)
+  return undefined
+}
+
+const totalTimeClause = (
+  range: TotalTimeRange | null,
+): { readonly sql: string; readonly params: ReadonlyArray<number> } => {
+  if (range === null) return { sql: "", params: [] }
+  const { minMinutes, maxMinutes } = totalTimeRangeBounds(range)
+  if (minMinutes !== null && maxMinutes !== null) {
+    return {
+      sql: " and r.total_time_minutes >= ? and r.total_time_minutes <= ?",
+      params: [minMinutes, maxMinutes],
+    }
+  }
+  if (maxMinutes !== null) return { sql: " and r.total_time_minutes <= ?", params: [maxMinutes] }
+  if (minMinutes !== null) return { sql: " and r.total_time_minutes >= ?", params: [minMinutes] }
+  return { sql: "", params: [] }
+}
+
+const searchScopeClause = (
+  member: MemberId,
+  groupId: GroupId | null,
+): { readonly sql: string; readonly params: ReadonlyArray<string> } =>
+  groupId !== null
+    ? {
+        sql: " and exists (select 1 from group_recipe gr where gr.recipe_id = r.id and gr.group_id = ?)",
+        params: [groupId],
+      }
+    : {
+        sql: ` and (r.owner_id = ? or r.visibility = 'public' or (r.visibility = 'group' and exists (
+          select 1 from group_recipe gr
+          join group_member gm on gm.group_id = gr.group_id
+          where gr.recipe_id = r.id and gm.member_id = ?
+        )))`,
+        params: [member, member],
+      }
+
 interface Page {
   readonly cursor: string | null
   readonly limit: number
@@ -149,13 +224,34 @@ const syncGroupsSql = [
   `insert or ignore into group_recipe (group_id, recipe_id, shared_at)
      select id, ?, ? from groups where id in ${groupIdsOfRecipe}`,
 ] as const
+
+/**
+ * Brings `recipe_fts` in line with the winning Recipe row: Published,
+ * non-Deleted Recipes are indexed by title, Ingredient names, Tags and
+ * author name. Drafts, Deleted Recipes and Step text are never indexed.
+ */
+const syncFtsSql = [
+  `delete from recipe_fts where recipe_id = ?`,
+  `insert into recipe_fts (recipe_id, title, ingredients, tags, author_name)
+     select
+       r.id,
+       r.title,
+       coalesce((select group_concat(json_extract(value, '$.name'), ' ') from json_each(r.ingredients)), ''),
+       coalesce((select group_concat(value, ' ') from json_each(r.tags)), ''),
+       coalesce(mp.display_name, u.name, '')
+     from recipe r
+     join user u on u.id = r.owner_id
+     left join member_profile mp on mp.member_id = r.owner_id
+     where r.id = ? and r.state = 'published' and r.deleted_at is null`,
+] as const
+
 export const RecipeStoreD1 = Layer.effect(
   RecipeStore,
   Effect.gen(function* () {
     const db = yield* Db
     const client = db.$client
 
-    /** Runs `write` and the `group_recipe` sync as one atomic D1 batch; returns `write`'s rows. */
+    /** Runs `write`, the `group_recipe` sync and the `recipe_fts` sync as one atomic D1 batch. */
     const writeWithGroups = (
       write: { readonly sql: string; readonly params: ReadonlyArray<unknown> },
       id: RecipeId,
@@ -166,6 +262,8 @@ export const RecipeStoreD1 = Layer.effect(
           client.unsafe(write.sql, write.params),
           client.unsafe(syncGroupsSql[0], [id, id]),
           client.unsafe(syncGroupsSql[1], [id, sharedAt, id]),
+          client.unsafe(syncFtsSql[0], [id]),
+          client.unsafe(syncFtsSql[1], [id]),
         ])
         return rows
       }).pipe(Effect.orDie)
@@ -251,10 +349,13 @@ export const RecipeStoreD1 = Layer.effect(
           Effect.map((rows) => (rows.length === 0 ? ("stale" as const) : ("written" as const))),
         ),
 
-      listOwnedBy: (ownerId: MemberId, page) =>
-        listPage(and(eq(table.ownerId, ownerId), isNull(table.deletedAt)), page),
+      listOwnedBy: (ownerId: MemberId, { totalTime, ...page }) =>
+        listPage(
+          and(eq(table.ownerId, ownerId), isNull(table.deletedAt), totalTimeWhere(totalTime)),
+          page,
+        ),
 
-      listPublic: ({ cursor, limit }) => {
+      listPublic: ({ cursor, limit, totalTime }) => {
         const after = decodeCursor(cursor)
         return db
           .select({ ...summaryColumns, firstPublicAt: table.firstPublicAt })
@@ -265,6 +366,7 @@ export const RecipeStoreD1 = Layer.effect(
               eq(table.visibility, "public"),
               isNull(table.deletedAt),
               isNotNull(table.firstPublicAt),
+              totalTimeWhere(totalTime),
               after === null
                 ? undefined
                 : or(
@@ -355,7 +457,7 @@ export const RecipeStoreD1 = Layer.effect(
             Effect.map(([row]) => (row === undefined ? null : decodeSharing(row))),
           ),
 
-      listSharedTo: (groupId: GroupId, { cursor, limit }) => {
+      listSharedTo: (groupId: GroupId, { cursor, limit, totalTime }) => {
         const after = decodeCursor(cursor)
         return db
           .select({ ...summaryColumns, sharedAt: groupRecipe.sharedAt })
@@ -366,6 +468,7 @@ export const RecipeStoreD1 = Layer.effect(
               eq(groupRecipe.groupId, groupId),
               eq(table.state, "published"),
               isNull(table.deletedAt),
+              totalTimeWhere(totalTime),
               after === null
                 ? undefined
                 : or(
@@ -438,7 +541,16 @@ export const RecipeStoreD1 = Layer.effect(
       erase: (ids) =>
         Effect.forEach(
           chunks(ids, MAX_BOUND_IDS),
-          (chunk) => db.delete(table).where(inArray(table.id, chunk)).pipe(Effect.orDie),
+          (chunk) => {
+            const del = db.delete(table).where(inArray(table.id, chunk)).toSQL()
+            const placeholders = chunk.map(() => "?").join(", ")
+            return client
+              .batch([
+                client.unsafe(`delete from recipe_fts where recipe_id in (${placeholders})`, chunk),
+                client.unsafe(del.sql, del.params),
+              ])
+              .pipe(Effect.orDie)
+          },
           { discard: true },
         ),
 
@@ -457,6 +569,301 @@ export const RecipeStoreD1 = Layer.effect(
             Effect.orDie,
             Effect.map((rows) => rows.map((row) => decodeDeleted(row))),
           ),
+
+      search: (member, { query, groupId, totalTime, cursor, limit }) => {
+        const matchExpr = ftsMatchExpression(query)
+        const titleMatchExpr = ftsTitleMatchExpression(query)
+        if (matchExpr === null || titleMatchExpr === null) {
+          return Effect.succeed({ recipes: [], totalCount: 0, nextCursor: null })
+        }
+        const scope = searchScopeClause(member, groupId)
+        const time = totalTimeClause(totalTime)
+        const after = decodeSearchCursor(cursor)
+        const cursorSql =
+          after === null
+            ? ""
+            : ` where (tier > ? or (tier = ? and (titleRank > ? or (titleRank = ? and (updatedAt < ? or (updatedAt = ? and id < ?))))))`
+        const cursorParams =
+          after === null
+            ? []
+            : [
+                after.tier,
+                after.tier,
+                after.titleRank,
+                after.titleRank,
+                after.updatedAt,
+                after.updatedAt,
+                after.id,
+              ]
+
+        const listSql = `
+          with matched as (
+            select
+              r.id,
+              r.owner_id as ownerId,
+              r.title,
+              r.description,
+              r.yield_count as yieldCount,
+              r.yield_noun as yieldNoun,
+              r.total_time_minutes as totalTime,
+              r.tags,
+              r.cover_photo_id as coverPhotoId,
+              r.state,
+              r.visibility,
+              r.updated_at as updatedAt,
+              case
+                when r.owner_id = ? then 0
+                when exists (
+                  select 1 from group_recipe gr
+                  join group_member gm on gm.group_id = gr.group_id
+                  where gr.recipe_id = r.id and gm.member_id = ?
+                ) then 1
+                else 2
+              end as tier,
+              case
+                when r.id in (select recipe_id from recipe_fts where recipe_fts match ?) then 0
+                else 1
+              end as titleRank
+            from recipe_fts f
+            join recipe r on r.id = f.recipe_id
+            where recipe_fts match ?
+              and r.state = 'published'
+              and r.deleted_at is null
+              ${scope.sql}
+              ${time.sql}
+          )
+          select * from matched
+          ${cursorSql}
+          order by tier asc, titleRank asc, updatedAt desc, id desc
+          limit ?`
+
+        const countSql = `
+          select count(*) as total
+          from recipe_fts f
+          join recipe r on r.id = f.recipe_id
+          where recipe_fts match ?
+            and r.state = 'published'
+            and r.deleted_at is null
+            ${scope.sql}
+            ${time.sql}`
+
+        type SearchRow = {
+          readonly id: string
+          readonly ownerId: string
+          readonly title: string
+          readonly description: string
+          readonly yieldCount: number | null
+          readonly yieldNoun: string | null
+          readonly totalTime: number | null
+          readonly tags: unknown
+          readonly coverPhotoId: string | null
+          readonly state: string
+          readonly visibility: string | null
+          readonly updatedAt: number
+          readonly tier: number
+          readonly titleRank: number
+        }
+
+        return client
+          .batch([
+            client.unsafe<SearchRow>(listSql, [
+              member,
+              member,
+              titleMatchExpr,
+              matchExpr,
+              ...scope.params,
+              ...time.params,
+              ...cursorParams,
+              limit + 1,
+            ]),
+            client.unsafe<{ readonly total: number }>(countSql, [
+              matchExpr,
+              ...scope.params,
+              ...time.params,
+            ]),
+          ])
+          .pipe(
+            Effect.orDie,
+            Effect.map(([rows, countRows]) => {
+              const page = rows.slice(0, limit)
+              const last = page.at(-1)
+              const totalCount = countRows[0]?.total ?? 0
+              return {
+                recipes: page.map(({ tier: _t, titleRank: _tr, tags, ...row }) =>
+                  summaryOf({ ...row, tags: parseJson(tags) }),
+                ),
+                totalCount,
+                nextCursor:
+                  rows.length > limit && last !== undefined
+                    ? encodeSearchCursor(last.tier, last.titleRank, last.updatedAt, last.id)
+                    : null,
+              }
+            }),
+          )
+      },
+
+      searchSuggestions: (member, { query, groupId, totalTime }) => {
+        const matchExpr = ftsMatchExpression(query)
+        const titleMatchExpr = ftsTitleMatchExpression(query)
+        const terms = searchTerms(query)
+        if (matchExpr === null || titleMatchExpr === null || terms.length === 0) {
+          return Effect.succeed({
+            count: 0,
+            recipes: [],
+            tags: [],
+            ingredients: [],
+            peopleIds: [],
+          })
+        }
+        const scope = searchScopeClause(member, groupId)
+        const time = totalTimeClause(totalTime)
+
+        const rowsSql = `
+          select
+            r.id,
+            r.owner_id as ownerId,
+            r.title,
+            r.description,
+            r.yield_count as yieldCount,
+            r.yield_noun as yieldNoun,
+            r.total_time_minutes as totalTime,
+            r.tags,
+            r.ingredients,
+            r.cover_photo_id as coverPhotoId,
+            r.state,
+            r.visibility,
+            r.updated_at as updatedAt,
+            f.author_name as authorName,
+            case
+              when r.owner_id = ? then 0
+              when exists (
+                select 1 from group_recipe gr
+                join group_member gm on gm.group_id = gr.group_id
+                where gr.recipe_id = r.id and gm.member_id = ?
+              ) then 1
+              else 2
+            end as tier,
+            case
+              when r.id in (select recipe_id from recipe_fts where recipe_fts match ?) then 0
+              else 1
+            end as titleRank
+          from recipe_fts f
+          join recipe r on r.id = f.recipe_id
+          where recipe_fts match ?
+            and r.state = 'published'
+            and r.deleted_at is null
+            ${scope.sql}
+            ${time.sql}
+          order by tier asc, titleRank asc, r.updated_at desc, r.id desc
+          limit 50`
+
+        const countSql = `
+          select count(*) as total
+          from recipe_fts f
+          join recipe r on r.id = f.recipe_id
+          where recipe_fts match ?
+            and r.state = 'published'
+            and r.deleted_at is null
+            ${scope.sql}
+            ${time.sql}`
+
+        type SuggestionRow = {
+          readonly id: string
+          readonly ownerId: string
+          readonly title: string
+          readonly description: string
+          readonly yieldCount: number | null
+          readonly yieldNoun: string | null
+          readonly totalTime: number | null
+          readonly tags: unknown
+          readonly ingredients: unknown
+          readonly coverPhotoId: string | null
+          readonly state: string
+          readonly visibility: string | null
+          readonly updatedAt: number
+          readonly authorName: string
+        }
+
+        return client
+          .batch([
+            client.unsafe<SuggestionRow>(rowsSql, [
+              member,
+              member,
+              titleMatchExpr,
+              matchExpr,
+              ...scope.params,
+              ...time.params,
+            ]),
+            client.unsafe<{ readonly total: number }>(countSql, [
+              matchExpr,
+              ...scope.params,
+              ...time.params,
+            ]),
+          ])
+          .pipe(
+            Effect.orDie,
+            Effect.map(([rows, countRows]) => {
+              const totalCount = countRows[0]?.total ?? 0
+              const recipes = rows
+                .slice(0, 5)
+                .map(({ ingredients: _i, authorName: _a, tags, ...row }) =>
+                  summaryOf({ ...row, tags: parseJson(tags) }),
+                )
+
+              const seenTags = new Set<string>()
+              const tags: Array<string> = []
+              const seenIngredients = new Set<string>()
+              const ingredients: Array<string> = []
+              const seenPeople = new Set<string>()
+              const peopleIds: Array<MemberId> = []
+
+              for (const row of rows) {
+                const rowTags = parseJson(row.tags)
+                if (Array.isArray(rowTags)) {
+                  for (const tag of rowTags) {
+                    if (
+                      typeof tag === "string" &&
+                      tags.length < 5 &&
+                      !seenTags.has(tag) &&
+                      wordPrefixMatches(tag, terms)
+                    ) {
+                      seenTags.add(tag)
+                      tags.push(tag)
+                    }
+                  }
+                }
+                const rowIngredients = parseJson(row.ingredients)
+                if (Array.isArray(rowIngredients)) {
+                  for (const item of rowIngredients) {
+                    if (
+                      typeof item === "object" &&
+                      item !== null &&
+                      "name" in item &&
+                      typeof item.name === "string" &&
+                      ingredients.length < 5
+                    ) {
+                      const key = item.name.toLowerCase()
+                      if (!seenIngredients.has(key) && wordPrefixMatches(item.name, terms)) {
+                        seenIngredients.add(key)
+                        ingredients.push(item.name)
+                      }
+                    }
+                  }
+                }
+                if (
+                  peopleIds.length < 5 &&
+                  !seenPeople.has(row.ownerId) &&
+                  wordPrefixMatches(row.authorName, terms)
+                ) {
+                  seenPeople.add(row.ownerId)
+                  peopleIds.push(MemberIdSchema.make(row.ownerId))
+                }
+              }
+
+              return { count: totalCount, recipes, tags, ingredients, peopleIds }
+            }),
+          )
+      },
     })
   }),
 )

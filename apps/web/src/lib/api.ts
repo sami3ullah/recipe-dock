@@ -6,6 +6,7 @@
  * Add an endpoint: add it to the contract in packages/server/src/api.ts, then
  * one `route<"group", "endpoint">(method, path)` line below.
  */
+import type { TotalTimeRange } from "@recipe-dock/domain/recipe-total-time"
 import type { Api } from "@recipe-dock/server/api"
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query"
 import type { Schema } from "effect"
@@ -126,6 +127,10 @@ export const api = {
     linksToShare: route<"recipes", "linksToShare">("GET", "/api/recipes/:recipeId/links-to-share"),
     myTags: route<"recipes", "myTags">("GET", "/api/me/tags"),
   },
+  search: {
+    recipes: route<"search", "recipes">("GET", "/api/search"),
+    suggestions: route<"search", "suggestions">("GET", "/api/search/suggestions"),
+  },
   photos: {
     requestCoverUpload: route<"photos", "requestCoverUpload">("POST", "/api/photos/covers"),
     confirmCover: route<"photos", "confirmCover">("POST", "/api/photos/covers/:photoId/confirm"),
@@ -242,24 +247,36 @@ export const tagSuggestionsQuery = queryOptions({
 })
 
 /** My Recipes, a page at a time. */
-export const myRecipesQuery = infiniteQueryOptions({
-  queryKey: ["recipes", "mine"] as const,
-  queryFn: ({ pageParam }) =>
-    api.recipes.myRecipes(pageParam === null ? {} : { query: { cursor: pageParam } }),
-  initialPageParam: null as string | null,
-  getNextPageParam: (page) => page.nextCursor,
-})
+export const myRecipesQuery = (totalTime: TotalTimeRange | null = null) =>
+  infiniteQueryOptions({
+    queryKey: ["recipes", "mine", totalTime] as const,
+    queryFn: ({ pageParam }) =>
+      api.recipes.myRecipes({
+        query: {
+          ...(pageParam === null ? {} : { cursor: pageParam }),
+          ...(totalTime === null ? {} : { totalTime }),
+        },
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+  })
 
 export type PublicFeedRecipe = Success<"recipes", "publicFeed">["recipes"][number]
 
 /** The Public Feed on Explore, newest to become Public first, a page at a time. */
-export const publicFeedQuery = infiniteQueryOptions({
-  queryKey: ["recipes", "public"] as const,
-  queryFn: ({ pageParam }) =>
-    api.recipes.publicFeed(pageParam === null ? {} : { query: { cursor: pageParam } }),
-  initialPageParam: null as string | null,
-  getNextPageParam: (page) => page.nextCursor,
-})
+export const publicFeedQuery = (totalTime: TotalTimeRange | null = null) =>
+  infiniteQueryOptions({
+    queryKey: ["recipes", "public", totalTime] as const,
+    queryFn: ({ pageParam }) =>
+      api.recipes.publicFeed({
+        query: {
+          ...(pageParam === null ? {} : { cursor: pageParam }),
+          ...(totalTime === null ? {} : { totalTime }),
+        },
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+  })
 
 export type DeletedRecipe = Success<"recipes", "recentlyDeleted">["recipes"][number]
 
@@ -300,13 +317,16 @@ export const groupQuery = (groupId: string) =>
   })
 
 /** A Group Page's Recipes, newest shared first, a page at a time. */
-export const groupRecipesQuery = (groupId: string) =>
+export const groupRecipesQuery = (groupId: string, totalTime: TotalTimeRange | null = null) =>
   infiniteQueryOptions({
-    queryKey: ["groups", "recipes", groupId] as const,
+    queryKey: ["groups", "recipes", groupId, totalTime] as const,
     queryFn: ({ pageParam }) =>
       api.groups.recipes({
         params: { groupId },
-        ...(pageParam === null ? {} : { query: { cursor: pageParam } }),
+        query: {
+          ...(pageParam === null ? {} : { cursor: pageParam }),
+          ...(totalTime === null ? {} : { totalTime }),
+        },
       }),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
@@ -346,10 +366,73 @@ export const likersQuery = (recipeId: string) =>
   })
 
 /** The Favorites tab, a page at a time, most recently favorited first. */
-export const favoritesQuery = infiniteQueryOptions({
-  queryKey: ["recipes", "favorites"] as const,
-  queryFn: ({ pageParam }) =>
-    api.engagement.myFavorites(pageParam === null ? {} : { query: { cursor: pageParam } }),
-  initialPageParam: null as string | null,
-  getNextPageParam: (page) => page.nextCursor,
-})
+export const favoritesQuery = (totalTime: TotalTimeRange | null = null) =>
+  infiniteQueryOptions({
+    queryKey: ["recipes", "favorites", totalTime] as const,
+    queryFn: ({ pageParam }) =>
+      api.engagement.myFavorites({
+        query: {
+          ...(pageParam === null ? {} : { cursor: pageParam }),
+          ...(totalTime === null ? {} : { totalTime }),
+        },
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+  })
+
+export type SearchResult = Success<"search", "recipes">["recipes"][number]
+export type SearchSuggestions = Success<"search", "suggestions">
+
+/** Ranked search results, a page at a time. */
+export const searchRecipesQuery = (options: {
+  readonly query: string
+  readonly groupId?: string | null
+  readonly totalTime?: TotalTimeRange | null
+}) =>
+  infiniteQueryOptions({
+    queryKey: [
+      "search",
+      "recipes",
+      options.query,
+      options.groupId ?? null,
+      options.totalTime ?? null,
+    ] as const,
+    queryFn: ({ pageParam }) =>
+      api.search.recipes({
+        query: {
+          q: options.query,
+          ...(options.groupId ? { groupId: options.groupId } : {}),
+          ...(options.totalTime ? { totalTime: options.totalTime } : {}),
+          ...(pageParam === null ? {} : { cursor: pageParam }),
+        },
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+    enabled: options.query.trim() !== "",
+  })
+
+/** Live suggestions while typing in search. */
+export const searchSuggestionsQuery = (options: {
+  readonly query: string
+  readonly groupId?: string | null
+  readonly totalTime?: TotalTimeRange | null
+}) =>
+  queryOptions({
+    queryKey: [
+      "search",
+      "suggestions",
+      options.query,
+      options.groupId ?? null,
+      options.totalTime ?? null,
+    ] as const,
+    queryFn: () =>
+      api.search.suggestions({
+        query: {
+          q: options.query,
+          ...(options.groupId ? { groupId: options.groupId } : {}),
+          ...(options.totalTime ? { totalTime: options.totalTime } : {}),
+        },
+      }),
+    enabled: options.query.trim() !== "",
+    staleTime: 15_000,
+  })

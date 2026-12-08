@@ -1,3 +1,4 @@
+import type { TotalTimeRange } from "@recipe-dock/domain/recipe-total-time"
 import { Badge } from "@recipe-dock/ui/components/badge"
 import { Button } from "@recipe-dock/ui/components/button"
 import { Input } from "@recipe-dock/ui/components/input"
@@ -12,6 +13,7 @@ import { EmptyState } from "../../components/empty-state.tsx"
 import { GroupForm } from "../../components/group-form.tsx"
 import { MemberAvatar } from "../../components/member-avatar.tsx"
 import { MemberLink } from "../../components/member-link.tsx"
+import { RecipeSearchToolbar, SearchResultsView } from "../../components/recipe-search.tsx"
 import {
   api,
   type GroupDetail,
@@ -217,8 +219,10 @@ const GroupRecipes = ({
   readonly isAdmin: boolean
 }) => {
   const queryClient = useQueryClient()
+  const [query, setQuery] = useState("")
+  const [totalTime, setTotalTime] = useState<TotalTimeRange | null>(null)
   const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
-    useInfiniteQuery(groupRecipesQuery(groupId))
+    useInfiniteQuery(groupRecipesQuery(groupId, totalTime))
   const [removing, setRemoving] = useState<SharedRecipe | null>(null)
   const remove = useMutation({
     mutationFn: (recipeId: string) => api.groups.removeRecipe({ params: { groupId, recipeId } }),
@@ -232,36 +236,64 @@ const GroupRecipes = ({
 
   return (
     <Section id="group-recipes-heading" title="Recipes">
-      {isPending ? <p className="text-muted-foreground">Opening the recipes...</p> : null}
-      {isError ? (
-        <EmptyState technique="wait" title="The recipes didn't load.">
-          Please try again in a moment.
-        </EmptyState>
-      ) : null}
-      {recipes?.length === 0 ? (
-        <EmptyState technique="bowl" title="Nothing shared here yet.">
-          When you publish a recipe, choose this group under "Who can see it?".
-        </EmptyState>
-      ) : null}
-      {recipes === undefined || recipes.length === 0 ? null : (
-        <ul aria-label="Shared recipes" className="flex flex-col gap-2">
-          {recipes.map((shared) => (
-            <li key={shared.recipe.id}>
-              <RecipeRow shared={shared} isAdmin={isAdmin} onRemove={() => setRemoving(shared)} />
-            </li>
-          ))}
-        </ul>
+      <RecipeSearchToolbar
+        query={query}
+        onQueryChange={setQuery}
+        totalTime={totalTime}
+        onTotalTimeChange={setTotalTime}
+        groupId={groupId}
+      />
+      {query !== "" ? (
+        <SearchResultsView
+          query={query}
+          groupId={groupId}
+          totalTime={totalTime}
+          onClear={() => setQuery("")}
+        />
+      ) : (
+        <>
+          {isPending ? <p className="text-muted-foreground">Opening the recipes...</p> : null}
+          {isError ? (
+            <EmptyState technique="wait" title="The recipes didn't load.">
+              Please try again in a moment.
+            </EmptyState>
+          ) : null}
+          {recipes?.length === 0 ? (
+            totalTime === null ? (
+              <EmptyState technique="bowl" title="Nothing shared here yet.">
+                When you publish a recipe, choose this group under "Who can see it?".
+              </EmptyState>
+            ) : (
+              <EmptyState technique="bowl" title="No group recipes in this time.">
+                Tap the selected chip again to see all recipes shared here.
+              </EmptyState>
+            )
+          ) : null}
+          {recipes === undefined || recipes.length === 0 ? null : (
+            <ul aria-label="Shared recipes" className="flex flex-col gap-2">
+              {recipes.map((shared) => (
+                <li key={shared.recipe.id}>
+                  <RecipeRow
+                    shared={shared}
+                    isAdmin={isAdmin}
+                    onRemove={() => setRemoving(shared)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          {hasNextPage ? (
+            <Button
+              variant="outline"
+              size="lg"
+              className="h-10 self-center px-5"
+              onClick={() => (isFetchingNextPage ? undefined : void fetchNextPage())}
+            >
+              Show more
+            </Button>
+          ) : null}
+        </>
       )}
-      {hasNextPage ? (
-        <Button
-          variant="outline"
-          size="lg"
-          className="h-10 self-center px-5"
-          onClick={() => (isFetchingNextPage ? undefined : void fetchNextPage())}
-        >
-          Show more
-        </Button>
-      ) : null}
       <Confirm
         open={removing !== null}
         title="Remove from the group?"

@@ -32,6 +32,7 @@ import {
   withoutGroups,
 } from "./recipe-access.ts"
 import { suggestedTags } from "./recipe-tags.ts"
+import type { TotalTimeRange } from "./recipe-total-time.ts"
 
 export const PublishCheckResult = Schema.Struct({
   check: Schema.Literals(publishCheckNames),
@@ -577,15 +578,19 @@ export type PublicFeedPage = typeof PublicFeedPage.Type
 export const myRecipes = Effect.fn("myRecipes")(function* (
   member: MemberId,
   cursor: string | null,
+  totalTime: TotalTimeRange | null = null,
 ) {
   const store = yield* RecipeStore
-  return yield* store.listOwnedBy(member, { cursor, limit: MY_RECIPES_PAGE })
+  return yield* store.listOwnedBy(member, { cursor, limit: MY_RECIPES_PAGE, totalTime })
 })
 
 /** The Public Feed: every Published Public Recipe, newest to become Public first. */
-export const publicFeed = Effect.fn("publicFeed")(function* (cursor: string | null) {
+export const publicFeed = Effect.fn("publicFeed")(function* (
+  cursor: string | null,
+  totalTime: TotalTimeRange | null = null,
+) {
   const store = yield* RecipeStore
-  const page = yield* store.listPublic({ cursor, limit: MY_RECIPES_PAGE })
+  const page = yield* store.listPublic({ cursor, limit: MY_RECIPES_PAGE, totalTime })
   const authors = yield* (yield* MemberStore).profiles([
     ...new Set(page.entries.map(({ recipe }) => recipe.ownerId)),
   ])

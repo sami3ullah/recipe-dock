@@ -12,6 +12,7 @@ import type { Comment, CommentId } from "./comment.ts"
 import type { Group, GroupId, GroupSummary, Membership } from "./group.ts"
 import type { GroupLimit } from "./group-limits.ts"
 import type { Recipe, RecipeId, RecipePage, RecipeSummary, Sharing, Tag } from "./recipe.ts"
+import type { TotalTimeRange } from "./recipe-total-time.ts"
 
 /**
  * Who is making this request. Implemented by packages/server with Better Auth
@@ -61,7 +62,11 @@ export class RecipeStore extends Context.Service<
     /** The owner's Recipes, Deleted Recipes left out, most recently edited first. */
     readonly listOwnedBy: (
       ownerId: MemberId,
-      page: { readonly cursor: string | null; readonly limit: number },
+      page: {
+        readonly cursor: string | null
+        readonly limit: number
+        readonly totalTime?: TotalTimeRange | null
+      },
     ) => Effect.Effect<RecipePage>
     /** Every Tag on the owner's own Recipes, Drafts included, each once. */
     readonly tagsUsedBy: (ownerId: MemberId) => Effect.Effect<ReadonlyArray<Tag>>
@@ -72,6 +77,7 @@ export class RecipeStore extends Context.Service<
     readonly listPublic: (page: {
       readonly cursor: string | null
       readonly limit: number
+      readonly totalTime?: TotalTimeRange | null
     }) => Effect.Effect<{
       readonly entries: ReadonlyArray<{
         readonly recipe: RecipeSummary
@@ -105,7 +111,11 @@ export class RecipeStore extends Context.Service<
      */
     readonly listSharedTo: (
       groupId: GroupId,
-      page: { readonly cursor: string | null; readonly limit: number },
+      page: {
+        readonly cursor: string | null
+        readonly limit: number
+        readonly totalTime?: TotalTimeRange | null
+      },
     ) => Effect.Effect<{
       readonly entries: ReadonlyArray<{ readonly recipe: RecipeSummary; readonly sharedAt: number }>
       readonly nextCursor: string | null
@@ -132,6 +142,39 @@ export class RecipeStore extends Context.Service<
     ) => Effect.Effect<
       ReadonlyArray<Pick<Recipe, "id" | "title" | "state"> & { readonly deletedAt: number }>
     >
+    /**
+     * FTS5 search over Published Recipes `member` can see, ranked own > Group
+     * > Public, title matches first within each tier, then newest.
+     */
+    readonly search: (
+      member: MemberId,
+      options: {
+        readonly query: string
+        readonly groupId: GroupId | null
+        readonly totalTime: TotalTimeRange | null
+        readonly cursor: string | null
+        readonly limit: number
+      },
+    ) => Effect.Effect<{
+      readonly recipes: ReadonlyArray<RecipeSummary>
+      readonly totalCount: number
+      readonly nextCursor: string | null
+    }>
+    /** Live suggestions for the search screen and desktop dropdown. */
+    readonly searchSuggestions: (
+      member: MemberId,
+      options: {
+        readonly query: string
+        readonly groupId: GroupId | null
+        readonly totalTime: TotalTimeRange | null
+      },
+    ) => Effect.Effect<{
+      readonly count: number
+      readonly recipes: ReadonlyArray<RecipeSummary>
+      readonly tags: ReadonlyArray<string>
+      readonly ingredients: ReadonlyArray<string>
+      readonly peopleIds: ReadonlyArray<MemberId>
+    }>
   }
 >()("recipe-dock/RecipeStore") {}
 
@@ -168,7 +211,11 @@ export class EngagementStore extends Context.Service<
     /** The Member's Favorites, most recently favorited first, whether or not they can still see them. */
     readonly favoritesOf: (
       member: MemberId,
-      page: { readonly cursor: string | null; readonly limit: number },
+      page: {
+        readonly cursor: string | null
+        readonly limit: number
+        readonly totalTime?: TotalTimeRange | null
+      },
     ) => Effect.Effect<{
       readonly recipeIds: ReadonlyArray<RecipeId>
       readonly nextCursor: string | null

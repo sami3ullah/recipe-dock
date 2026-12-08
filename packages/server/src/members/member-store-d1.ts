@@ -92,6 +92,30 @@ export const MemberStoreD1 = Layer.effect(
               .onConflictDoUpdate({ target: memberProfile.memberId, set })
               .pipe(Effect.orDie)
           }
+          if (changes.displayName !== undefined) {
+            yield* db.$client
+              .batch([
+                db.$client.unsafe(
+                  `delete from recipe_fts where recipe_id in (select id from recipe where owner_id = ?)`,
+                  [id],
+                ),
+                db.$client.unsafe(
+                  `insert into recipe_fts (recipe_id, title, ingredients, tags, author_name)
+                     select
+                       r.id,
+                       r.title,
+                       coalesce((select group_concat(json_extract(value, '$.name'), ' ') from json_each(r.ingredients)), ''),
+                       coalesce((select group_concat(value, ' ') from json_each(r.tags)), ''),
+                       coalesce(mp.display_name, u.name, '')
+                     from recipe r
+                     join user u on u.id = r.owner_id
+                     left join member_profile mp on mp.member_id = r.owner_id
+                     where r.owner_id = ? and r.state = 'published' and r.deleted_at is null`,
+                  [id],
+                ),
+              ])
+              .pipe(Effect.orDie)
+          }
           return yield* profile(id)
         }),
     })

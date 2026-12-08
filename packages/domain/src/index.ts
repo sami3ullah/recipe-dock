@@ -102,6 +102,7 @@ export {
   Tip,
   TipKind,
   TotalTime,
+  TotalTimeFilter,
   Unit,
   Visibility,
   Yield,
@@ -125,7 +126,28 @@ export {
 } from "./recipe-access.ts"
 export { recipeLimits, storageLimits, tipLimits, yieldLimits, yieldNouns } from "./recipe-limits.ts"
 export { normalTag, suggestedTags, tagLimits } from "./recipe-tags.ts"
-export { totalTimeLabel, totalTimePresets } from "./recipe-total-time.ts"
+export {
+  matchesTotalTimeRange,
+  totalTimeChips,
+  totalTimeLabel,
+  totalTimePresets,
+  totalTimeRangeBounds,
+  totalTimeRangeIds,
+  type TotalTimeRange,
+} from "./recipe-total-time.ts"
+export {
+  ftsMatchExpression,
+  ftsTitleMatchExpression,
+  searchTerms,
+  wordPrefixMatches,
+} from "./search-query.ts"
+export {
+  SearchPage,
+  SearchResult,
+  SearchSuggestions,
+  searchRecipes,
+  searchSuggestions,
+} from "./search.ts"
 export { unitLabel, units } from "./recipe-units.ts"
 export {
   Checklist,

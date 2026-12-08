@@ -38,6 +38,8 @@ import {
   resetInvite,
   restoreRecipe,
   saveRecipe,
+  searchRecipes,
+  searchSuggestions,
   tagSuggestions,
   unpublishRecipe,
   updateGroup,
@@ -112,9 +114,11 @@ const RecipesHandlers = HttpApiBuilder.group(
     const asMember = yield* memberRunner
     return handlers
       .handle("myRecipes", ({ query }) =>
-        asMember((member) => myRecipes(member, query.cursor ?? null)),
+        asMember((member) => myRecipes(member, query.cursor ?? null, query.totalTime ?? null)),
       )
-      .handle("publicFeed", ({ query }) => asMember(() => publicFeed(query.cursor ?? null)))
+      .handle("publicFeed", ({ query }) =>
+        asMember(() => publicFeed(query.cursor ?? null, query.totalTime ?? null)),
+      )
       .handle("linkable", ({ query }) =>
         asMember((member) => linkableRecipes(member, query.q ?? "", query.cursor ?? null)),
       )
@@ -197,7 +201,9 @@ const GroupsHandlers = HttpApiBuilder.group(
       .handle("create", ({ payload }) => asMember((member) => createGroup(member, payload)))
       .handle("get", ({ params }) => asMember((member) => viewGroup(member, params.groupId)))
       .handle("recipes", ({ params, query }) =>
-        asMember((member) => groupRecipes(member, params.groupId, query.cursor ?? null)),
+        asMember((member) =>
+          groupRecipes(member, params.groupId, query.cursor ?? null, query.totalTime ?? null),
+        ),
       )
       .handle("update", ({ params, payload }) =>
         asMember((member) => updateGroup(member, params.groupId, payload)),
@@ -259,12 +265,41 @@ const PublicHandlers = HttpApiBuilder.group(
   }),
 )
 
+const SearchHandlers = HttpApiBuilder.group(
+  Api,
+  "search",
+  Effect.fn(function* (handlers) {
+    const asMember = yield* memberRunner
+    return handlers
+      .handle("recipes", ({ query }) =>
+        asMember((member) =>
+          searchRecipes(member, {
+            query: query.q ?? "",
+            groupId: query.groupId ?? null,
+            totalTime: query.totalTime ?? null,
+            cursor: query.cursor ?? null,
+          }),
+        ),
+      )
+      .handle("suggestions", ({ query }) =>
+        asMember((member) =>
+          searchSuggestions(member, {
+            query: query.q ?? "",
+            groupId: query.groupId ?? null,
+            totalTime: query.totalTime ?? null,
+          }),
+        ),
+      )
+  }),
+)
+
 /** The whole `/api/*` HttpApi, still needing its ports. */
 export const ApiLive = HttpApiBuilder.layer(Api).pipe(
   Layer.provide([
     SystemHandlers,
     MembersHandlers,
     RecipesHandlers,
+    SearchHandlers,
     PhotosHandlers,
     EngagementHandlers,
     GroupsHandlers,

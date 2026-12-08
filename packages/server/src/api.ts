@@ -60,10 +60,13 @@ import {
   RecipeNotAvailable,
   RecipePage,
   RecentlyDeleted,
+  SearchPage,
+  SearchSuggestions,
   SharedRecipePage,
   sharingProblem,
   StaleRecipe,
   TagSuggestions,
+  TotalTimeFilter,
   Visibility,
 } from "@recipe-dock/domain"
 
@@ -120,13 +123,19 @@ const recipeParams = { recipeId: RecipeId }
 export class RecipesGroup extends HttpApiGroup.make("recipes")
   .add(
     HttpApiEndpoint.get("myRecipes", "/me/recipes", {
-      query: { cursor: Schema.optional(Schema.String) },
+      query: {
+        cursor: Schema.optional(Schema.String),
+        totalTime: Schema.optional(TotalTimeFilter),
+      },
       success: RecipePage,
     }),
   )
   .add(
     HttpApiEndpoint.get("publicFeed", "/public-feed", {
-      query: { cursor: Schema.optional(Schema.String) },
+      query: {
+        cursor: Schema.optional(Schema.String),
+        totalTime: Schema.optional(TotalTimeFilter),
+      },
       success: PublicFeedPage,
     }),
   )
@@ -279,7 +288,10 @@ export class GroupsGroup extends HttpApiGroup.make("groups")
   .add(
     HttpApiEndpoint.get("recipes", "/groups/:groupId/recipes", {
       params: groupParams,
-      query: { cursor: Schema.optional(Schema.String) },
+      query: {
+        cursor: Schema.optional(Schema.String),
+        totalTime: Schema.optional(TotalTimeFilter),
+      },
       success: SharedRecipePage,
       error: GroupNotAvailableError,
     }),
@@ -400,7 +412,10 @@ export class EngagementGroup extends HttpApiGroup.make("engagement")
   )
   .add(
     HttpApiEndpoint.get("myFavorites", "/me/favorites", {
-      query: { cursor: Schema.optional(Schema.String) },
+      query: {
+        cursor: Schema.optional(Schema.String),
+        totalTime: Schema.optional(TotalTimeFilter),
+      },
       success: RecipePage,
     }),
   )
@@ -464,10 +479,41 @@ export class PublicGroup extends HttpApiGroup.make("public").add(
   }),
 ) {}
 
+/**
+ * Search over Published Recipes the Member can see, with optional Group scope
+ * and Total Time chip filter, plus live suggestions.
+ */
+export class SearchGroup extends HttpApiGroup.make("search")
+  .add(
+    HttpApiEndpoint.get("recipes", "/search", {
+      query: {
+        q: Schema.optional(Schema.String),
+        groupId: Schema.optional(GroupId),
+        totalTime: Schema.optional(TotalTimeFilter),
+        cursor: Schema.optional(Schema.String),
+      },
+      success: SearchPage,
+      error: GroupNotAvailableError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("suggestions", "/search/suggestions", {
+      query: {
+        q: Schema.optional(Schema.String),
+        groupId: Schema.optional(GroupId),
+        totalTime: Schema.optional(TotalTimeFilter),
+      },
+      success: SearchSuggestions,
+      error: GroupNotAvailableError,
+    }),
+  )
+  .middleware(Authentication) {}
+
 export class Api extends HttpApi.make("recipe-dock")
   .add(SystemGroup)
   .add(MembersGroup)
   .add(RecipesGroup)
+  .add(SearchGroup)
   .add(PhotosGroup)
   .add(GroupsGroup)
   .add(InvitesGroup)

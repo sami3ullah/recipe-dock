@@ -23,6 +23,7 @@ import { GroupStore, MemberStore, now, RecipeStore } from "./ports.ts"
 import type { Recipe, RecipeId } from "./recipe.ts"
 import { RecipeSummary } from "./recipe.ts"
 import { withoutGroups } from "./recipe-access.ts"
+import type { TotalTimeRange } from "./recipe-total-time.ts"
 
 const GROUP_PAGE = 50
 
@@ -161,9 +162,14 @@ export const groupRecipes = Effect.fn("groupRecipes")(function* (
   member: MemberId,
   id: GroupId,
   cursor: string | null,
+  totalTime: TotalTimeRange | null = null,
 ) {
   yield* memberGroup(member, id)
-  const page = yield* (yield* RecipeStore).listSharedTo(id, { cursor, limit: GROUP_PAGE })
+  const page = yield* (yield* RecipeStore).listSharedTo(id, {
+    cursor,
+    limit: GROUP_PAGE,
+    totalTime,
+  })
   const authors = yield* (yield* MemberStore).profiles([
     ...new Set(page.entries.map(({ recipe }) => recipe.ownerId)),
   ])

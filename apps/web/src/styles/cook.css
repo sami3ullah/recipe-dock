@@ -1,0 +1,38 @@
+/* Cook Mode animations: animated Ingredient tick and circle reveal.
+ * All motion stops under prefers-reduced-motion. */
+
+@keyframes rd-tick-pop {
+  0% {
+    transform: scale(0.75);
+  }
+  55% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes rd-circle-reveal {
+  0% {
+    clip-path: circle(0% at var(--cook-rx, 50%) var(--cook-ry, 50%));
+  }
+  100% {
+    clip-path: circle(150% at var(--cook-rx, 50%) var(--cook-ry, 50%));
+  }
+}
+
+.rd-tick-checked {
+  animation: rd-tick-pop 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rd-cook-reveal {
+  animation: rd-circle-reveal 480ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rd-tick-checked,
+  .rd-cook-reveal {
+    animation: none !important;
+  }
+}

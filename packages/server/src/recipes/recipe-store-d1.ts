@@ -177,14 +177,14 @@ const searchScopeClause = (
         sql: ` and exists (select 1 from group_recipe gr where gr.recipe_id = r.id and gr.group_id = ?)
           and (r.owner_id = ? or (r.moderator_hidden_at is null and not exists (
             select 1 from member_profile mp_susp
-            where mp_susp.member_id = r.owner_id and mp_susp.suspended_at is not null
+            where mp_susp.member_id = r.owner_id and (mp_susp.suspended_at is not null or mp_susp.deletion_scheduled_at is not null)
           )))`,
         params: [groupId, member],
       }
     : {
         sql: ` and (r.owner_id = ? or (r.moderator_hidden_at is null and not exists (
           select 1 from member_profile mp_susp
-          where mp_susp.member_id = r.owner_id and mp_susp.suspended_at is not null
+          where mp_susp.member_id = r.owner_id and (mp_susp.suspended_at is not null or mp_susp.deletion_scheduled_at is not null)
         ) and (r.visibility = 'public' or (r.visibility = 'group' and exists (
           select 1 from group_recipe gr
           join group_member gm on gm.group_id = gr.group_id
@@ -259,8 +259,8 @@ const syncFtsSql = [
      where r.id = ? and r.state = 'published' and r.deleted_at is null`,
 ] as const
 
-/** True when the Recipe's owner is not suspended. */
-const ownerNotSuspended = sql`NOT EXISTS (SELECT 1 FROM member_profile WHERE member_profile.member_id = ${table.ownerId} AND member_profile.suspended_at IS NOT NULL)`
+/** True when the Recipe's owner is neither suspended nor pending Account Deletion. */
+const ownerNotSuspended = sql`NOT EXISTS (SELECT 1 FROM member_profile WHERE member_profile.member_id = ${table.ownerId} AND (member_profile.suspended_at IS NOT NULL OR member_profile.deletion_scheduled_at IS NOT NULL))`
 
 export const RecipeStoreD1 = Layer.effect(
   RecipeStore,
@@ -371,6 +371,17 @@ export const RecipeStoreD1 = Layer.effect(
           and(eq(table.ownerId, ownerId), isNull(table.deletedAt), totalTimeWhere(totalTime)),
           page,
         ),
+
+      listAllOwnedBy: (ownerId: MemberId) =>
+        db
+          .select()
+          .from(table)
+          .where(eq(table.ownerId, ownerId))
+          .orderBy(desc(table.updatedAt), desc(table.id))
+          .pipe(
+            Effect.orDie,
+            Effect.map((rows) => rows.map(fromRow)),
+          ),
 
       listPublic: ({ cursor, limit, totalTime }) => {
         const after = decodeCursor(cursor)

@@ -20,6 +20,7 @@ export const notificationKinds = [
   "comment_hidden",
   "comment_restored",
   "import_done",
+  "data_export_ready",
 ] as const
 
 export type NotificationKind = (typeof notificationKinds)[number]
@@ -82,6 +83,8 @@ export const formatNotification = (notification: FormattableNotification): strin
       return notification.targetTitle !== null && notification.targetTitle.trim() !== ""
         ? `Your imported recipe "${notification.targetTitle}" is ready to check`
         : "Your imported recipe is ready to check"
+    case "data_export_ready":
+      return "Your data export is ready to download (expires in 7 days)"
     default:
       return `${actor} updated ${title}`
   }

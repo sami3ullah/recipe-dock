@@ -180,6 +180,17 @@ export const ImportStoreD1 = Layer.effect(
             Effect.map((rows) => rows.map(fromOriginalRow)),
             Effect.orDie,
           ),
+
+      listOriginalsByOwner: (ownerId) =>
+        db
+          .select()
+          .from(originalTable)
+          .where(eq(originalTable.ownerId, ownerId))
+          .orderBy(desc(originalTable.createdAt))
+          .pipe(
+            Effect.map((rows) => rows.map(fromOriginalRow)),
+            Effect.orDie,
+          ),
     })
   }),
 )

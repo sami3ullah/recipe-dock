@@ -1,7 +1,11 @@
 export { Country } from "./country.ts"
 export { countryCodes } from "./country-codes.ts"
 export {
+  AccountDeletionScheduled,
+  AccountPendingDeletion,
   AccountSuspended,
+  DeleteAccountRequest,
+  DeleteConfirmationMismatch,
   DisplayName,
   type MemberAccountState,
   MemberId,
@@ -11,8 +15,10 @@ export {
   ProfileChanges,
 } from "./member.ts"
 export {
+  accountPurgeBatch,
   budgetImportResumeBatch,
   dailyCleanup,
+  exportPurgeBatch,
   notificationPurgeBatch,
   originalPurgeBatch,
   recipePurgeBatch,
@@ -58,6 +64,8 @@ export {
   AiReader,
   type AiReadInput,
   AuthSession,
+  DataExportQueue,
+  DataExportStore,
   GroupStore,
   ImportQueue,
   ImportStore,
@@ -80,6 +88,7 @@ export {
 export {
   confirmCoverPhoto,
   ConfirmedPhoto,
+  coverPhotoKey,
   CoverUpload,
   CoverUploadRequest,
   PhotoCopy,
@@ -343,3 +352,34 @@ export {
   typeItMyself,
   viewOriginal,
 } from "./imports.ts"
+export {
+  accountDeletionGraceDays,
+  accountEraseAt,
+  accountErasureDueBefore,
+  matchesDeleteConfirmation,
+} from "./account-limits.ts"
+export { purgeExpiredAccounts, requestAccountDeletion, restoreAccount } from "./account.ts"
+export {
+  dataExportExpiryDays,
+  dataExportRateLimitHours,
+  exportExpiresAt,
+  exportNextAllowedAt,
+} from "./data-export-limits.ts"
+export {
+  DataExport,
+  DataExportId,
+  DataExportStatus,
+  DataExportView,
+  ExportNotAvailable,
+  ExportRateLimited,
+} from "./data-export.ts"
+export {
+  dataExportDownloadUrl,
+  dataExportKey,
+  downloadDataExport,
+  listDataExports,
+  processDataExport,
+  purgeExpiredExports,
+  requestDataExport,
+} from "./data-exports.ts"
+export { buildZip, readZipEntries, type ZipEntry } from "./zip.ts"

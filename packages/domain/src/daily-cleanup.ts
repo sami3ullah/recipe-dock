@@ -14,14 +14,21 @@
  */
 import { Effect } from "effect"
 
+import { purgeExpiredAccounts } from "./account.ts"
+import { purgeExpiredExports } from "./data-exports.ts"
 import { purgeOrphanedOriginals, resumeDueBudgetImports } from "./imports.ts"
 import { purgeExpiredNotifications } from "./notifications.ts"
 import type {
+  DataExportStore,
+  EngagementStore,
+  GroupStore,
   ImportQueue,
   ImportStore,
+  MemberStore,
   NotificationStore,
   PhotoStore,
   RecipeStore,
+  ReportStore,
   TeaserCache,
 } from "./ports.ts"
 import { purgeExpiredRecipes } from "./recipes.ts"
@@ -38,10 +45,26 @@ export const originalPurgeBatch = 100
 /** Waiting-for-budget Imports resumed per run. */
 export const budgetImportResumeBatch = 100
 
+/** Expired Data Export ZIPs purged per run. */
+export const exportPurgeBatch = 100
+
+/** Expired Account Deletions / suspensions erased per run. */
+export const accountPurgeBatch = 20
+
 type CleanupTask = Effect.Effect<
   number,
   never,
-  PhotoStore | RecipeStore | NotificationStore | TeaserCache | ImportStore | ImportQueue
+  | PhotoStore
+  | RecipeStore
+  | NotificationStore
+  | TeaserCache
+  | ImportStore
+  | ImportQueue
+  | DataExportStore
+  | MemberStore
+  | EngagementStore
+  | GroupStore
+  | ReportStore
 >
 
 const tasks: Readonly<Record<string, CleanupTask>> = {
@@ -49,6 +72,8 @@ const tasks: Readonly<Record<string, CleanupTask>> = {
   notifications: purgeExpiredNotifications(notificationPurgeBatch),
   orphanedOriginals: purgeOrphanedOriginals(originalPurgeBatch),
   budgetImports: resumeDueBudgetImports(budgetImportResumeBatch),
+  expiredExports: purgeExpiredExports(exportPurgeBatch),
+  expiredAccounts: purgeExpiredAccounts(accountPurgeBatch),
 }
 
 /** Runs every cleanup task, logging how many items each erased or why it failed. */

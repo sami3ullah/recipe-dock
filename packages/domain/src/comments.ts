@@ -54,29 +54,34 @@ const threadOf = Effect.fn(function* (
   all: ReadonlyArray<Comment>,
 ) {
   const members = yield* MemberStore
+  const allAuthorIds = [...new Set(all.flatMap((c) => (c.authorId === null ? [] : [c.authorId])))]
+  const hiddenAuthors = new Set(yield* members.hiddenMemberIds(allAuthorIds))
+  const isAuthorHidden = (comment: Comment) =>
+    comment.authorId !== null && comment.authorId !== viewer && hiddenAuthors.has(comment.authorId)
+  const isInvisible = (comment: Comment) => isGone(comment) || isAuthorHidden(comment)
+
   const repliesTo = new Map<CommentId, Array<Comment>>()
   for (const comment of all) {
     if (comment.parentId === null) continue
     if (isDeleted(comment)) continue
-    if (isHidden(comment) && comment.authorId !== viewer) continue
+    if ((isHidden(comment) || isAuthorHidden(comment)) && comment.authorId !== viewer) continue
     repliesTo.set(comment.parentId, [...(repliesTo.get(comment.parentId) ?? []), comment])
   }
   const shown = all.filter(
     (comment) =>
       comment.parentId === null &&
-      (!isGone(comment) ||
+      (!isInvisible(comment) ||
         (repliesTo.get(comment.id)?.length ?? 0) > 0 ||
         (isHidden(comment) && comment.authorId === viewer)),
   )
-  const authorIds = new Set(
+  const authorIds = new Set<MemberId>(
     shown.flatMap((comment) => [
-      ...(isGone(comment) ? [] : [comment.authorId]),
+      ...(isInvisible(comment) || comment.authorId === null ? [] : [comment.authorId]),
       ...(repliesTo.get(comment.id) ?? []).flatMap((reply) =>
-        isGone(reply) ? [] : [reply.authorId],
+        isInvisible(reply) || reply.authorId === null ? [] : [reply.authorId],
       ),
     ]),
   )
-  // Every author exists: a Member's Comments go with their account.
   const profiles = new Map<MemberId, MemberProfile>()
   yield* Effect.forEach(
     authorIds,
@@ -94,7 +99,7 @@ const threadOf = Effect.fn(function* (
     recipe.moderatorHiddenAt === null
 
   const view = (comment: Comment): CommentReplyView =>
-    isGone(comment)
+    isInvisible(comment)
       ? {
           id: comment.id,
           author: null,
@@ -110,7 +115,7 @@ const threadOf = Effect.fn(function* (
         }
       : {
           id: comment.id,
-          author: profiles.get(comment.authorId) ?? null,
+          author: comment.authorId === null ? null : (profiles.get(comment.authorId) ?? null),
           text: comment.text,
           edited: comment.editedAt !== null,
           deleted: false,

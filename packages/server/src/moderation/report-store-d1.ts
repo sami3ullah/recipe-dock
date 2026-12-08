@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm"
+import { and, desc, eq, ne, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
 import { Report, ReportStore } from "@recipe-dock/domain"
@@ -88,6 +88,12 @@ export const ReportStoreD1 = Layer.effect(
             resolutionReason: row.resolutionReason,
           })
           .where(eq(table.id, row.id))
+          .pipe(Effect.orDie, Effect.asVoid),
+
+      deleteClosedByReporter: (reporterId) =>
+        db
+          .delete(table)
+          .where(and(eq(table.reporterId, reporterId), ne(table.status, "open")))
           .pipe(Effect.orDie, Effect.asVoid),
     })
   }),

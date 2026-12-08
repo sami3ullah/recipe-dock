@@ -31,7 +31,8 @@ const Millis = Schema.Int
 export const Comment = Schema.Struct({
   id: CommentId,
   recipeId: RecipeId,
-  authorId: MemberId,
+  /** Null when the author's account was erased and this Comment stayed as a placeholder for replies. */
+  authorId: Schema.NullOr(MemberId),
   /** The top-level Comment this replies to. Replies are one level deep. */
   parentId: Schema.NullOr(CommentId),
   text: Schema.String,

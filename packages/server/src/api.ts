@@ -13,6 +13,8 @@ import {
 } from "effect/http-api"
 
 import {
+  AccountDeletionScheduled,
+  AccountPendingDeletion,
   AccountSuspended,
   AlreadyReported,
   CannotChangeComment,
@@ -30,7 +32,13 @@ import {
   CoverUpload,
   CoverUploadRequest,
   CreateImportRequest,
+  DataExportId,
+  DataExportView,
+  DeleteAccountRequest,
+  DeleteConfirmationMismatch,
   Engagement,
+  ExportNotAvailable,
+  ExportRateLimited,
   GroupChanges,
   GroupDetail,
   GroupId,
@@ -105,11 +113,30 @@ export class CurrentMember extends Context.Service<CurrentMember, MemberId>()(
 
 export const NotSignedInError = NotSignedIn.pipe(HttpApiSchema.status(401))
 export const AccountSuspendedError = AccountSuspended.pipe(HttpApiSchema.status(403))
+export const AccountPendingDeletionError = AccountPendingDeletion.pipe(HttpApiSchema.status(403))
 
 export class Authentication extends HttpApiMiddleware.Service<
   Authentication,
   { provides: CurrentMember }
->()("recipe-dock/Authentication", { error: [NotSignedInError, AccountSuspendedError] }) {}
+>()("recipe-dock/Authentication", {
+  error: [NotSignedInError, AccountSuspendedError, AccountPendingDeletionError],
+}) {}
+
+/** Allows suspended Members so they can still use "Download my data" (#50). */
+export class AuthenticationAllowSuspended extends HttpApiMiddleware.Service<
+  AuthenticationAllowSuspended,
+  { provides: CurrentMember }
+>()("recipe-dock/AuthenticationAllowSuspended", {
+  error: [NotSignedInError, AccountPendingDeletionError],
+}) {}
+
+/** Allows Members in the 30-day Account Deletion grace period to restore their account. */
+export class AuthenticationAllowPendingDeletion extends HttpApiMiddleware.Service<
+  AuthenticationAllowPendingDeletion,
+  { provides: CurrentMember }
+>()("recipe-dock/AuthenticationAllowPendingDeletion", {
+  error: [NotSignedInError, AccountSuspendedError],
+}) {}
 
 export class SystemGroup extends HttpApiGroup.make("system").add(
   HttpApiEndpoint.get("health", "/health", {
@@ -118,11 +145,21 @@ export class SystemGroup extends HttpApiGroup.make("system").add(
 ) {}
 
 export const MemberNotFoundError = MemberNotFound.pipe(HttpApiSchema.status(404))
+export const DeleteConfirmationMismatchError = DeleteConfirmationMismatch.pipe(
+  HttpApiSchema.status(422),
+)
 
 export class MembersGroup extends HttpApiGroup.make("members")
   .add(HttpApiEndpoint.get("me", "/me", { success: MemberProfile }))
   .add(
     HttpApiEndpoint.patch("updateMe", "/me", { payload: ProfileChanges, success: MemberProfile }),
+  )
+  .add(
+    HttpApiEndpoint.post("deleteAccount", "/me/delete-account", {
+      payload: DeleteAccountRequest,
+      success: AccountDeletionScheduled,
+      error: DeleteConfirmationMismatchError,
+    }),
   )
   .add(
     HttpApiEndpoint.get("profile", "/members/:memberId", {
@@ -753,6 +790,39 @@ export class ImportsGroup extends HttpApiGroup.make("imports")
   )
   .middleware(Authentication) {}
 
+export const ExportRateLimitedError = ExportRateLimited.pipe(HttpApiSchema.status(429))
+export const ExportNotAvailableError = ExportNotAvailable.pipe(HttpApiSchema.status(404))
+
+export class DataExportsGroup extends HttpApiGroup.make("dataExports")
+  .add(
+    HttpApiEndpoint.post("request", "/me/data-exports", {
+      success: DataExportView,
+      error: ExportRateLimitedError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("list", "/me/data-exports", {
+      success: Schema.Array(DataExportView),
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("download", "/me/data-exports/:exportId/download", {
+      params: { exportId: DataExportId },
+      success: Schema.Void,
+      error: ExportNotAvailableError,
+    }),
+  )
+  .middleware(AuthenticationAllowSuspended) {}
+
+export class AccountRestoreGroup extends HttpApiGroup.make("accountRestore")
+  .add(
+    HttpApiEndpoint.post("restore", "/me/restore-account", {
+      success: MemberProfile,
+      error: MemberNotFoundError,
+    }),
+  )
+  .middleware(AuthenticationAllowPendingDeletion) {}
+
 export class Api extends HttpApi.make("recipe-dock")
   .add(SystemGroup)
   .add(MembersGroup)
@@ -766,4 +836,6 @@ export class Api extends HttpApi.make("recipe-dock")
   .add(NotificationsGroup)
   .add(ModerationGroup)
   .add(ImportsGroup)
+  .add(DataExportsGroup)
+  .add(AccountRestoreGroup)
   .prefix("/api") {}

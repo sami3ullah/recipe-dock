@@ -185,6 +185,16 @@ export const NotificationsProvider = ({ children }: { readonly children: ReactNo
           .then(() => queryClient.invalidateQueries({ queryKey: notificationsQuery.queryKey }))
       }
 
+      if (item.kind === "data_export_ready") {
+        if (item.exportId !== null && item.exportId !== undefined) {
+          window.location.assign(
+            `/api/me/data-exports/${encodeURIComponent(item.exportId)}/download`,
+          )
+        } else {
+          void navigate({ to: "/settings" })
+        }
+        return
+      }
       if (item.kind === "import_done") {
         if (item.recipeId !== null) {
           void navigate({

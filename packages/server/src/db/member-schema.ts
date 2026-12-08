@@ -22,4 +22,6 @@ export const memberProfile = sqliteTable("member_profile", {
   /** Set while the Member's account is suspended. */
   suspendedAt: integer("suspended_at"),
   suspensionReason: text("suspension_reason"),
+  /** Set while the Member's account is in the 30-day Account Deletion grace period. */
+  deletionScheduledAt: integer("deletion_scheduled_at"),
 })

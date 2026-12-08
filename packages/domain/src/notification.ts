@@ -8,6 +8,7 @@ import { Duration } from "effect"
 import * as Schema from "effect/Schema"
 
 import { CommentId } from "./comment.ts"
+import { DataExportId } from "./data-export.ts"
 import { GroupId } from "./group.ts"
 import { MemberId, MemberProfile } from "./member.ts"
 import { formatNotification, notificationKinds, unreadBadgeLabel } from "./notification-format.ts"
@@ -35,6 +36,7 @@ export const Notification = Schema.Struct({
   recipeId: Schema.NullOr(RecipeId),
   commentId: Schema.NullOr(CommentId),
   groupId: Schema.NullOr(GroupId),
+  exportId: Schema.optionalKey(Schema.NullOr(DataExportId)),
   targetTitle: Schema.NullOr(Schema.String),
   groupName: Schema.NullOr(Schema.String),
   readAt: Schema.NullOr(Schema.Int),
@@ -52,6 +54,7 @@ export const NotificationView = Schema.Struct({
   recipeId: Schema.NullOr(RecipeId),
   commentId: Schema.NullOr(CommentId),
   groupId: Schema.NullOr(GroupId),
+  exportId: Schema.optionalKey(Schema.NullOr(DataExportId)),
   targetTitle: Schema.NullOr(Schema.String),
   groupName: Schema.NullOr(Schema.String),
   read: Schema.Boolean,

@@ -82,6 +82,33 @@ export const suspendedOf = (error: unknown): AccountSuspendedInfo | undefined =>
   }
 }
 
+export interface AccountPendingDeletionInfo {
+  readonly deletionScheduledAt: number
+  readonly eraseAt: number
+}
+
+/** Returns deletion details when the server answered 403 AccountPendingDeletion, else undefined. */
+export const pendingDeletionOf = (error: unknown): AccountPendingDeletionInfo | undefined => {
+  if (!(error instanceof ApiError) || error.status !== 403) return undefined
+  const { body } = error
+  if (
+    typeof body !== "object" ||
+    body === null ||
+    !("_tag" in body) ||
+    body["_tag"] !== "AccountPendingDeletion" ||
+    !("deletionScheduledAt" in body) ||
+    typeof body["deletionScheduledAt"] !== "number" ||
+    !("eraseAt" in body) ||
+    typeof body["eraseAt"] !== "number"
+  ) {
+    return undefined
+  }
+  return {
+    deletionScheduledAt: body["deletionScheduledAt"],
+    eraseAt: body["eraseAt"],
+  }
+}
+
 type Failure<G extends string, E extends string> = Wire<Endpoint<G, E>["~Error"]>
 
 /** The error body when `error` is the endpoint's tagged failure `tag`, else undefined. */
@@ -137,7 +164,15 @@ export const api = {
   members: {
     me: route<"members", "me">("GET", "/api/me"),
     updateMe: route<"members", "updateMe">("PATCH", "/api/me"),
+    deleteAccount: route<"members", "deleteAccount">("POST", "/api/me/delete-account"),
     profile: route<"members", "profile">("GET", "/api/members/:memberId"),
+  },
+  dataExports: {
+    request: route<"dataExports", "request">("POST", "/api/me/data-exports"),
+    list: route<"dataExports", "list">("GET", "/api/me/data-exports"),
+  },
+  accountRestore: {
+    restore: route<"accountRestore", "restore">("POST", "/api/me/restore-account"),
   },
   recipes: {
     myRecipes: route<"recipes", "myRecipes">("GET", "/api/me/recipes"),
@@ -552,3 +587,11 @@ export const originalQuery = (originalId: string) =>
 /** One photo from an owner-only Original. */
 export const originalPhotoUrl = (originalId: string, photoId: string) =>
   `/api/originals/${encodeURIComponent(originalId)}/photos/${encodeURIComponent(photoId)}`
+
+export type DataExportView = Success<"dataExports", "list">[number]
+
+/** The Member's Data Export requests, newest first. Works for suspended Members too. */
+export const dataExportsQuery = queryOptions({
+  queryKey: ["me", "data-exports"] as const,
+  queryFn: () => api.dataExports.list(),
+})

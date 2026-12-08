@@ -44,11 +44,43 @@ export class AccountSuspended extends Schema.TaggedError<AccountSuspended>()("Ac
   removeAt: Schema.Int,
 }) {}
 
-/** Private moderation state of a Member; never included in `MemberProfile`. */
+/**
+ * The Member started Account Deletion and is within the 30-day grace period.
+ * Signing in offers "Restore it?", bringing everything back except Group Admin roles.
+ */
+export class AccountPendingDeletion extends Schema.TaggedError<AccountPendingDeletion>()(
+  "AccountPendingDeletion",
+  {
+    deletionScheduledAt: Schema.Int,
+    eraseAt: Schema.Int,
+  },
+) {}
+
+/** Account Deletion requires typing "delete" to confirm. */
+export class DeleteConfirmationMismatch extends Schema.TaggedError<DeleteConfirmationMismatch>()(
+  "DeleteConfirmationMismatch",
+  {},
+) {}
+
+/** Confirmation payload for starting Account Deletion. */
+export const DeleteAccountRequest = Schema.Struct({
+  confirmation: Schema.String,
+})
+export type DeleteAccountRequest = typeof DeleteAccountRequest.Type
+
+/** Response when Account Deletion is scheduled. */
+export const AccountDeletionScheduled = Schema.Struct({
+  deletionScheduledAt: Schema.Int,
+  eraseAt: Schema.Int,
+})
+export type AccountDeletionScheduled = typeof AccountDeletionScheduled.Type
+
+/** Private moderation and deletion state of a Member; never included in `MemberProfile`. */
 export interface MemberAccountState {
   readonly isModerator: boolean
   readonly suspendedAt: number | null
   readonly suspensionReason: string | null
+  readonly deletionScheduledAt: number | null
 }
 
 export class MemberNotFound extends Schema.TaggedError<MemberNotFound>()("MemberNotFound", {

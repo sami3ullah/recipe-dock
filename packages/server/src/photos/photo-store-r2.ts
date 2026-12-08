@@ -97,6 +97,11 @@ export const PhotoStoreR2 = (bucket: R2Bucket, s3Json: string) => {
             ),
           ),
 
+        put: (key, body, contentType) =>
+          Effect.promise(() => bucket.put(key, body, { httpMetadata: { contentType } })).pipe(
+            Effect.asVoid,
+          ),
+
         remove: (keys) =>
           keys.length === 0 ? Effect.void : Effect.promise(() => bucket.delete([...keys])),
 

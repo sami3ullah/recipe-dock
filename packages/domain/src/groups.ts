@@ -75,9 +75,15 @@ const adminGroup = Effect.fn(function* (member: MemberId, id: GroupId) {
   return found
 })
 
-/** The Group as its members see it. */
+/** The Group as its members see it. Hidden Members (suspended or pending deletion) stay out of sight. */
 const detailOf = Effect.fn(function* (group: Group, members: ReadonlyArray<Membership>) {
-  const profiles = yield* (yield* MemberStore).profiles(members.map(({ memberId }) => memberId))
+  const memberStore = yield* MemberStore
+  const memberIds = members.map(({ memberId }) => memberId)
+  const [profiles, hidden] = yield* Effect.all([
+    memberStore.profiles(memberIds),
+    memberStore.hiddenMemberIds(memberIds),
+  ])
+  const hiddenSet = new Set(hidden)
   const byId = new Map(profiles.map((profile) => [profile.id, profile]))
   return {
     id: group.id,
@@ -86,6 +92,7 @@ const detailOf = Effect.fn(function* (group: Group, members: ReadonlyArray<Membe
     adminId: group.adminId,
     inviteToken: group.inviteToken,
     members: members.flatMap(({ memberId, joinedAt }) => {
+      if (hiddenSet.has(memberId)) return []
       const member = byId.get(memberId)
       return member === undefined ? [] : [{ member, joinedAt }]
     }),

@@ -46,5 +46,12 @@ export const recipe = sqliteTable(
     index("recipe_owner_updated_idx").on(table.ownerId, table.updatedAt, table.id),
     index("recipe_owner_published_idx").on(table.ownerId, table.lastPublishedAt),
     index("recipe_deleted_idx").on(table.deletedAt),
+    index("recipe_public_feed_idx").on(
+      table.state,
+      table.visibility,
+      table.deletedAt,
+      table.firstPublicAt,
+      table.id,
+    ),
   ],
 )

@@ -2,7 +2,13 @@ import { Effect, Layer } from "effect"
 import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 
-import type { GroupStore, MemberId, PhotoStore, RecipeStore } from "@recipe-dock/domain"
+import type {
+  GroupStore,
+  MemberId,
+  PhotoStore,
+  RecipeStore,
+  TeaserCache,
+} from "@recipe-dock/domain"
 import {
   AuthSession,
   confirmCoverPhoto,
@@ -22,6 +28,8 @@ import {
   myGroups,
   myRecipes,
   now,
+  publicCoverPhotoFile,
+  publicFeed,
   publishRecipe,
   recentlyDeleted,
   removeGroupRecipe,
@@ -85,7 +93,7 @@ const MembersHandlers = HttpApiBuilder.group(
 )
 
 /** The stores the use cases read from context. */
-type Stores = RecipeStore | MemberStore | GroupStore | PhotoStore
+type Stores = RecipeStore | MemberStore | GroupStore | PhotoStore | TeaserCache
 
 /**
  * Captures the stores once, so a handler can run a use case as the signed-in
@@ -106,6 +114,7 @@ const RecipesHandlers = HttpApiBuilder.group(
       .handle("myRecipes", ({ query }) =>
         asMember((member) => myRecipes(member, query.cursor ?? null)),
       )
+      .handle("publicFeed", ({ query }) => asMember(() => publicFeed(query.cursor ?? null)))
       .handle("linkable", ({ query }) =>
         asMember((member) => linkableRecipes(member, query.q ?? "", query.cursor ?? null)),
       )
@@ -224,6 +233,32 @@ const InvitesHandlers = HttpApiBuilder.group(
   }),
 )
 
+const PublicHandlers = HttpApiBuilder.group(
+  Api,
+  "public",
+  Effect.fn(function* (handlers) {
+    const ports = yield* Effect.context<Stores>()
+    return handlers.handle("coverPhoto", ({ params }) =>
+      Effect.provideContext(
+        publicCoverPhotoFile(params.recipeId, params.photoId, params.copy),
+        ports,
+      ).pipe(
+        Effect.map((file) =>
+          HttpServerResponse.fromWeb(
+            new Response(file.body, {
+              headers: {
+                "content-type": file.contentType,
+                "content-length": String(file.size),
+                "cache-control": "public, max-age=0, must-revalidate, s-maxage=3600",
+              },
+            }),
+          ),
+        ),
+      ),
+    )
+  }),
+)
+
 /** The whole `/api/*` HttpApi, still needing its ports. */
 export const ApiLive = HttpApiBuilder.layer(Api).pipe(
   Layer.provide([
@@ -234,6 +269,7 @@ export const ApiLive = HttpApiBuilder.layer(Api).pipe(
     EngagementHandlers,
     GroupsHandlers,
     InvitesHandlers,
+    PublicHandlers,
   ]),
   Layer.provide(AuthenticationLive),
   Layer.provide(HttpServer.layerServices),

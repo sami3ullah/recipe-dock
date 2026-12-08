@@ -222,6 +222,8 @@ export const deleteForever = ({ call }: Api, as: string, id: string) =>
 export interface RecipeSummaryJson {
   readonly id: string
   readonly title: string
+  readonly tags: ReadonlyArray<string>
+  readonly coverPhotoId: string | null
   readonly state: "draft" | "published"
   readonly updatedAt: number
 }

@@ -109,6 +109,7 @@ export const api = {
   },
   recipes: {
     myRecipes: route<"recipes", "myRecipes">("GET", "/api/me/recipes"),
+    publicFeed: route<"recipes", "publicFeed">("GET", "/api/public-feed"),
     create: route<"recipes", "create">("POST", "/api/recipes"),
     get: route<"recipes", "get">("GET", "/api/recipes/:recipeId"),
     save: route<"recipes", "save">("PUT", "/api/recipes/:recipeId"),
@@ -245,6 +246,17 @@ export const myRecipesQuery = infiniteQueryOptions({
   queryKey: ["recipes", "mine"] as const,
   queryFn: ({ pageParam }) =>
     api.recipes.myRecipes(pageParam === null ? {} : { query: { cursor: pageParam } }),
+  initialPageParam: null as string | null,
+  getNextPageParam: (page) => page.nextCursor,
+})
+
+export type PublicFeedRecipe = Success<"recipes", "publicFeed">["recipes"][number]
+
+/** The Public Feed on Explore, newest to become Public first, a page at a time. */
+export const publicFeedQuery = infiniteQueryOptions({
+  queryKey: ["recipes", "public"] as const,
+  queryFn: ({ pageParam }) =>
+    api.recipes.publicFeed(pageParam === null ? {} : { query: { cursor: pageParam } }),
   initialPageParam: null as string | null,
   getNextPageParam: (page) => page.nextCursor,
 })

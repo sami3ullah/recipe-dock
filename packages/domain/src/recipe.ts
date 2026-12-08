@@ -194,6 +194,7 @@ export const RecipeSummary = Schema.Struct({
   description: Schema.String,
   yield: Schema.NullOr(Yield),
   totalTime: Schema.NullOr(TotalTime),
+  tags: Schema.Array(Tag),
   coverPhotoId: Schema.NullOr(PhotoId),
   state: RecipeState,
   visibility: Schema.NullOr(Visibility),

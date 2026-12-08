@@ -12,10 +12,18 @@ import type { MemberId } from "./member.ts"
 import { MemberProfile } from "./member.ts"
 import type { CoverPhotoCopy } from "./photo-limits.ts"
 import { coverPhotoKey, eraseCoverPhoto, requireUploaded } from "./photos.ts"
-import { GroupStore, MemberStore, now, PhotoStore, RecipeStore } from "./ports.ts"
+import {
+  EngagementStore,
+  GroupStore,
+  MemberStore,
+  now,
+  PhotoStore,
+  RecipeStore,
+  TeaserCache,
+} from "./ports.ts"
 import { directLinks, failingChecks, publishCheckNames, publishChecks } from "./publish-checks.ts"
 import type { PhotoId, RecipeContent, Tip } from "./recipe.ts"
-import { GroupIds, Recipe, RecipeId, Tag, Visibility } from "./recipe.ts"
+import { GroupIds, Recipe, RecipeId, RecipeSummary, Tag, TotalTime, Visibility } from "./recipe.ts"
 import { purgeAtOf, purgeDueBefore } from "./recently-deleted.ts"
 import {
   linkedRecipeAccess,
@@ -48,6 +56,15 @@ export class RecipeNotAvailable extends Schema.TaggedError<RecipeNotAvailable>()
  */
 export class NoAccessToRecipe extends Schema.TaggedError<NoAccessToRecipe>()(
   "NoAccessToRecipe",
+  {},
+) {}
+
+/**
+ * A Recipe that was once Public and is no longer Public: its teaser URL
+ * returns HTTP 410 Gone so search engines drop it.
+ */
+export class RecipeTeaserGone extends Schema.TaggedError<RecipeTeaserGone>()(
+  "RecipeTeaserGone",
   {},
 ) {}
 
@@ -220,6 +237,9 @@ export const saveRecipe = Effect.fn("saveRecipe")(function* (
   })
   // A replaced or removed Cover Photo is erased: nothing else uses it.
   if (before !== null && before !== after) yield* eraseCoverPhoto(member, before)
+  if (saved.state === "published" && saved.visibility === "public") {
+    yield* (yield* TeaserCache).purgeTeaser(id)
+  }
   return saved
 })
 
@@ -244,7 +264,8 @@ export const publishRecipe = Effect.fn("publishRecipe")(function* (
   const outside = shared.find((groupId) => !mine.has(groupId))
   if (outside !== undefined) return yield* new NotInGroup({ memberId: member })
   const time = yield* now
-  return yield* write(recipe, {
+  const wasPublic = recipe.state === "published" && recipe.visibility === "public"
+  const next = yield* write(recipe, {
     ...recipe,
     state: "published",
     visibility,
@@ -255,6 +276,8 @@ export const publishRecipe = Effect.fn("publishRecipe")(function* (
     firstPublicAt: recipe.firstPublicAt ?? (visibility === "public" ? time : null),
     lastPublishedAt: time,
   })
+  if (wasPublic) yield* (yield* TeaserCache).purgeTeaser(id)
+  return next
 })
 
 /**
@@ -270,7 +293,10 @@ export const unpublishRecipe = Effect.fn("unpublishRecipe")(function* (
 ) {
   const recipe = yield* ownRecipe(member, id)
   if (recipe.state === "draft") return recipe
-  return yield* write(recipe, { ...recipe, state: "draft", version: recipe.version + 1 })
+  const wasPublic = recipe.visibility === "public"
+  const next = yield* write(recipe, { ...recipe, state: "draft", version: recipe.version + 1 })
+  if (wasPublic) yield* (yield* TeaserCache).purgeTeaser(id)
+  return next
 })
 
 /**
@@ -282,7 +308,10 @@ export const deleteRecipe = Effect.fn("deleteRecipe")(function* (member: MemberI
   const recipe = yield* findOwn(member, id)
   if (recipe.deletedAt !== null) return recipe
   const time = yield* now
-  return yield* write(recipe, { ...recipe, deletedAt: time, version: recipe.version + 1 })
+  const wasPublic = recipe.state === "published" && recipe.visibility === "public"
+  const next = yield* write(recipe, { ...recipe, deletedAt: time, version: recipe.version + 1 })
+  if (wasPublic) yield* (yield* TeaserCache).purgeTeaser(id)
+  return next
 })
 
 /**
@@ -319,7 +348,9 @@ const purge = Effect.fn(function* (ids: ReadonlyArray<RecipeId>) {
         : eraseCoverPhoto(recipe.ownerId, recipe.coverPhotoId),
     { concurrency: 10 },
   )
+  const cache = yield* TeaserCache
   yield* Effect.forEach(ids, (id) => photos.deleteRecipePhotos(id), { concurrency: 10 })
+  yield* Effect.forEach(ids, (id) => cache.purgeTeaser(id), { concurrency: 10 })
   yield* Effect.forEach(ids, (id) => forgetLinksTo(id))
   yield* store.erase(ids)
 })
@@ -508,6 +539,40 @@ export const coverPhotoFile = Effect.fn("coverPhotoFile")(function* (
   return file.value
 })
 
+/** One copy of a Public Recipe's Cover Photo, for logged-out teaser visitors. */
+export const publicCoverPhotoFile = Effect.fn("publicCoverPhotoFile")(function* (
+  id: RecipeId,
+  photo: PhotoId,
+  copy: CoverPhotoCopy,
+) {
+  const store = yield* RecipeStore
+  const photos = yield* PhotoStore
+  const found = yield* store.find(id)
+  if (Option.isNone(found)) return yield* new RecipeNotAvailable()
+  const recipe = found.value
+  if (recipeAccess(null, recipe) !== "teaser" || photo !== recipe.coverPhotoId) {
+    return yield* new RecipeNotAvailable()
+  }
+  const file = yield* photos.read(coverPhotoKey(recipe.ownerId, photo, copy))
+  if (Option.isNone(file)) return yield* new RecipeNotAvailable()
+  return file.value
+})
+
+/** A Recipe in the Public Feed, with its author and when it first became Public. */
+export const PublicFeedRecipe = Schema.Struct({
+  recipe: RecipeSummary,
+  author: MemberProfile,
+  firstPublicAt: Schema.Int,
+})
+export type PublicFeedRecipe = typeof PublicFeedRecipe.Type
+
+/** One page of the Public Feed. Pass `nextCursor` back as `cursor` for the next page. */
+export const PublicFeedPage = Schema.Struct({
+  recipes: Schema.Array(PublicFeedRecipe),
+  nextCursor: Schema.NullOr(Schema.String),
+})
+export type PublicFeedPage = typeof PublicFeedPage.Type
+
 /** My Recipes: the Member's own Recipes, Drafts included, most recently edited first. */
 export const myRecipes = Effect.fn("myRecipes")(function* (
   member: MemberId,
@@ -515,6 +580,90 @@ export const myRecipes = Effect.fn("myRecipes")(function* (
 ) {
   const store = yield* RecipeStore
   return yield* store.listOwnedBy(member, { cursor, limit: MY_RECIPES_PAGE })
+})
+
+/** The Public Feed: every Published Public Recipe, newest to become Public first. */
+export const publicFeed = Effect.fn("publicFeed")(function* (cursor: string | null) {
+  const store = yield* RecipeStore
+  const page = yield* store.listPublic({ cursor, limit: MY_RECIPES_PAGE })
+  const authors = yield* (yield* MemberStore).profiles([
+    ...new Set(page.entries.map(({ recipe }) => recipe.ownerId)),
+  ])
+  const byId = new Map(authors.map((author) => [author.id, author]))
+  return {
+    recipes: page.entries.flatMap(({ recipe, firstPublicAt }) => {
+      const author = byId.get(recipe.ownerId)
+      return author === undefined ? [] : [{ recipe, author, firstPublicAt }]
+    }),
+    nextCursor: page.nextCursor,
+  } satisfies PublicFeedPage
+})
+
+/**
+ * The logged-out teaser for a Public Recipe. Strictly limited to teaser
+ * fields: never Ingredients, Steps, Tips, Comments or the Original.
+ */
+export const RecipeTeaser = Schema.Struct({
+  id: RecipeId,
+  title: Schema.String,
+  description: Schema.String,
+  totalTime: Schema.NullOr(TotalTime),
+  tags: Schema.Array(Schema.String),
+  coverPhotoUrl: Schema.NullOr(Schema.String),
+  author: Schema.Struct({
+    displayName: Schema.String,
+    country: Schema.NullOr(Schema.String),
+  }),
+  likeCount: Schema.Int,
+  commentCount: Schema.Int,
+  firstPublicAt: Schema.Int,
+  updatedAt: Schema.Int,
+})
+export type RecipeTeaser = typeof RecipeTeaser.Type
+
+/**
+ * Reads the logged-out teaser for a Recipe through `recipeAccess`.
+ * - Published & Public -> `RecipeTeaser`
+ * - Was once Public (`firstPublicAt !== null`), now not Public -> `RecipeTeaserGone` (HTTP 410)
+ * - Never Public or missing -> `RecipeNotAvailable` (redirect to sign-in)
+ */
+export const viewTeaser = Effect.fn("viewTeaser")(function* (id: RecipeId) {
+  const store = yield* RecipeStore
+  const members = yield* MemberStore
+  const engagement = yield* EngagementStore
+  const found = yield* store.find(id)
+  if (Option.isNone(found)) return yield* new RecipeNotAvailable()
+  const recipe = found.value
+  if (recipeAccess(null, recipe) !== "teaser") {
+    return recipe.firstPublicAt !== null
+      ? yield* new RecipeTeaserGone()
+      : yield* new RecipeNotAvailable()
+  }
+  const author = yield* members
+    .profile(recipe.ownerId)
+    .pipe(Effect.mapError(() => new RecipeTeaserGone()))
+  const { likeCount, commentCount } = yield* engagement.counts(id)
+  return {
+    id: recipe.id,
+    title: recipe.title,
+    description: recipe.description,
+    totalTime: recipe.totalTime,
+    tags: recipe.tags,
+    coverPhotoUrl:
+      recipe.coverPhotoId === null
+        ? null
+        : `/api/public/recipes/${encodeURIComponent(recipe.id)}/cover/${encodeURIComponent(recipe.coverPhotoId)}/large`,
+    author: { displayName: author.displayName, country: author.country },
+    likeCount,
+    commentCount,
+    firstPublicAt: recipe.firstPublicAt ?? recipe.updatedAt,
+    updatedAt: recipe.updatedAt,
+  } satisfies RecipeTeaser
+})
+
+/** Every Published Public Recipe for `/sitemap.xml`. */
+export const publicSitemap = Effect.fn("publicSitemap")(function* () {
+  return yield* (yield* RecipeStore).listPublicSitemap()
 })
 
 /** Recently deleted: the Member's Deleted Recipes, most recently deleted first, with their purge dates. */

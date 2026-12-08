@@ -121,6 +121,7 @@ const summaryOf = (recipe: Recipe): RecipeSummary => ({
   description: recipe.description,
   yield: recipe.yield,
   totalTime: recipe.totalTime,
+  tags: recipe.tags,
   coverPhotoId: recipe.coverPhotoId,
   state: recipe.state,
   visibility: recipe.visibility,

@@ -1,16 +1,93 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { Button } from "@recipe-dock/ui/components/button"
+import { useInfiniteQuery } from "@tanstack/react-query"
+import { createFileRoute, Link } from "@tanstack/react-router"
 
 import { PageTitle } from "../../components/app-shell.tsx"
 import { EmptyState } from "../../components/empty-state.tsx"
+import { MemberLink } from "../../components/member-link.tsx"
+import { CoverPhoto, TagList } from "../../components/recipe-view.tsx"
+import { type PublicFeedRecipe, publicFeedQuery } from "../../lib/api.ts"
+import { countryName } from "../../lib/countries.ts"
+import { timeText, yieldText } from "../../lib/recipe-text.ts"
 
-const Explore = () => (
-  <>
-    <PageTitle>Explore</PageTitle>
-    <EmptyState technique="sprinkle" title="Nothing public yet.">
-      Recipes members share with everyone will show up here, newest first.
-    </EmptyState>
-  </>
-)
+const FeedRow = ({ entry }: { readonly entry: PublicFeedRecipe }) => {
+  const { recipe, author } = entry
+  const meta = [yieldText(recipe.yield), timeText(recipe.totalTime)].filter((t) => t !== "")
+  return (
+    <article className="flex items-start gap-3 rounded-2xl border bg-card p-3 pr-4">
+      <Link to="/recipes/$recipeId" params={{ recipeId: recipe.id }} className="shrink-0">
+        <CoverPhoto
+          recipeId={recipe.id}
+          photoId={recipe.coverPhotoId}
+          copy="small"
+          className="size-16 rounded-xl"
+        />
+      </Link>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <Link
+          to="/recipes/$recipeId"
+          params={{ recipeId: recipe.id }}
+          className="font-serif text-xl underline-offset-4 hover:underline"
+        >
+          {recipe.title}
+        </Link>
+        {recipe.description === "" ? null : (
+          <p className="line-clamp-2 text-sm text-muted-foreground">{recipe.description}</p>
+        )}
+        <p className="text-sm text-muted-foreground">
+          by <MemberLink memberId={author.id}>{author.displayName}</MemberLink>
+          {author.country === null ? null : ` · ${countryName(author.country)}`}
+          {meta.length === 0 ? null : ` · ${meta.join(" · ")}`}
+        </p>
+        <TagList tags={recipe.tags} />
+      </div>
+    </article>
+  )
+}
+
+/** Explore: the Public Feed, ordered by when each Recipe first became Public, newest first. */
+const Explore = () => {
+  const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
+    useInfiniteQuery(publicFeedQuery)
+  const recipes = data?.pages.flatMap((page) => page.recipes)
+
+  return (
+    <>
+      <PageTitle>Explore</PageTitle>
+      {isPending ? <p className="text-muted-foreground">Opening the feed...</p> : null}
+      {isError ? (
+        <EmptyState technique="wait" title="Explore didn't load.">
+          Please try again in a moment.
+        </EmptyState>
+      ) : null}
+      {recipes?.length === 0 ? (
+        <EmptyState technique="sprinkle" title="Nothing public yet.">
+          Recipes members share with everyone will show up here, newest first.
+        </EmptyState>
+      ) : null}
+      {recipes === undefined || recipes.length === 0 ? null : (
+        <ul aria-label="Public Feed" className="flex flex-col gap-2.5">
+          {recipes.map((entry) => (
+            <li key={entry.recipe.id}>
+              <FeedRow entry={entry} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {hasNextPage ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          className="h-10 self-center px-5"
+          onClick={() => (isFetchingNextPage ? undefined : void fetchNextPage())}
+        >
+          Show more
+        </Button>
+      ) : null}
+    </>
+  )
+}
 
 export const Route = createFileRoute("/_app/explore")({
   head: () => ({ meta: [{ title: "Explore - Recipe Dock" }] }),

@@ -9,7 +9,7 @@ import { Effect, Layer } from "effect"
 import { HttpRouter } from "effect/http"
 
 import type { AuthSession } from "@recipe-dock/domain"
-import { dailyCleanup } from "@recipe-dock/domain"
+import { dailyCleanup, publicSitemap, RecipeId, viewTeaser } from "@recipe-dock/domain"
 
 import { AuthSessionLive } from "./auth/auth-session-live.ts"
 import { getAuth } from "./auth/auth.ts"
@@ -21,6 +21,8 @@ import { ApiLive } from "./handlers.ts"
 import { MemberStoreD1 } from "./members/member-store-d1.ts"
 import { PhotoStoreR2 } from "./photos/photo-store-r2.ts"
 import { RecipeStoreD1 } from "./recipes/recipe-store-d1.ts"
+import { renderGoneHtml, renderSitemapXml, renderTeaserHtml } from "./teaser/render-teaser.ts"
+import { getCachedTeaser, putCachedTeaser, TeaserCacheLive } from "./teaser/teaser-cache.ts"
 
 /** Ports that differ between production and tests. Clock defaults to the live clock. */
 export type Ports = (env: Env) => Layer.Layer<AuthSession>
@@ -37,6 +39,14 @@ const noStore = (response: Response) => {
 
 export const isApiPath = (pathname: string) => pathname === "/api" || pathname.startsWith("/api/")
 
+/** Returns the RecipeId for `/recipes/:id` (excluding `/recipes/new`), or null. */
+export const publicRecipeId = (pathname: string): RecipeId | null => {
+  const match = /^\/recipes\/([^/]+)$/.exec(pathname)
+  if (match === null) return null
+  const id = decodeURIComponent(match[1] ?? "")
+  return id === "" || id === "new" ? null : RecipeId.make(id)
+}
+
 const isAuthPath = (pathname: string) =>
   pathname === "/api/auth" || pathname.startsWith("/api/auth/")
 
@@ -45,6 +55,7 @@ const adapters = (env: Env) =>
   Layer.mergeAll(MemberStoreD1, RecipeStoreD1, EngagementStoreD1, GroupStoreD1).pipe(
     Layer.provide(DbLive(env.DB)),
     Layer.merge(PhotoStoreR2(env.PHOTOS, env.PHOTOS_S3)),
+    Layer.merge(TeaserCacheLive),
   )
 
 export const makeWorker = (ports: Ports) => {
@@ -64,11 +75,72 @@ export const makeWorker = (ports: Ports) => {
   }
 
   return {
-    /** Handles `/api/*` only. */
-    async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
-      const { pathname } = new URL(request.url)
+    /** Handles `/api/*`, `/sitemap.xml` and logged-out `/recipes/:id` teasers. */
+    async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+      const url = new URL(request.url)
+      const { pathname } = url
       if (isAuthPath(pathname)) return noStore(await getAuth(env).handler(request))
       if (isApiPath(pathname)) return noStore(await apiHandler(env)(request))
+
+      if (pathname === "/sitemap.xml" && (request.method === "GET" || request.method === "HEAD")) {
+        const entries = await Effect.runPromise(
+          publicSitemap().pipe(Effect.provide(Layer.mergeAll(adapters(env), ports(env)))),
+        )
+        return new Response(renderSitemapXml(entries, url.origin), {
+          status: 200,
+          headers: {
+            "content-type": "application/xml; charset=utf-8",
+            "cache-control": "public, max-age=3600, s-maxage=3600",
+          },
+        })
+      }
+
+      const recipeId =
+        request.method === "GET" || request.method === "HEAD" ? publicRecipeId(pathname) : null
+      if (recipeId !== null) {
+        const cached = await getCachedTeaser(recipeId)
+        if (cached !== undefined) return cached
+        const result = await Effect.runPromise(
+          viewTeaser(recipeId).pipe(
+            Effect.map((teaser) => ({ kind: "teaser" as const, teaser })),
+            Effect.catchTag("RecipeTeaserGone", () => Effect.succeed({ kind: "gone" as const })),
+            Effect.catchTag("RecipeNotAvailable", () =>
+              Effect.succeed({ kind: "notAvailable" as const }),
+            ),
+            Effect.provide(Layer.mergeAll(adapters(env), ports(env))),
+          ),
+        )
+        if (result.kind === "teaser") {
+          const res = new Response(renderTeaserHtml(result.teaser, url.origin), {
+            status: 200,
+            headers: {
+              "content-type": "text/html; charset=utf-8",
+              "cache-control": "public, max-age=0, must-revalidate, s-maxage=86400",
+            },
+          })
+          ctx.waitUntil(putCachedTeaser(recipeId, res.clone()))
+          return res
+        }
+        if (result.kind === "gone") {
+          return new Response(renderGoneHtml(recipeId), {
+            status: 410,
+            headers: {
+              "content-type": "text/html; charset=utf-8",
+              "cache-control": "private, no-store",
+              "x-robots-tag": "noindex",
+            },
+          })
+        }
+        return new Response(null, {
+          status: 302,
+          headers: {
+            location: `/sign-in?redirect=${encodeURIComponent(`/recipes/${recipeId}`)}`,
+            "cache-control": "private, no-store",
+            "x-robots-tag": "noindex",
+          },
+        })
+      }
+
       return new Response("Not found", { status: 404 })
     },
 

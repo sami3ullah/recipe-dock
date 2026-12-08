@@ -55,6 +55,7 @@ export {
   type PhotoUploadTarget,
   RecipeStore,
   type StoredPhoto,
+  TeaserCache,
 } from "./ports.ts"
 export {
   type CoverPhotoCopy,
@@ -118,6 +119,8 @@ export {
   type RecipeAccess,
   recipeAccess,
   sharingProblem,
+  type VisibilityNarrowing,
+  visibilityNarrowing,
   withoutGroups,
 } from "./recipe-access.ts"
 export { recipeLimits, storageLimits, tipLimits, yieldLimits, yieldNouns } from "./recipe-limits.ts"
@@ -136,11 +139,18 @@ export {
   linksToShare,
   myRecipes,
   NoAccessToRecipe,
+  PublicFeedPage,
+  PublicFeedRecipe,
+  publicCoverPhotoFile,
+  publicFeed,
+  publicSitemap,
   PublishChecksFailed,
   publishRecipe,
   purgeExpiredRecipes,
   RecipeDetail,
   RecipeNotAvailable,
+  RecipeTeaser,
+  RecipeTeaserGone,
   recentlyDeleted,
   restoreRecipe,
   saveRecipe,
@@ -149,6 +159,7 @@ export {
   tagSuggestions,
   unpublishRecipe,
   viewRecipe,
+  viewTeaser,
 } from "./recipes.ts"
 export { type EngagementCounts, EngagementStore } from "./ports.ts"
 export {

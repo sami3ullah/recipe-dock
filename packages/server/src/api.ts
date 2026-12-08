@@ -51,6 +51,7 @@ import {
   PhotoNotUploaded,
   PhotoRefused,
   ProfileChanges,
+  PublicFeedPage,
   PublishChecksFailed,
   Recipe,
   RecipeContent,
@@ -121,6 +122,12 @@ export class RecipesGroup extends HttpApiGroup.make("recipes")
     HttpApiEndpoint.get("myRecipes", "/me/recipes", {
       query: { cursor: Schema.optional(Schema.String) },
       success: RecipePage,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("publicFeed", "/public-feed", {
+      query: { cursor: Schema.optional(Schema.String) },
+      success: PublicFeedPage,
     }),
   )
   .add(
@@ -445,6 +452,18 @@ export class InvitesGroup extends HttpApiGroup.make("invites").add(
   }),
 ) {}
 
+/**
+ * Public Cover Photos for logged-out teaser visitors. Only serves the
+ * current Cover Photo of a Published Public Recipe.
+ */
+export class PublicGroup extends HttpApiGroup.make("public").add(
+  HttpApiEndpoint.get("coverPhoto", "/public/recipes/:recipeId/cover/:photoId/:copy", {
+    params: { recipeId: RecipeId, photoId: PhotoId, copy: PhotoCopy },
+    success: Schema.Void,
+    error: RecipeNotAvailableError,
+  }),
+) {}
+
 export class Api extends HttpApi.make("recipe-dock")
   .add(SystemGroup)
   .add(MembersGroup)
@@ -452,5 +471,6 @@ export class Api extends HttpApi.make("recipe-dock")
   .add(PhotosGroup)
   .add(GroupsGroup)
   .add(InvitesGroup)
+  .add(PublicGroup)
   .add(EngagementGroup)
   .prefix("/api") {}

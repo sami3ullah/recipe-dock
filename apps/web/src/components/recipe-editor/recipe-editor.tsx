@@ -1,8 +1,12 @@
-import { sharingProblem } from "@recipe-dock/domain/recipe-access"
+import {
+  sharingProblem,
+  type VisibilityNarrowing,
+  visibilityNarrowing,
+} from "@recipe-dock/domain/recipe-access"
 import { Button } from "@recipe-dock/ui/components/button"
 import { CheckIcon, ChevronLeftIcon, XIcon } from "@recipe-dock/ui/components/icons"
 import { cn } from "@recipe-dock/ui/lib/utils"
-import { useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { useSyncExternalStore, useState } from "react"
 
@@ -11,11 +15,13 @@ import {
   type EditorContent,
   editorContentOf,
   failureOf,
+  myGroupsQuery,
   type Recipe,
   type RecipeDetail,
   type Visibility,
 } from "../../lib/api.ts"
 import { timeText, yieldText } from "../../lib/recipe-text.ts"
+import { ConfirmSheet } from "../confirm-sheet.tsx"
 import {
   CoverPhoto,
   IngredientsSection,
@@ -249,6 +255,8 @@ export const RecipeEditor = ({
     readonly recipeId: string
     readonly links: ReadonlyArray<Recipe>
   } | null>(null)
+  const [narrowing, setNarrowing] = useState<VisibilityNarrowing | null>(null)
+  const { data: myGroups } = useQuery(myGroupsQuery)
   const published = base?.state === "published"
 
   const change = (changes: Partial<EditorContent>) => {
@@ -383,14 +391,9 @@ export const RecipeEditor = ({
     else await openOverview(recipeId)
   }
 
-  const publish = () =>
+  const commitPublish = () =>
     run(async () => {
-      const problems = publishProblems(content)
       const shared = sharedTo(visibility, groupIds)
-      const sharing = sharingProblem(visibility, shared)
-      setReviewProblems(problems)
-      setGroupProblem(sharing)
-      if (problems.length > 0 || sharing !== null) return
       const saved = await persist()
       if (saved === null) return
       // A Published Recipe's edit went live on save; only new sharing needs publishing.
@@ -399,6 +402,7 @@ export const RecipeEditor = ({
         saved.visibility === visibility &&
         sameGroups(saved.groupIds, shared)
       ) {
+        setNarrowing(null)
         await finish(saved.id)
         return
       }
@@ -407,8 +411,10 @@ export const RecipeEditor = ({
           params: { recipeId: saved.id },
           payload: { baseVersion: saved.version, visibility, groupIds: shared },
         })
+        setNarrowing(null)
         await finish(saved.id)
       } catch (error) {
+        setNarrowing(null)
         const refused = failureOf<"recipes", "publish", "PublishChecksFailed">(
           error,
           "PublishChecksFailed",
@@ -423,6 +429,59 @@ export const RecipeEditor = ({
         } else setFailed(true)
       }
     })
+
+  const publish = () => {
+    const problems = publishProblems(content)
+    const shared = sharedTo(visibility, groupIds)
+    const sharing = sharingProblem(visibility, shared)
+    setReviewProblems(problems)
+    setGroupProblem(sharing)
+    if (problems.length > 0 || sharing !== null) return
+    // Narrowing a Published Recipe's audience asks one confirm about who loses access.
+    if (base !== null) {
+      const narrowed = visibilityNarrowing(base, { visibility, groupIds: shared })
+      if (narrowed !== null) {
+        setNarrowing(narrowed)
+        return
+      }
+    }
+    void commitPublish()
+  }
+
+  const groupNames = (ids: ReadonlyArray<string>) => {
+    const byId = new Map((myGroups ?? []).map((group) => [group.id, group.name]))
+    const names = ids.map((id) => byId.get(id)).filter((name): name is string => name !== undefined)
+    return names.length === 0 ? "those groups" : names.join(", ")
+  }
+
+  const narrowingCopy = (narrow: VisibilityNarrowing) => {
+    if (narrow.kind === "publicToPrivate") {
+      return {
+        title: "Make this recipe Private?",
+        action: "Make Private",
+        body: "Everyone else will lose access at once, and it will be removed from Explore and Google. Likes and Comments stay with the recipe.",
+      }
+    }
+    if (narrow.kind === "publicToGroup") {
+      return {
+        title: "Limit this recipe to Groups?",
+        action: "Update sharing",
+        body: "People outside your chosen groups will lose access at once, and it will be removed from Explore and Google. Likes and Comments stay with the recipe.",
+      }
+    }
+    if (narrow.kind === "groupToPrivate") {
+      return {
+        title: "Make this recipe Private?",
+        action: "Make Private",
+        body: `Members of ${groupNames(narrow.removedGroupIds)} will lose access at once. Likes and Comments stay with the recipe.`,
+      }
+    }
+    return {
+      title: "Remove from groups?",
+      action: "Update sharing",
+      body: `Members of ${groupNames(narrow.removedGroupIds)} who aren't in another chosen group will lose access at once. Likes and Comments stay with the recipe.`,
+    }
+  }
 
   const resolveConflict = (choice: "latest" | "mine") => {
     if (conflict === null) return
@@ -607,6 +666,19 @@ export const RecipeEditor = ({
           groupIds={sharedTo(visibility, groupIds)}
           onDone={() => void openOverview(toShare.recipeId)}
         />
+      )}
+      {narrowing === null ? null : (
+        <ConfirmSheet
+          open
+          title={narrowingCopy(narrowing).title}
+          action={narrowingCopy(narrowing).action}
+          busy={busy}
+          failed={failed}
+          onConfirm={() => void commitPublish()}
+          onClose={() => setNarrowing(null)}
+        >
+          <p>{narrowingCopy(narrowing).body}</p>
+        </ConfirmSheet>
       )}
     </div>
   )

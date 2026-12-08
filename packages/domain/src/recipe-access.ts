@@ -13,7 +13,7 @@
  * Effect-free so the browser can import it without the Schema runtime.
  */
 
-export type RecipeAccess = "full" | "noAccess" | "notAvailable"
+export type RecipeAccess = "full" | "teaser" | "noAccess" | "notAvailable"
 
 /** What access reads from a Recipe. */
 export interface AccessedRecipe {
@@ -36,7 +36,10 @@ export const recipeAccess = (
   // Hidden everywhere, from its owner too: they see it only in Recently deleted.
   if (recipe.deletedAt !== null) return "notAvailable"
   if (viewer !== null && viewer === recipe.ownerId) return "full"
-  if (recipe.state === "draft" || viewer === null) return "notAvailable"
+  if (recipe.state === "draft") return "notAvailable"
+  if (viewer === null) {
+    return recipe.visibility === "public" ? "teaser" : "notAvailable"
+  }
   if (recipe.visibility === "public") return "full"
   if (recipe.visibility === "group") {
     return recipe.groupIds.some((id) => viewerGroupIds.includes(id)) ? "full" : "noAccess"
@@ -127,5 +130,40 @@ export const sharingProblem = (
 ): string | null => {
   if (visibility === "group" && groupIds.length === 0) return "Choose at least one group"
   if (visibility === "private" && groupIds.length > 0) return "A private recipe isn't shared"
+  return null
+}
+
+/**
+ * Who loses access when a Published Recipe's Visibility or Groups are
+ * narrowed, or null when the change widens or keeps the same audience.
+ */
+export type VisibilityNarrowing =
+  | { readonly kind: "publicToPrivate" }
+  | { readonly kind: "publicToGroup" }
+  | { readonly kind: "groupToPrivate"; readonly removedGroupIds: ReadonlyArray<string> }
+  | { readonly kind: "removedGroups"; readonly removedGroupIds: ReadonlyArray<string> }
+
+export const visibilityNarrowing = (
+  from: Pick<AccessedRecipe, "state" | "visibility" | "groupIds">,
+  to: {
+    readonly visibility: NonNullable<AccessedRecipe["visibility"]>
+    readonly groupIds: ReadonlyArray<string>
+  },
+): VisibilityNarrowing | null => {
+  if (from.state !== "published" || from.visibility === null) return null
+  if (from.visibility === "public") {
+    if (to.visibility === "private") return { kind: "publicToPrivate" }
+    if (to.visibility === "group") return { kind: "publicToGroup" }
+    return null
+  }
+  if (from.visibility === "group") {
+    if (to.visibility === "private") {
+      return { kind: "groupToPrivate", removedGroupIds: from.groupIds }
+    }
+    if (to.visibility === "group") {
+      const removedGroupIds = from.groupIds.filter((id) => !to.groupIds.includes(id))
+      return removedGroupIds.length > 0 ? { kind: "removedGroups", removedGroupIds } : null
+    }
+  }
   return null
 }

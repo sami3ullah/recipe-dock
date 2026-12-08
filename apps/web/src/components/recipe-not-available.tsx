@@ -1,4 +1,4 @@
-import { isNotFound } from "../lib/api.ts"
+import { isNoAccess, isNotFound } from "../lib/api.ts"
 import { EmptyState } from "./empty-state.tsx"
 
 /**
@@ -11,9 +11,18 @@ export const RecipeNotAvailable = () => (
   </EmptyState>
 )
 
-/** "Not available" for a refused Recipe; a gentle retry for anything else. */
+/** A Group Recipe shared to Groups the Member isn't in. */
+export const NoAccessToRecipe = () => (
+  <EmptyState technique="wait" title="You don't have access to this Recipe">
+    It's shared with a group you're not in. Ask its author for an invite.
+  </EmptyState>
+)
+
+/** "Not available" or "no access" for a refused Recipe; a gentle retry for anything else. */
 export const RecipeNotLoaded = ({ error }: { readonly error: unknown }) =>
-  error === null || isNotFound(error) ? (
+  isNoAccess(error) ? (
+    <NoAccessToRecipe />
+  ) : error === null || isNotFound(error) ? (
     <RecipeNotAvailable />
   ) : (
     <EmptyState technique="wait" title="This Recipe didn't load">

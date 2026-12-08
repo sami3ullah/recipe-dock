@@ -8,8 +8,45 @@ export {
   NotSignedIn,
   ProfileChanges,
 } from "./member.ts"
-export { AuthSession, MemberStore, now, PhotoStore, RecipeStore } from "./ports.ts"
 export { dailyCleanup, recipePurgeBatch } from "./daily-cleanup.ts"
+export {
+  Group,
+  GroupChanges,
+  GroupDescription,
+  GroupDetail,
+  GroupId,
+  GroupInvite,
+  GroupLimitReached,
+  GroupMember,
+  GroupName,
+  GroupNameMismatch,
+  GroupNotAvailable,
+  GroupSummary,
+  InviteNotValid,
+  Membership,
+  NewGroup,
+  NotGroupAdmin,
+  NotInGroup,
+} from "./group.ts"
+export { type GroupLimit, groupLimits } from "./group-limits.ts"
+export {
+  createGroup,
+  deleteGroup,
+  groupRecipes,
+  joinGroup,
+  leaveGroup,
+  makeAdmin,
+  myGroups,
+  removeGroupRecipe,
+  removeMember,
+  resetInvite,
+  SharedRecipe,
+  SharedRecipePage,
+  updateGroup,
+  viewGroup,
+  viewInvite,
+} from "./groups.ts"
+export { AuthSession, GroupStore, MemberStore, now, PhotoStore, RecipeStore } from "./ports.ts"
 export {
   failingChecks,
   type PublishCheck,
@@ -17,6 +54,7 @@ export {
   publishChecks,
 } from "./publish-checks.ts"
 export {
+  GroupIds,
   Ingredient,
   IngredientSection,
   PartId,
@@ -29,6 +67,7 @@ export {
   RecipePage,
   RecipeState,
   RecipeSummary,
+  Sharing,
   Step,
   StepIngredient,
   TotalTime,
@@ -39,12 +78,16 @@ export {
 export { type IngredientLine, readIngredientLine } from "./ingredient-line.ts"
 export { daysLeft, purgeAtOf, purgeDueBefore, recentlyDeletedDays } from "./recently-deleted.ts"
 export {
+  type AccessedRecipe,
+  canChangeSharing,
   isOwner,
   type LinkedRecipeAccess,
   linkedRecipeAccess,
   reachesAudienceOf,
   type RecipeAccess,
   recipeAccess,
+  sharingProblem,
+  withoutGroups,
 } from "./recipe-access.ts"
 export { recipeLimits, storageLimits, yieldLimits, yieldNouns } from "./recipe-limits.ts"
 export { totalTimeLabel, totalTimePresets } from "./recipe-total-time.ts"
@@ -59,6 +102,7 @@ export {
   linkableRecipes,
   linksToShare,
   myRecipes,
+  NoAccessToRecipe,
   PublishChecksFailed,
   publishRecipe,
   purgeExpiredRecipes,

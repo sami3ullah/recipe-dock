@@ -6,14 +6,21 @@
 import { Effect, Option } from "effect"
 import * as Schema from "effect/Schema"
 
+import type { GroupId } from "./group.ts"
+import { NotInGroup } from "./group.ts"
 import type { MemberId } from "./member.ts"
 import { MemberProfile } from "./member.ts"
-import { MemberStore, now, PhotoStore, RecipeStore } from "./ports.ts"
+import { GroupStore, MemberStore, now, PhotoStore, RecipeStore } from "./ports.ts"
 import { directLinks, failingChecks, publishCheckNames, publishChecks } from "./publish-checks.ts"
 import type { RecipeContent } from "./recipe.ts"
-import { Recipe, RecipeId, Visibility } from "./recipe.ts"
+import { GroupIds, Recipe, RecipeId, Visibility } from "./recipe.ts"
 import { purgeAtOf, purgeDueBefore } from "./recently-deleted.ts"
-import { linkedRecipeAccess, reachesAudienceOf, recipeAccess } from "./recipe-access.ts"
+import {
+  linkedRecipeAccess,
+  reachesAudienceOf,
+  recipeAccess,
+  withoutGroups,
+} from "./recipe-access.ts"
 
 export const PublishCheckResult = Schema.Struct({
   check: Schema.Literals(publishCheckNames),
@@ -29,6 +36,15 @@ export const Checklist = Schema.Array(PublishCheckResult)
  */
 export class RecipeNotAvailable extends Schema.TaggedError<RecipeNotAvailable>()(
   "RecipeNotAvailable",
+  {},
+) {}
+
+/**
+ * A Group Recipe the Member isn't in any of the Groups of: "You don't have
+ * access to this Recipe".
+ */
+export class NoAccessToRecipe extends Schema.TaggedError<NoAccessToRecipe>()(
+  "NoAccessToRecipe",
   {},
 ) {}
 
@@ -72,6 +88,8 @@ export const RecipeDetail = Schema.Struct({
    * choice, else Private. Null for everyone else.
    */
   suggestedVisibility: Schema.NullOr(Visibility),
+  /** For the owner, the Groups the publish screen preselects, alongside `suggestedVisibility`. */
+  suggestedGroupIds: Schema.NullOr(GroupIds),
 })
 export type RecipeDetail = typeof RecipeDetail.Type
 
@@ -150,6 +168,7 @@ export const createDraft = Effect.fn("createDraft")(function* (
     ownerId: owner,
     state: "draft",
     visibility: null,
+    groupIds: [],
     version: 1,
     createdAt: time,
     updatedAt: time,
@@ -185,21 +204,32 @@ export const saveRecipe = Effect.fn("saveRecipe")(function* (
   })
 })
 
-/** Publishes the owner's Recipe, at `baseVersion`, if it passes every Publish Check. */
+/**
+ * Publishes the owner's Recipe, at `baseVersion`, if it passes every Publish
+ * Check, or changes a Published Recipe's Visibility and Groups. Only the
+ * owner may, and only to Groups they are in. A Private Recipe is shared to
+ * no Groups; the API refuses Group Visibility without one.
+ */
 export const publishRecipe = Effect.fn("publishRecipe")(function* (
   member: MemberId,
   id: RecipeId,
   baseVersion: number,
   visibility: Visibility,
+  groupIds: ReadonlyArray<GroupId> = [],
 ) {
   const recipe = yield* ownRecipe(member, id)
   if (recipe.version !== baseVersion) return yield* new StaleRecipe({ latest: recipe })
   yield* requirePassing(id, recipe)
+  const shared = visibility === "private" ? [] : [...new Set(groupIds)]
+  const mine = new Set((yield* (yield* GroupStore).groupsOf(member)).map((group) => group.id))
+  const outside = shared.find((groupId) => !mine.has(groupId))
+  if (outside !== undefined) return yield* new NotInGroup({ memberId: member })
   const time = yield* now
   return yield* write(recipe, {
     ...recipe,
     state: "published",
     visibility,
+    groupIds: shared,
     version: recipe.version + 1,
     updatedAt: time,
     firstPublishedAt: recipe.firstPublishedAt ?? time,
@@ -210,10 +240,10 @@ export const publishRecipe = Effect.fn("publishRecipe")(function* (
 
 /**
  * Turns the owner's Published Recipe back into a Draft (an Unpublished
- * Recipe). It keeps its Visibility, for republishing, and its first-published
- * and first-became-Public times, so republishing never moves it up the
- * Public Feed. Lifecycle changes act on the current version: they never
- * overwrite what the owner wrote, so they need no base version.
+ * Recipe). It keeps its Visibility and Groups, for republishing, and its
+ * first-published and first-became-Public times, so republishing never moves
+ * it up the Public Feed. Lifecycle changes act on the current version: they
+ * never overwrite what the owner wrote, so they need no base version.
  */
 export const unpublishRecipe = Effect.fn("unpublishRecipe")(function* (
   member: MemberId,
@@ -226,8 +256,8 @@ export const unpublishRecipe = Effect.fn("unpublishRecipe")(function* (
 
 /**
  * Deletes the owner's Recipe, Draft or Published: it is hidden everywhere
- * and waits in Recently deleted until it is restored or purged. Its state
- * and Visibility stay underneath, for restoring.
+ * and waits in Recently deleted until it is restored or purged. Its state,
+ * Visibility and Groups stay underneath, for restoring.
  */
 export const deleteRecipe = Effect.fn("deleteRecipe")(function* (member: MemberId, id: RecipeId) {
   const recipe = yield* findOwn(member, id)
@@ -288,35 +318,65 @@ export const purgeExpiredRecipes = Effect.fn("purgeExpiredRecipes")(function* (l
   return ids.length
 })
 
+/** The Groups a Member is in, for `recipeAccess`. */
+export const groupIdsOf = Effect.fn(function* (member: MemberId) {
+  return (yield* (yield* GroupStore).groupsOf(member)).map((group) => group.id)
+})
+
 /** A Recipe as `viewer` may see it. */
 export const viewRecipe = Effect.fn("viewRecipe")(function* (viewer: MemberId, id: RecipeId) {
   const store = yield* RecipeStore
   const members = yield* MemberStore
   const found = yield* store.find(id)
-  if (Option.isNone(found) || recipeAccess(viewer, found.value) === "notAvailable") {
-    return yield* new RecipeNotAvailable()
-  }
+  if (Option.isNone(found)) return yield* new RecipeNotAvailable()
   const recipe = found.value
+  const viewerGroupIds = yield* groupIdsOf(viewer)
+  const access = recipeAccess(viewer, recipe, viewerGroupIds)
+  if (access === "notAvailable") return yield* new RecipeNotAvailable()
+  if (access === "noAccess") return yield* new NoAccessToRecipe()
   // A Recipe whose owner is gone is not available; Account Deletion refines this later.
   const author = yield* members
     .profile(recipe.ownerId)
     .pipe(Effect.mapError(() => new RecipeNotAvailable()))
-  const suggestedVisibility =
-    viewer === recipe.ownerId
-      ? (recipe.visibility ?? (yield* store.lastUsedVisibility(viewer)) ?? "private")
-      : null
-  const { linkedRecipes, shown } = yield* linksAsSeenBy(viewer, recipe)
-  return { recipe: shown, author, linkedRecipes, suggestedVisibility }
+  const { linkedRecipes, shown } = yield* linksAsSeenBy(viewer, recipe, viewerGroupIds)
+  if (viewer !== recipe.ownerId) {
+    return {
+      recipe: shown,
+      author,
+      linkedRecipes,
+      suggestedVisibility: null,
+      suggestedGroupIds: null,
+    }
+  }
+  const suggested = (recipe.visibility === null
+    ? yield* store.lastUsedSharing(viewer)
+    : recipe) ?? { visibility: "private", groupIds: [] }
+  // Only Groups the owner is still in; a Group choice with none left falls back to Private.
+  const { visibility, groupIds } = withoutGroups(
+    suggested,
+    suggested.groupIds.filter((groupId) => !viewerGroupIds.includes(groupId)),
+  )
+  return {
+    recipe: shown,
+    author,
+    linkedRecipes,
+    suggestedVisibility: visibility ?? "private",
+    suggestedGroupIds: groupIds,
+  }
 })
 
 /** The Recipe's Linked Recipes as `viewer` meets them, and the Recipe as shown to `viewer`. */
-const linksAsSeenBy = Effect.fn(function* (viewer: MemberId, recipe: Recipe) {
+const linksAsSeenBy = Effect.fn(function* (
+  viewer: MemberId,
+  recipe: Recipe,
+  viewerGroupIds: ReadonlyArray<string>,
+) {
   const store = yield* RecipeStore
   const ids = recipeIds(directLinks(recipe))
   const found = new Map((yield* store.findMany(ids)).map((linked) => [linked.id, linked]))
   const linkedRecipes = ids.flatMap((id): ReadonlyArray<LinkedRecipe> => {
     const linked = found.get(id) ?? null
-    const access = linkedRecipeAccess(viewer, recipe, linked)
+    const access = linkedRecipeAccess(viewer, recipe, linked, viewerGroupIds)
     if (access === "plain") return []
     return [{ id, access, title: access === "full" ? (linked?.title ?? null) : null }]
   })

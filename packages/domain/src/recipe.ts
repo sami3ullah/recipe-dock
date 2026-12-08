@@ -1,6 +1,9 @@
 import * as Schema from "effect/Schema"
 
+import { GroupId } from "./group.ts"
+import { groupLimits } from "./group-limits.ts"
 import { MemberId } from "./member.ts"
+import { sharingProblem } from "./recipe-access.ts"
 import { storageLimits, yieldLimits } from "./recipe-limits.ts"
 import { totalTimeMinutes } from "./recipe-total-time.ts"
 import { units } from "./recipe-units.ts"
@@ -91,9 +94,30 @@ export type RecipeContent = typeof RecipeContent.Type
 export const RecipeState = Schema.Literals(["draft", "published"])
 export type RecipeState = typeof RecipeState.Type
 
-/** Who may see a Published Recipe. Group Visibility arrives with Groups. */
-export const Visibility = Schema.Literals(["private", "public"])
+/**
+ * Who may see a Published Recipe: Private (owner only), Group (members of
+ * its Groups) or Public (every Member). A Public Recipe may also be shared to
+ * Groups, which only decides the Group Pages that list it.
+ */
+export const Visibility = Schema.Literals(["private", "group", "public"])
 export type Visibility = typeof Visibility.Type
+
+/** The Groups a Recipe is shared to, each at most once. */
+export const GroupIds = Schema.Array(GroupId).check(
+  Schema.isMaxLength(groupLimits.groupsPerMember),
+  Schema.makeFilter(
+    (ids) => new Set(ids).size === ids.length || "a Recipe is shared to each Group once",
+  ),
+)
+
+/**
+ * The owner's sharing choice: a Visibility and its Groups. Group Visibility
+ * needs at least one Group; a Private Recipe is shared to none.
+ */
+export const Sharing = Schema.Struct({ visibility: Visibility, groupIds: GroupIds }).check(
+  Schema.makeFilter(({ visibility, groupIds }) => sharingProblem(visibility, groupIds) ?? true),
+)
+export type Sharing = typeof Sharing.Type
 
 const Millis = Schema.Int
 
@@ -104,6 +128,8 @@ export const Recipe = Schema.Struct({
   state: RecipeState,
   /** The chosen Visibility. Null until first published; kept while unpublished, for republishing. */
   visibility: Schema.NullOr(Visibility),
+  /** The Groups it is shared to (Group or Public Visibility). Kept while unpublished, for republishing. */
+  groupIds: GroupIds,
   /** Bumped on every write; a save names the version it was based on. */
   version: Schema.Int,
   createdAt: Millis,
@@ -112,7 +138,7 @@ export const Recipe = Schema.Struct({
   firstPublishedAt: Schema.NullOr(Millis),
   /** Set once, the first time the Recipe became Public. Orders the Public Feed. */
   firstPublicAt: Schema.NullOr(Millis),
-  /** The latest publish, which makes its Visibility the owner's last-used choice. */
+  /** The latest publish, which makes its Visibility and Groups the owner's last-used choice. */
   lastPublishedAt: Schema.NullOr(Millis),
   /**
    * Set while the Recipe is a Deleted Recipe, in Recently deleted. It keeps

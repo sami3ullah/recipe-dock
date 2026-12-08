@@ -1,8 +1,7 @@
-import { eq } from "drizzle-orm"
+import { eq, inArray } from "drizzle-orm"
 import { Effect, Layer, Schema } from "effect"
 
-import type { MemberId } from "@recipe-dock/domain"
-import { Country, MemberNotFound, MemberProfile, MemberStore } from "@recipe-dock/domain"
+import { Country, MemberId, MemberNotFound, MemberProfile, MemberStore } from "@recipe-dock/domain"
 
 import { Db } from "../db/db.ts"
 import { memberProfile, user } from "../db/schema.ts"
@@ -44,6 +43,40 @@ export const MemberStoreD1 = Layer.effect(
 
     return MemberStore.of({
       profile,
+      profiles: (ids) =>
+        ids.length === 0
+          ? Effect.succeed([])
+          : Effect.forEach(
+              // D1 binds at most 100 parameters per statement.
+              Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) =>
+                ids.slice(i * 90, i * 90 + 90),
+              ),
+              (chunk) =>
+                db
+                  .select({
+                    id: user.id,
+                    googleName: user.name,
+                    image: user.image,
+                    displayName: memberProfile.displayName,
+                    country: memberProfile.country,
+                  })
+                  .from(user)
+                  .leftJoin(memberProfile, eq(memberProfile.memberId, user.id))
+                  .where(inArray(user.id, chunk))
+                  .pipe(Effect.orDie),
+            ).pipe(
+              Effect.map((chunks) =>
+                chunks.flat().map(
+                  (row) =>
+                    new MemberProfile({
+                      id: MemberId.make(row.id),
+                      displayName: row.displayName ?? row.googleName,
+                      avatarUrl: row.image,
+                      country: decodeCountry(row.country),
+                    }),
+                ),
+              ),
+            ),
       updateProfile: (id, changes) =>
         Effect.gen(function* () {
           // Fails with MemberNotFound before writing for a Member who is gone.

@@ -12,7 +12,7 @@ import type { MemberId } from "./member.ts"
 import { EngagementStore, MemberStore, now, RecipeStore } from "./ports.ts"
 import type { Recipe, RecipeId, RecipePage, RecipeSummary } from "./recipe.ts"
 import { recipeAccess } from "./recipe-access.ts"
-import { RecipeNotAvailable } from "./recipes.ts"
+import { groupIdsOf, RecipeNotAvailable } from "./recipes.ts"
 
 /** A Recipe's engagement as one Member sees it. */
 export const Engagement = Schema.Struct({
@@ -37,16 +37,20 @@ export class LikersAreOwnerOnly extends Schema.TaggedError<LikersAreOwnerOnly>()
 
 /**
  * True when `member` may engage with `recipe`: a Published Recipe they can
- * see. Drafts have no engagement, not even for their owner.
+ * see. `memberGroupIds` are the Groups the Member is in. Drafts have no
+ * engagement, not even for their owner.
  */
-export const canEngage = (member: MemberId, recipe: Recipe) =>
-  recipe.state === "published" && recipeAccess(member, recipe) === "full"
+export const canEngage = (
+  member: MemberId,
+  recipe: Recipe,
+  memberGroupIds: ReadonlyArray<string>,
+) => recipe.state === "published" && recipeAccess(member, recipe, memberGroupIds) === "full"
 
 /** The Recipe, if `member` may engage with it; RecipeNotAvailable otherwise. */
 export const engageableRecipe = Effect.fn(function* (member: MemberId, id: RecipeId) {
   const store = yield* RecipeStore
   const found = yield* store.find(id)
-  if (Option.isNone(found) || !canEngage(member, found.value)) {
+  if (Option.isNone(found) || !canEngage(member, found.value, yield* groupIdsOf(member))) {
     return yield* new RecipeNotAvailable()
   }
   return found.value
@@ -134,6 +138,7 @@ export const myFavorites = Effect.fn("myFavorites")(function* (
   const store = yield* EngagementStore
   const recipes = yield* RecipeStore
   const page = yield* store.favoritesOf(member, { cursor, limit: FAVORITES_PAGE })
+  const memberGroupIds = yield* groupIdsOf(member)
   const found = yield* Effect.forEach(page.recipeIds, (id) => recipes.find(id), {
     concurrency: "unbounded",
   })
@@ -141,7 +146,7 @@ export const myFavorites = Effect.fn("myFavorites")(function* (
     recipes: found
       .filter(Option.isSome)
       .map(({ value }) => value)
-      .filter((recipe) => canEngage(member, recipe))
+      .filter((recipe) => canEngage(member, recipe, memberGroupIds))
       .map(summaryOf),
     nextCursor: page.nextCursor,
   } satisfies RecipePage

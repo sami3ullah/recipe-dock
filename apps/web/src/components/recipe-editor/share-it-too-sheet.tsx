@@ -16,10 +16,12 @@ const titleOf = (recipe: Recipe) => (recipe.title.trim() === "" ? "Untitled reci
 export const ShareItTooSheet = ({
   links,
   visibility,
+  groupIds,
   onDone,
 }: {
   readonly links: ReadonlyArray<Recipe>
   readonly visibility: Visibility
+  readonly groupIds: ReadonlyArray<string>
   readonly onDone: () => void
 }) => {
   const [busy, setBusy] = useState(false)
@@ -32,7 +34,16 @@ export const ShareItTooSheet = ({
       links.map((link) =>
         api.recipes.publish({
           params: { recipeId: link.id },
-          payload: { baseVersion: link.version, visibility },
+          payload: {
+            baseVersion: link.version,
+            visibility,
+            groupIds:
+              visibility === "group"
+                ? [...new Set([...link.groupIds, ...groupIds])]
+                : visibility === "public"
+                  ? link.groupIds
+                  : [],
+          },
         }),
       ),
     )

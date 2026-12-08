@@ -9,7 +9,9 @@ import type {
   ProfileChanges,
 } from "./member.ts"
 import type { Comment, CommentId } from "./comment.ts"
-import type { Recipe, RecipeId, RecipePage, Visibility } from "./recipe.ts"
+import type { Group, GroupId, GroupSummary, Membership } from "./group.ts"
+import type { GroupLimit } from "./group-limits.ts"
+import type { Recipe, RecipeId, RecipePage, RecipeSummary, Sharing } from "./recipe.ts"
 
 /**
  * Who is making this request. Implemented by packages/server with Better Auth
@@ -27,6 +29,8 @@ export class MemberStore extends Context.Service<
   MemberStore,
   {
     readonly profile: (id: MemberId) => Effect.Effect<MemberProfile, MemberNotFound>
+    /** The profiles of those of `ids` who still exist, in no particular order. */
+    readonly profiles: (ids: ReadonlyArray<MemberId>) => Effect.Effect<ReadonlyArray<MemberProfile>>
     /** Applies a Member's own changes. A display name set here outlives every Google sign-in. */
     readonly updateProfile: (
       id: MemberId,
@@ -68,8 +72,25 @@ export class RecipeStore extends Context.Service<
       member: MemberId,
       page: { readonly query: string; readonly cursor: string | null; readonly limit: number },
     ) => Effect.Effect<RecipePage>
-    /** The Visibility of the owner's most recently published Recipe, if any. */
-    readonly lastUsedVisibility: (ownerId: MemberId) => Effect.Effect<Visibility | null>
+    /** The Visibility and Groups of the owner's most recently published Recipe, if any. */
+    readonly lastUsedSharing: (ownerId: MemberId) => Effect.Effect<Sharing | null>
+    /**
+     * A Group Page: the Published Recipes shared to the Group (excluding
+     * Deleted Recipes), newest shared first. A Recipe keeps its `sharedAt`
+     * for as long as it stays in the Group.
+     */
+    readonly listSharedTo: (
+      groupId: GroupId,
+      page: { readonly cursor: string | null; readonly limit: number },
+    ) => Effect.Effect<{
+      readonly entries: ReadonlyArray<{ readonly recipe: RecipeSummary; readonly sharedAt: number }>
+      readonly nextCursor: string | null
+    }>
+    /** Every Recipe shared to the Group, Drafts and Deleted included, optionally only `ownerId`'s. */
+    readonly sharedTo: (
+      groupId: GroupId,
+      ownerId: MemberId | null,
+    ) => Effect.Effect<ReadonlyArray<Recipe>>
     /** Up to `limit` Recipes deleted at or before `deletedBy`, oldest deletion first. */
     readonly listDeletedBefore: (
       deletedBy: number,
@@ -150,6 +171,43 @@ export class PhotoStore extends Context.Service<
     readonly deleteRecipePhotos: (id: RecipeId) => Effect.Effect<void>
   }
 >()("recipe-dock/PhotoStore") {}
+
+/**
+ * Reads and writes Groups and their memberships. Implemented with Drizzle on
+ * D1. Group rules live in the use cases in `groups.ts`; the store only
+ * persists, but checks the membership limits it is given in the same write
+ * that adds a member, so two joins can never both slip past a limit.
+ */
+export class GroupStore extends Context.Service<
+  GroupStore,
+  {
+    /** Stores a new Group with its Group Admin as its first member. */
+    readonly insert: (group: Group, admin: Membership) => Effect.Effect<void>
+    readonly find: (id: GroupId) => Effect.Effect<Option.Option<Group>>
+    readonly findByInvite: (inviteToken: string) => Effect.Effect<Option.Option<Group>>
+    /** Writes the name, description, Group Admin and invite token. */
+    readonly update: (group: Group) => Effect.Effect<void>
+    /** Deletes the Group and every membership in it. */
+    readonly delete: (id: GroupId) => Effect.Effect<void>
+    /** The Group's members, longest-standing first. */
+    readonly members: (id: GroupId) => Effect.Effect<ReadonlyArray<Membership>>
+    /**
+     * Adds a member unless they already are one, the Group has
+     * `limits.members` members, or the Member is already in
+     * `limits.groupsPerMember` Groups. Checked in the same write.
+     */
+    readonly addMember: (
+      id: GroupId,
+      membership: Membership,
+      limits: { readonly members: number; readonly groupsPerMember: number },
+    ) => Effect.Effect<"added" | "alreadyMember" | Exclude<GroupLimit, "adminOf">>
+    readonly removeMember: (id: GroupId, memberId: MemberId) => Effect.Effect<void>
+    /** The Groups a Member is in, newest joined first. */
+    readonly groupsOf: (memberId: MemberId) => Effect.Effect<ReadonlyArray<GroupSummary>>
+    /** How many Groups a Member is Group Admin of. */
+    readonly adminCount: (memberId: MemberId) => Effect.Effect<number>
+  }
+>()("recipe-dock/GroupStore") {}
 
 /**
  * The Clock port. Every time-based rule reads time through Effect's `Clock`

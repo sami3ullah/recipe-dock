@@ -6,6 +6,7 @@
 import { defineRelations } from "drizzle-orm"
 
 import { account, authRelations, session, user, verification } from "./auth-schema.ts"
+import { groupMember, groupRecipe, groups } from "./group-schema.ts"
 import { comment, recipeFavorite, recipeLike } from "./engagement-schema.ts"
 import { memberProfile } from "./member-schema.ts"
 import { recipe } from "./recipe-schema.ts"
@@ -13,6 +14,9 @@ import { recipe } from "./recipe-schema.ts"
 export {
   account,
   comment,
+  groupMember,
+  groupRecipe,
+  groups,
   memberProfile,
   recipe,
   recipeFavorite,
@@ -30,6 +34,9 @@ export const relations = {
     verification,
     memberProfile,
     recipe,
+    groups,
+    groupMember,
+    groupRecipe,
     recipeLike,
     recipeFavorite,
     comment,

@@ -20,7 +20,9 @@ const statusText = ({ state, visibility }: MenuRecipe) =>
     ? "Draft"
     : visibility === "public"
       ? "Published · Public"
-      : "Published · Private"
+      : visibility === "group"
+        ? "Published · Groups"
+        : "Published · Private"
 
 const titleOf = ({ title }: MenuRecipe) => (title.trim() === "" ? "Untitled recipe" : title)
 
@@ -83,7 +85,10 @@ export const RecipeMenu = ({
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["recipes"] })
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: ["recipes"] })
+    await queryClient.invalidateQueries({ queryKey: ["groups"] })
+  }
 
   const run = async (action: () => Promise<void>) => {
     if (busy) return

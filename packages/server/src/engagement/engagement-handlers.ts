@@ -1,7 +1,13 @@
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
-import type { EngagementStore, MemberId, MemberStore, RecipeStore } from "@recipe-dock/domain"
+import type {
+  EngagementStore,
+  GroupStore,
+  MemberId,
+  MemberStore,
+  RecipeStore,
+} from "@recipe-dock/domain"
 import {
   deleteComment,
   editComment,
@@ -18,7 +24,7 @@ import {
 
 import { Api, CurrentMember } from "../api.ts"
 
-type Ports = RecipeStore | MemberStore | EngagementStore
+type Ports = RecipeStore | MemberStore | EngagementStore | GroupStore
 
 export const EngagementHandlers = HttpApiBuilder.group(
   Api,

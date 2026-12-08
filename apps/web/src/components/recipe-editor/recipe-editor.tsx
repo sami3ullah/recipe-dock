@@ -1,3 +1,4 @@
+import { sharingProblem } from "@recipe-dock/domain/recipe-access"
 import { Button } from "@recipe-dock/ui/components/button"
 import { ChevronLeftIcon, XIcon } from "@recipe-dock/ui/components/icons"
 import { cn } from "@recipe-dock/ui/lib/utils"
@@ -63,13 +64,15 @@ interface Base {
   readonly state: Recipe["state"]
   /** The Visibility it is published with, or kept for republishing. */
   readonly visibility: Recipe["visibility"]
+  readonly groupIds: ReadonlyArray<string>
 }
 
-const baseOf = ({ id, version, state, visibility }: Recipe): Base => ({
+const baseOf = ({ id, version, state, visibility, groupIds }: Recipe): Base => ({
   id,
   version,
   state,
   visibility,
+  groupIds,
 })
 
 /** A segment per question; finished questions are filled. */
@@ -87,8 +90,18 @@ const Progress = ({ screen }: { readonly screen: Screen }) => {
   )
 }
 
-const publishLabel = (visibility: Visibility) =>
-  visibility === "public" ? "Publish publicly" : "Publish privately"
+const publishLabels: Record<Visibility, string> = {
+  private: "Publish privately",
+  group: "Publish to groups",
+  public: "Publish publicly",
+}
+
+/** The Groups that go with a Visibility: none for Private. */
+const sharedTo = (visibility: Visibility, groupIds: ReadonlyArray<string>) =>
+  visibility === "private" ? [] : groupIds
+
+const sameGroups = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
+  a.length === b.length && a.every((id) => b.includes(id))
 
 /**
  * The one-question-per-screen Recipe editor: Name, Servings, Time,
@@ -117,6 +130,8 @@ export const RecipeEditor = ({
   const [problem, setProblem] = useState<Problem | null>(null)
   const [reviewProblems, setReviewProblems] = useState<ReadonlyArray<Problem> | null>(null)
   const [visibility, setVisibility] = useState<Visibility>(detail?.suggestedVisibility ?? "private")
+  const [groupIds, setGroupIds] = useState<ReadonlyArray<string>>(detail?.suggestedGroupIds ?? [])
+  const [groupProblem, setGroupProblem] = useState<string | null>(null)
   const [conflict, setConflict] = useState<Recipe | null>(null)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -236,6 +251,7 @@ export const RecipeEditor = ({
 
   const openOverview = async (recipeId: string) => {
     await queryClient.invalidateQueries({ queryKey: ["recipes"] })
+    await queryClient.invalidateQueries({ queryKey: ["groups"] })
     void navigate({ to: "/recipes/$recipeId", params: { recipeId } })
   }
 
@@ -249,19 +265,26 @@ export const RecipeEditor = ({
   const publish = () =>
     run(async () => {
       const problems = publishProblems(content)
+      const shared = sharedTo(visibility, groupIds)
+      const sharing = sharingProblem(visibility, shared)
       setReviewProblems(problems)
-      if (problems.length > 0) return
+      setGroupProblem(sharing)
+      if (problems.length > 0 || sharing !== null) return
       const saved = await persist()
       if (saved === null) return
-      // A Published Recipe's edit went live on save; only a new Visibility needs publishing.
-      if (saved.state === "published" && saved.visibility === visibility) {
+      // A Published Recipe's edit went live on save; only new sharing needs publishing.
+      if (
+        saved.state === "published" &&
+        saved.visibility === visibility &&
+        sameGroups(saved.groupIds, shared)
+      ) {
         await finish(saved.id)
         return
       }
       try {
         await api.recipes.publish({
           params: { recipeId: saved.id },
-          payload: { baseVersion: saved.version, visibility },
+          payload: { baseVersion: saved.version, visibility, groupIds: shared },
         })
         await finish(saved.id)
       } catch (error) {
@@ -270,9 +293,13 @@ export const RecipeEditor = ({
           "PublishChecksFailed",
         )
         const stale = failureOf<"recipes", "publish", "StaleRecipe">(error, "StaleRecipe")
+        const outside = failureOf<"recipes", "publish", "NotInGroup">(error, "NotInGroup")
         if (refused !== undefined) setReviewProblems(publishProblems(content, refused.checklist))
         else if (stale !== undefined) setConflict(stale.latest)
-        else setFailed(true)
+        else if (outside !== undefined) {
+          setGroupProblem("You're no longer in one of these groups")
+          void queryClient.invalidateQueries({ queryKey: ["groups"] })
+        } else setFailed(true)
       }
     })
 
@@ -294,7 +321,7 @@ export const RecipeEditor = ({
         ? dirty
           ? "Save changes"
           : "Done"
-        : publishLabel(visibility)
+        : publishLabels[visibility]
       : screen === "photo"
         ? "Skip for now"
         : "Continue"
@@ -322,6 +349,7 @@ export const RecipeEditor = ({
                 // Unpublished or made Private: carry on from its new version and state.
                 setBase(baseOf(changed))
                 if (changed.visibility !== null) setVisibility(changed.visibility)
+                setGroupIds(changed.groupIds)
               }}
             />
           )}
@@ -371,7 +399,16 @@ export const RecipeEditor = ({
             published={published}
             problems={reviewProblems ?? []}
             visibility={visibility}
-            onVisibility={setVisibility}
+            groupIds={groupIds}
+            groupProblem={groupProblem}
+            onVisibility={(chosen) => {
+              setVisibility(chosen)
+              setGroupProblem(null)
+            }}
+            onGroupIds={(chosen) => {
+              setGroupIds(chosen)
+              setGroupProblem(null)
+            }}
             onGo={(to) => go(to)}
           />
         ) : null}
@@ -404,6 +441,7 @@ export const RecipeEditor = ({
         <ShareItTooSheet
           links={toShare.links}
           visibility={visibility}
+          groupIds={sharedTo(visibility, groupIds)}
           onDone={() => void openOverview(toShare.recipeId)}
         />
       )}

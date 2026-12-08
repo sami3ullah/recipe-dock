@@ -6,7 +6,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 
 import { api, type Engagement, engagementQuery, isNotFound, likersQuery } from "../../lib/api.ts"
+import { OFFLINE_WRITE_MESSAGE, useOnline } from "../../lib/online.ts"
 import { MemberLink } from "../member-link.tsx"
+import { showToast } from "../undo-toast.tsx"
 
 const likesText = (count: number) => (count === 1 ? "1 like" : `${count} likes`)
 
@@ -54,6 +56,7 @@ export const EngagementBar = ({
   readonly isOwner: boolean
 }) => {
   const queryClient = useQueryClient()
+  const online = useOnline()
   const { data } = useQuery(engagementQuery(recipeId))
   const [showLikers, setShowLikers] = useState(false)
 
@@ -87,10 +90,21 @@ export const EngagementBar = ({
       ) : (
         <Button
           variant="outline"
-          className={cn("h-10 gap-2 px-4", data.liked && "border-primary text-primary")}
+          className={cn(
+            "h-10 gap-2 px-4",
+            data.liked && "border-primary text-primary",
+            !online && "opacity-50",
+          )}
           aria-pressed={data.liked}
+          aria-disabled={!online || undefined}
           disabled={busy}
-          onClick={() => toggle.mutate(data.liked ? "unlike" : "like")}
+          onClick={() => {
+            if (!online) {
+              showToast(OFFLINE_WRITE_MESSAGE)
+              return
+            }
+            toggle.mutate(data.liked ? "unlike" : "like")
+          }}
         >
           <ThumbsUpIcon className={cn("size-4", data.liked && "fill-current")} aria-hidden="true" />
           Like
@@ -99,10 +113,21 @@ export const EngagementBar = ({
       )}
       <Button
         variant="outline"
-        className={cn("h-10 gap-2 px-4", data.favorited && "border-primary text-primary")}
+        className={cn(
+          "h-10 gap-2 px-4",
+          data.favorited && "border-primary text-primary",
+          !online && "opacity-50",
+        )}
         aria-pressed={data.favorited}
+        aria-disabled={!online || undefined}
         disabled={busy}
-        onClick={() => toggle.mutate(data.favorited ? "unfavorite" : "favorite")}
+        onClick={() => {
+          if (!online) {
+            showToast(OFFLINE_WRITE_MESSAGE)
+            return
+          }
+          toggle.mutate(data.favorited ? "unfavorite" : "favorite")
+        }}
       >
         <HeartIcon className={cn("size-4", data.favorited && "fill-current")} aria-hidden="true" />
         Favorite

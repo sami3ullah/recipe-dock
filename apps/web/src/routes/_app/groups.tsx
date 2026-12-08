@@ -8,7 +8,9 @@ import { useState } from "react"
 import { PageTitle } from "../../components/app-shell.tsx"
 import { EmptyState } from "../../components/empty-state.tsx"
 import { GroupForm, type GroupFields } from "../../components/group-form.tsx"
+import { showToast } from "../../components/undo-toast.tsx"
 import { api, failureOf, type GroupSummary, myGroupsQuery } from "../../lib/api.ts"
+import { OFFLINE_WRITE_MESSAGE, useOnline } from "../../lib/online.ts"
 
 const memberCountText = (count: number) => (count === 1 ? "1 member" : `${count} members`)
 
@@ -28,6 +30,7 @@ const GroupRow = ({ group }: { readonly group: GroupSummary }) => (
 
 /** "New group": name and description in a sheet, then straight to the new Group Page. */
 const NewGroup = () => {
+  const online = useOnline()
   const [open, setOpen] = useState(false)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -48,8 +51,19 @@ const NewGroup = () => {
       <Button
         type="button"
         size="lg"
-        className="h-10 gap-2 self-start rounded-full px-4"
-        onClick={() => setOpen(true)}
+        aria-disabled={!online || undefined}
+        className={
+          online
+            ? "h-10 gap-2 self-start rounded-full px-4"
+            : "h-10 gap-2 self-start rounded-full px-4 opacity-50"
+        }
+        onClick={() => {
+          if (!online) {
+            showToast(OFFLINE_WRITE_MESSAGE)
+            return
+          }
+          setOpen(true)
+        }}
       >
         <PlusIcon className="size-4" />
         New group
@@ -79,12 +93,18 @@ const NewGroup = () => {
 
 /** The Groups tab: every Group the Member is in. */
 const Groups = () => {
+  const online = useOnline()
   const { data: groups, isPending, isError } = useQuery(myGroupsQuery)
   return (
     <>
       <PageTitle>Groups</PageTitle>
       <NewGroup />
-      {isPending ? <p className="text-muted-foreground">Opening your groups...</p> : null}
+      {isPending && online ? <p className="text-muted-foreground">Opening your groups...</p> : null}
+      {isPending && !online ? (
+        <EmptyState technique="wait" title="You're offline.">
+          Open Groups with a connection and it will stay ready offline.
+        </EmptyState>
+      ) : null}
       {isError ? (
         <EmptyState technique="wait" title="Your groups didn't load.">
           Please try again in a moment.

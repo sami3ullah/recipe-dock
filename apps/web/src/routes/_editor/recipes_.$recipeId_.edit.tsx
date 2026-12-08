@@ -1,19 +1,30 @@
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
+import { useEffect } from "react"
 
 import { AppPending } from "../../components/app-pending.tsx"
 import { isScreen, type Screen } from "../../components/recipe-editor/editor-model.ts"
 import { RecipeEditor } from "../../components/recipe-editor/recipe-editor.tsx"
 import { RecipeNotLoaded } from "../../components/recipe-not-available.tsx"
 import { recipeQuery } from "../../lib/api.ts"
+import { recordRecipeOpened } from "../../lib/offline-cache.ts"
+import { useOnline } from "../../lib/online.ts"
 
 const EditRecipe = () => {
   const { recipeId } = Route.useParams()
   const { screen } = Route.useSearch()
+  const queryClient = useQueryClient()
+  const online = useOnline()
   // Read once: the editor owns the Member's copy from here, and saves against its version.
   const { data, error, isPending } = useQuery({ ...recipeQuery(recipeId), staleTime: Infinity })
 
-  if (isPending) return <AppPending />
+  useEffect(() => {
+    if (data !== undefined) {
+      recordRecipeOpened(queryClient, data)
+    }
+  }, [data, queryClient])
+
+  if (isPending && online) return <AppPending />
   // Only the owner gets a suggested Visibility, so it doubles as "may edit".
   if (data === undefined || data.suggestedVisibility === null) {
     return (

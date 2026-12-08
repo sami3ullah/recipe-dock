@@ -17,6 +17,7 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { type FormEvent, useState } from "react"
 
 import { PageTitle } from "../../components/app-shell.tsx"
+import { SettingsInstallRow } from "../../components/install-prompt.tsx"
 import { MemberAvatar } from "../../components/member-avatar.tsx"
 import { api, isRefused, meQuery, moderationStatusQuery } from "../../lib/api.ts"
 import { countryOptions, isCountryCode } from "../../lib/countries.ts"
@@ -206,6 +207,7 @@ const Settings = () => {
           </div>
         </Section>
       ) : null}
+      <SettingsInstallRow />
       <Section title="About">
         <nav
           aria-label="Legal"

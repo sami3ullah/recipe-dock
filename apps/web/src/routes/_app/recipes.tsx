@@ -9,10 +9,12 @@ import { useState } from "react"
 import { PageTitle } from "../../components/app-shell.tsx"
 import { EmptyState } from "../../components/empty-state.tsx"
 import { ImportCards, useImportCards } from "../../components/import-cards.tsx"
+import { InstallPromptCard } from "../../components/install-prompt.tsx"
 import { RecentlyDeletedList } from "../../components/recently-deleted.tsx"
 import { RecipeSearchToolbar, SearchResultsView } from "../../components/recipe-search.tsx"
 import { CoverPhoto } from "../../components/recipe-view.tsx"
 import { myRecipesQuery, recentlyDeletedQuery, type RecipeSummary } from "../../lib/api.ts"
+import { useOnline } from "../../lib/online.ts"
 import { timeText, yieldText } from "../../lib/recipe-text.ts"
 
 const rowClass =
@@ -87,6 +89,7 @@ const RecentlyDeletedFoot = () => {
 
 /** My Recipes: the Member's own Recipes, Drafts badged, most recently edited first. */
 const MyRecipes = () => {
+  const online = useOnline()
   const [query, setQuery] = useState("")
   const [totalTime, setTotalTime] = useState<TotalTimeRange | null>(null)
   const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
@@ -106,8 +109,16 @@ const MyRecipes = () => {
         <SearchResultsView query={query} totalTime={totalTime} onClear={() => setQuery("")} />
       ) : (
         <>
+          <InstallPromptCard />
           <ImportCards items={importCards} />
-          {isPending ? <p className="text-muted-foreground">Opening your notebook...</p> : null}
+          {isPending && online ? (
+            <p className="text-muted-foreground">Opening your notebook...</p>
+          ) : null}
+          {isPending && !online ? (
+            <EmptyState technique="wait" title="You're offline.">
+              Open My Recipes with a connection and it will stay ready offline.
+            </EmptyState>
+          ) : null}
           {isError ? (
             <EmptyState technique="wait" title="Your recipes didn't load.">
               Please try again in a moment.

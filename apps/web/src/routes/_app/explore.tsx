@@ -11,6 +11,7 @@ import { RecipeSearchToolbar, SearchResultsView } from "../../components/recipe-
 import { CoverPhoto, TagList } from "../../components/recipe-view.tsx"
 import { type PublicFeedRecipe, publicFeedQuery } from "../../lib/api.ts"
 import { countryName } from "../../lib/countries.ts"
+import { useOnline } from "../../lib/online.ts"
 import { timeText, yieldText } from "../../lib/recipe-text.ts"
 
 const FeedRow = ({ entry }: { readonly entry: PublicFeedRecipe }) => {
@@ -50,6 +51,7 @@ const FeedRow = ({ entry }: { readonly entry: PublicFeedRecipe }) => {
 
 /** Explore: the Public Feed, ordered by when each Recipe first became Public, newest first. */
 const Explore = () => {
+  const online = useOnline()
   const [query, setQuery] = useState("")
   const [totalTime, setTotalTime] = useState<TotalTimeRange | null>(null)
   const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
@@ -69,7 +71,14 @@ const Explore = () => {
         <SearchResultsView query={query} totalTime={totalTime} onClear={() => setQuery("")} />
       ) : (
         <>
-          {isPending ? <p className="text-muted-foreground">Opening the feed...</p> : null}
+          {isPending && online ? (
+            <p className="text-muted-foreground">Opening the feed...</p>
+          ) : null}
+          {isPending && !online ? (
+            <EmptyState technique="wait" title="You're offline.">
+              Open Explore with a connection and it will stay ready offline.
+            </EmptyState>
+          ) : null}
           {isError ? (
             <EmptyState technique="wait" title="Explore didn't load.">
               Please try again in a moment.

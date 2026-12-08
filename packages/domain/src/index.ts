@@ -358,3 +358,21 @@ export {
   typeItMyself,
   viewOriginal,
 } from "./imports.ts"
+export {
+  decideInstallPrompt,
+  INSTALL_PROMPT_COOLDOWN_DAYS,
+  INSTALL_PROMPT_COOLDOWN_MS,
+  INSTALL_PROMPT_MAX_DISMISSALS,
+  INSTALL_PROMPT_MIN_DAYS,
+  type InstallPlatform,
+  type InstallPromptDecision,
+  type InstallPromptInput,
+  type InstallPromptScreen,
+} from "./install-prompt.ts"
+export {
+  OFFLINE_RECENT_RECIPE_LIMIT,
+  type OfflineRecipeEntry,
+  recordOpenedRecipe,
+  removeOfflineRecipe,
+  retainedOfflineRecipeIds,
+} from "./offline-retention.ts"

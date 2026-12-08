@@ -6,6 +6,7 @@ import { useState } from "react"
 
 import { type LinkedRecipe, recipeQuery } from "../lib/api.ts"
 import { setScaledYield, useCookRecipeState } from "../lib/cook-state.ts"
+import { useOnline } from "../lib/online.ts"
 import { scaledForLine, timeText, type YieldScale } from "../lib/recipe-text.ts"
 import { EmptyState } from "./empty-state.tsx"
 import { MemberLink } from "./member-link.tsx"
@@ -26,6 +27,7 @@ const LinkedRecipeView = ({
   readonly outerScaled: boolean
   readonly onHowToMake: HowToMake
 }) => {
+  const online = useOnline()
   const { data, error, isPending } = useQuery({
     ...recipeQuery(link.id),
     enabled: link.access === "full",
@@ -42,7 +44,7 @@ const LinkedRecipeView = ({
       </>
     )
   }
-  if (isPending) {
+  if (isPending && online) {
     return (
       <>
         <SheetTitle className="font-serif text-3xl">{titleOf(link.title ?? "")}</SheetTitle>

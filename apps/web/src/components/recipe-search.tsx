@@ -16,6 +16,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react"
 
 import { type SearchResult, searchRecipesQuery, searchSuggestionsQuery } from "../lib/api.ts"
 import { countryName } from "../lib/countries.ts"
+import { useOnline } from "../lib/online.ts"
 import { addRecentSearch, readRecentSearches, removeRecentSearch } from "../lib/recent-searches.ts"
 import { timeText, yieldText } from "../lib/recipe-text.ts"
 import { EmptyState } from "./empty-state.tsx"
@@ -46,10 +47,16 @@ const SearchSuggestionsPanel = ({
   readonly onRemoveRecent: (query: string) => void
   readonly onNavigateRecipe: () => void
 }) => {
+  const online = useOnline()
   const trimmed = draft.trim()
-  const { data: suggestions, isFetching } = useQuery(
-    searchSuggestionsQuery({ query: trimmed, groupId: groupId ?? null, totalTime }),
-  )
+  const { data: suggestions, isFetching } = useQuery({
+    ...searchSuggestionsQuery({ query: trimmed, groupId: groupId ?? null, totalTime }),
+    enabled: online && trimmed !== "",
+  })
+
+  if (!online) {
+    return <p className="px-2 py-3 text-sm text-muted-foreground">Search needs a connection</p>
+  }
 
   if (trimmed === "") {
     return (
@@ -567,8 +574,12 @@ export const SearchResultsView = ({
   readonly totalTime: TotalTimeRange | null
   readonly onClear: () => void
 }) => {
+  const online = useOnline()
   const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
-    useInfiniteQuery(searchRecipesQuery({ query, groupId, totalTime }))
+    useInfiniteQuery({
+      ...searchRecipesQuery({ query, groupId, totalTime }),
+      enabled: online,
+    })
   const recipes = data?.pages.flatMap((page) => page.recipes)
   const totalCount = data?.pages[0]?.totalCount
 
@@ -588,37 +599,45 @@ export const SearchResultsView = ({
         </Button>
       </div>
 
-      {isPending ? <p className="text-muted-foreground">Searching…</p> : null}
-      {isError ? (
-        <EmptyState technique="wait" title="Search didn't load.">
-          Please try again in a moment.
+      {!online ? (
+        <EmptyState technique="wait" title="Search needs a connection">
+          Connect to the internet to search recipes.
         </EmptyState>
-      ) : null}
-      {recipes?.length === 0 ? (
-        <EmptyState technique="bowl" title="No matching recipes.">
-          Try another word or clear the Total Time chip.
-        </EmptyState>
-      ) : null}
-      {recipes === undefined || recipes.length === 0 ? null : (
-        <ul aria-label="Search results" className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-          {recipes.map((entry) => (
-            <li key={entry.recipe.id}>
-              <SearchResultCard entry={entry} />
-            </li>
-          ))}
-        </ul>
+      ) : (
+        <>
+          {isPending ? <p className="text-muted-foreground">Searching…</p> : null}
+          {isError ? (
+            <EmptyState technique="wait" title="Search didn't load.">
+              Please try again in a moment.
+            </EmptyState>
+          ) : null}
+          {recipes?.length === 0 ? (
+            <EmptyState technique="bowl" title="No matching recipes.">
+              Try another word or clear the Total Time chip.
+            </EmptyState>
+          ) : null}
+          {recipes === undefined || recipes.length === 0 ? null : (
+            <ul aria-label="Search results" className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+              {recipes.map((entry) => (
+                <li key={entry.recipe.id}>
+                  <SearchResultCard entry={entry} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {hasNextPage ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              className="h-10 self-center px-5"
+              onClick={() => (isFetchingNextPage ? undefined : void fetchNextPage())}
+            >
+              Show more
+            </Button>
+          ) : null}
+        </>
       )}
-      {hasNextPage ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="lg"
-          className="h-10 self-center px-5"
-          onClick={() => (isFetchingNextPage ? undefined : void fetchNextPage())}
-        >
-          Show more
-        </Button>
-      ) : null}
     </section>
   )
 }

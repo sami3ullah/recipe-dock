@@ -12,8 +12,10 @@ import {
   engagementQuery,
   isNotFound,
 } from "../../lib/api.ts"
+import { OFFLINE_WRITE_MESSAGE, useOnline } from "../../lib/online.ts"
 import { MemberLink } from "../member-link.tsx"
 import { ReportSheet, type ReportTarget } from "../report-sheet.tsx"
+import { showToast } from "../undo-toast.tsx"
 import { CommentBody } from "./comment-body.tsx"
 
 type Reply = CommentView["replies"][number]
@@ -57,6 +59,7 @@ const CommentForm = ({
   readonly onCancel?: () => void
 }) => {
   const id = useId()
+  const online = useOnline()
   const [text, setText] = useState(initial)
   const send = useMutation({
     mutationFn: () => onSubmit(text.trim()),
@@ -65,6 +68,10 @@ const CommentForm = ({
   const tooLong = text.length > commentLimits.text
   const submit = (event: FormEvent) => {
     event.preventDefault()
+    if (!online) {
+      showToast(OFFLINE_WRITE_MESSAGE)
+      return
+    }
     if (text.trim() === "" || tooLong || send.isPending) return
     send.mutate()
   }
@@ -78,6 +85,11 @@ const CommentForm = ({
         value={text}
         placeholder={label}
         aria-invalid={tooLong}
+        readOnly={!online}
+        className={!online ? "opacity-50" : undefined}
+        onClick={() => {
+          if (!online) showToast(OFFLINE_WRITE_MESSAGE)
+        }}
         onChange={(event) => setText(event.target.value)}
       />
       <div className="flex flex-wrap items-center justify-end gap-2">
@@ -94,8 +106,9 @@ const CommentForm = ({
         )}
         <Button
           type="submit"
-          className="h-9 px-4"
-          disabled={text.trim() === "" || tooLong || send.isPending}
+          className={!online ? "h-9 px-4 opacity-50" : "h-9 px-4"}
+          aria-disabled={!online || undefined}
+          disabled={online && (text.trim() === "" || tooLong || send.isPending)}
         >
           {submitLabel}
         </Button>
@@ -122,6 +135,7 @@ const CommentItem = ({
   readonly onReport: (commentId: string) => void
 }) => {
   const refresh = useRefreshThread(recipeId)
+  const online = useOnline()
   const [mode, setMode] = useState<"read" | "edit" | "confirmDelete">("read")
   const remove = useMutation({
     mutationFn: () => api.engagement.deleteComment({ params: { commentId: comment.id } }),
@@ -184,22 +198,70 @@ const CommentItem = ({
       ) : mode === "read" ? (
         <div className="flex gap-1">
           {onReply === undefined ? null : (
-            <Button variant="ghost" size="sm" onClick={onReply}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-disabled={!online || undefined}
+              className={online ? "" : "opacity-50"}
+              onClick={() => {
+                if (!online) {
+                  showToast(OFFLINE_WRITE_MESSAGE)
+                  return
+                }
+                onReply()
+              }}
+            >
               Reply
             </Button>
           )}
           {comment.canEdit ? (
-            <Button variant="ghost" size="sm" onClick={() => setMode("edit")}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-disabled={!online || undefined}
+              className={online ? "" : "opacity-50"}
+              onClick={() => {
+                if (!online) {
+                  showToast(OFFLINE_WRITE_MESSAGE)
+                  return
+                }
+                setMode("edit")
+              }}
+            >
               Edit
             </Button>
           ) : null}
           {comment.canDelete ? (
-            <Button variant="ghost" size="sm" onClick={() => setMode("confirmDelete")}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-disabled={!online || undefined}
+              className={online ? "" : "opacity-50"}
+              onClick={() => {
+                if (!online) {
+                  showToast(OFFLINE_WRITE_MESSAGE)
+                  return
+                }
+                setMode("confirmDelete")
+              }}
+            >
               Delete
             </Button>
           ) : null}
           {comment.canReport ? (
-            <Button variant="ghost" size="sm" onClick={() => onReport(comment.id)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-disabled={!online || undefined}
+              className={online ? "" : "opacity-50"}
+              onClick={() => {
+                if (!online) {
+                  showToast(OFFLINE_WRITE_MESSAGE)
+                  return
+                }
+                onReport(comment.id)
+              }}
+            >
               Report
             </Button>
           ) : null}
@@ -279,8 +341,8 @@ export const Comments = ({ recipeId }: { readonly recipeId: string }) => {
       <h2 id="comments-heading" className="font-serif text-2xl">
         Comments
       </h2>
-      {isError ? (
-        <p className="text-muted-foreground">The comments didn't load. Please try again.</p>
+      {isError && data === undefined ? (
+        <p className="text-muted-foreground">The comments didn&apos;t load. Please try again.</p>
       ) : null}
       {data === undefined || data.length === 0 ? null : (
         <ul aria-label="Comments" className="flex flex-col gap-5">

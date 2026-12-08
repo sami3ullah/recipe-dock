@@ -12,8 +12,8 @@ import {
   ShieldAlertIcon,
 } from "@recipe-dock/ui/components/icons"
 import { cn } from "@recipe-dock/ui/lib/utils"
-import { useQuery } from "@tanstack/react-query"
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router"
 import { type MouseEvent, useCallback, useEffect, useMemo, useState } from "react"
 
 import { PageTitle } from "../../components/app-shell.tsx"
@@ -28,6 +28,7 @@ import { RecipeMenu } from "../../components/recipe-menu.tsx"
 import { RecipeNotLoaded } from "../../components/recipe-not-available.tsx"
 import { CoverPhoto, TagList } from "../../components/recipe-view.tsx"
 import { ReportSheet, type ReportTarget } from "../../components/report-sheet.tsx"
+import { showToast } from "../../components/undo-toast.tsx"
 import { YieldStepper } from "../../components/yield-stepper.tsx"
 import { editorContentOf, recipeQuery } from "../../lib/api.ts"
 import {
@@ -38,7 +39,10 @@ import {
   useCookRecipeState,
 } from "../../lib/cook-state.ts"
 import { countryName } from "../../lib/countries.ts"
+import { recordInstallOverviewOpened } from "../../lib/install-prompt.ts"
 import { legal } from "../../lib/legal.ts"
+import { recordRecipeOpened } from "../../lib/offline-cache.ts"
+import { OFFLINE_WRITE_MESSAGE, useOnline } from "../../lib/online.ts"
 import { scaledForLine, timeText, updatedText, type YieldScale } from "../../lib/recipe-text.ts"
 import { remainingMsOf, useActiveTimers, useTimerClock } from "../../lib/timer-state.ts"
 
@@ -59,6 +63,9 @@ const isInteractiveTarget = (target: EventTarget | null): boolean => {
 const RecipeOverview = () => {
   const { recipeId } = Route.useParams()
   const navigate = useNavigate()
+  const router = useRouter()
+  const queryClient = useQueryClient()
+  const online = useOnline()
   const { data, error, isPending } = useQuery(recipeQuery(recipeId))
   const [copiedLink, setCopiedLink] = useState(false)
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null)
@@ -90,6 +97,16 @@ const RecipeOverview = () => {
     () => activeTimers.find((t) => t.status === "checking" || t.status === "done"),
     [activeTimers],
   )
+
+  useEffect(() => {
+    if (data !== undefined) {
+      recordRecipeOpened(queryClient, data)
+      recordInstallOverviewOpened()
+      if (online) {
+        void router.preloadRoute({ to: "/recipes/$recipeId/cook", params: { recipeId } })
+      }
+    }
+  }, [data, online, queryClient, recipeId, router])
 
   const tickedSet = useMemo(() => new Set(cookState.ticked), [cookState.ticked])
   const stepsCount = data === undefined ? 0 : editorContentOf(data.recipe).steps.length
@@ -132,7 +149,7 @@ const RecipeOverview = () => {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [canCook, startCookMode])
 
-  if (isPending) return <p className="text-muted-foreground">Opening recipe...</p>
+  if (isPending && online) return <p className="text-muted-foreground">Opening recipe...</p>
   if (data === undefined) return <RecipeNotLoaded error={error} />
 
   const { recipe, author, suggestedVisibility, linkedRecipes } = data
@@ -272,18 +289,32 @@ const RecipeOverview = () => {
 
           <div className="flex flex-wrap gap-2">
             {isOwner ? (
-              <Link
-                to="/recipes/$recipeId/edit"
-                params={{ recipeId: recipe.id }}
-                search={{ screen: recipe.state === "draft" ? "review" : "name" }}
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "lg" }),
-                  "h-10 gap-2 px-4",
-                )}
-              >
-                <PenLineIcon className="size-4" />
-                {recipe.state === "draft" ? "Carry on writing" : "Edit"}
-              </Link>
+              online ? (
+                <Link
+                  to="/recipes/$recipeId/edit"
+                  params={{ recipeId: recipe.id }}
+                  search={{ screen: recipe.state === "draft" ? "review" : "name" }}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "lg" }),
+                    "h-10 gap-2 px-4",
+                  )}
+                >
+                  <PenLineIcon className="size-4" />
+                  {recipe.state === "draft" ? "Carry on writing" : "Edit"}
+                </Link>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  aria-disabled="true"
+                  className="h-10 gap-2 px-4 opacity-50"
+                  onClick={() => showToast(OFFLINE_WRITE_MESSAGE)}
+                >
+                  <PenLineIcon className="size-4" />
+                  {recipe.state === "draft" ? "Carry on writing" : "Edit"}
+                </Button>
+              )
             ) : null}
             <Button
               type="button"
@@ -306,14 +337,19 @@ const RecipeOverview = () => {
                 type="button"
                 variant="ghost"
                 size="lg"
-                className="h-10 gap-2 px-3 text-muted-foreground"
-                onClick={() =>
+                aria-disabled={!online || undefined}
+                className={cn("h-10 gap-2 px-3 text-muted-foreground", !online && "opacity-50")}
+                onClick={() => {
+                  if (!online) {
+                    showToast(OFFLINE_WRITE_MESSAGE)
+                    return
+                  }
                   setReportTarget({
                     kind: "recipe",
                     id: recipe.id,
                     label: recipe.title.trim() === "" ? "this recipe" : recipe.title,
                   })
-                }
+                }}
               >
                 <FlagIcon className="size-4" />
                 Report

@@ -6,6 +6,7 @@
 import { Effect } from "effect"
 
 import type { Comment, CommentId } from "./comment.ts"
+import type { DataExportId } from "./data-export.ts"
 import type { Group, GroupId } from "./group.ts"
 import type { MemberId } from "./member.ts"
 import type {
@@ -41,6 +42,7 @@ export interface NotifyInput {
   readonly recipeId?: RecipeId | null
   readonly commentId?: CommentId | null
   readonly groupId?: GroupId | null
+  readonly exportId?: DataExportId | null
   readonly targetTitle?: string | null
   readonly groupName?: string | null
 }
@@ -63,6 +65,7 @@ export const notify = Effect.fn("notify")(function* (input: NotifyInput) {
     recipeId: input.recipeId ?? null,
     commentId: input.commentId ?? null,
     groupId: input.groupId ?? null,
+    exportId: input.exportId ?? null,
     targetTitle: input.targetTitle ?? null,
     groupName: input.groupName ?? null,
     readAt: null,
@@ -428,6 +431,7 @@ export const myNotifications = Effect.fn("myNotifications")(function* (
       recipeId: item.recipeId,
       commentId: item.commentId,
       groupId: item.groupId,
+      exportId: item.exportId ?? null,
       targetTitle: liveTitle ?? item.targetTitle,
       groupName: item.groupName,
       read: item.readAt !== null,

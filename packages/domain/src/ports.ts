@@ -10,6 +10,7 @@ import type {
   ProfileChanges,
 } from "./member.ts"
 import type { Comment, CommentId } from "./comment.ts"
+import type { DataExport, DataExportId } from "./data-export.ts"
 import type { Group, GroupId, GroupSummary, Membership } from "./group.ts"
 import type { GroupLimit } from "./group-limits.ts"
 import type {
@@ -52,12 +53,29 @@ export class MemberStore extends Context.Service<
     readonly accountState: (id: MemberId) => Effect.Effect<MemberAccountState, MemberNotFound>
     /** The subset of `ids` whose accounts are currently suspended. */
     readonly suspendedIds: (ids: ReadonlyArray<MemberId>) => Effect.Effect<ReadonlyArray<MemberId>>
+    /** The subset of `ids` whose content is hidden (suspended OR in Account Deletion grace period). */
+    readonly hiddenMemberIds: (
+      ids: ReadonlyArray<MemberId>,
+    ) => Effect.Effect<ReadonlyArray<MemberId>>
     /** Marks a Member as suspended with `reason` at `at`. */
     readonly suspend: (
       id: MemberId,
       reason: string,
       at: number,
     ) => Effect.Effect<void, MemberNotFound>
+    /** Marks a Member as pending Account Deletion at `at`. */
+    readonly scheduleDeletion: (id: MemberId, at: number) => Effect.Effect<void, MemberNotFound>
+    /** Cancels Account Deletion during the 30-day grace period. */
+    readonly cancelDeletion: (id: MemberId) => Effect.Effect<void, MemberNotFound>
+    /** Ends every active session of `id` across all devices. */
+    readonly revokeSessions: (id: MemberId) => Effect.Effect<void>
+    /** Up to `limit` Members whose deletion grace period or suspension expired at or before `dueBeforeMs`. */
+    readonly listAccountsDueForErasure: (
+      dueBeforeMs: number,
+      limit: number,
+    ) => Effect.Effect<ReadonlyArray<MemberId>>
+    /** Permanently deletes the Member's `user` row (cascading owned rows). */
+    readonly eraseMember: (id: MemberId) => Effect.Effect<void>
   }
 >()("recipe-dock/MemberStore") {}
 
@@ -89,6 +107,8 @@ export class RecipeStore extends Context.Service<
         readonly totalTime?: TotalTimeRange | null
       },
     ) => Effect.Effect<RecipePage>
+    /** Every Recipe owned by `ownerId`, including Drafts and Recently deleted. */
+    readonly listAllOwnedBy: (ownerId: MemberId) => Effect.Effect<ReadonlyArray<Recipe>>
     /** Every Tag on the owner's own Recipes, Drafts included, each once. */
     readonly tagsUsedBy: (ownerId: MemberId) => Effect.Effect<ReadonlyArray<Tag>>
     /**
@@ -249,6 +269,20 @@ export class EngagementStore extends Context.Service<
     readonly commentsOn: (recipe: RecipeId) => Effect.Effect<ReadonlyArray<Comment>>
     /** How many Comments the Member has posted since `since`, deleted ones included. */
     readonly commentsPostedSince: (author: MemberId, since: number) => Effect.Effect<number>
+    /** Every Comment authored by `author`, oldest first. */
+    readonly commentsByAuthor: (author: MemberId) => Effect.Effect<ReadonlyArray<Comment>>
+    /** True when `commentId` has at least one non-deleted reply. */
+    readonly hasReplies: (commentId: CommentId) => Effect.Effect<boolean>
+    /** Permanently deletes a Comment row (used during Account Erasure). */
+    readonly deleteCommentHard: (commentId: CommentId) => Effect.Effect<void>
+    /** Every Like by `member`, newest first. */
+    readonly likesByMember: (
+      member: MemberId,
+    ) => Effect.Effect<ReadonlyArray<{ readonly recipeId: RecipeId; readonly likedAt: number }>>
+    /** Every Favorite by `member`, newest first. */
+    readonly favoritesByMember: (
+      member: MemberId,
+    ) => Effect.Effect<ReadonlyArray<{ readonly recipeId: RecipeId; readonly favoritedAt: number }>>
   }
 >()("recipe-dock/EngagementStore") {}
 
@@ -276,6 +310,7 @@ export class PhotoStore extends Context.Service<
     readonly read: (
       key: string,
     ) => Effect.Effect<Option.Option<StoredPhoto & { readonly body: ReadableStream<Uint8Array> }>>
+    readonly put: (key: string, body: Uint8Array, contentType: string) => Effect.Effect<void>
     readonly remove: (keys: ReadonlyArray<string>) => Effect.Effect<void>
     /**
      * Deletes every photo object stored under a Recipe's prefix. Deleting what
@@ -424,6 +459,8 @@ export class ReportStore extends Context.Service<
       targetId: string,
     ) => Effect.Effect<ReadonlyArray<Report>>
     readonly update: (report: Report) => Effect.Effect<void>
+    /** Deletes all non-open (closed) Reports filed by `reporterId`. Open Reports stay. */
+    readonly deleteClosedByReporter: (reporterId: MemberId) => Effect.Effect<void>
   }
 >()("recipe-dock/ReportStore") {}
 
@@ -454,6 +491,8 @@ export class ImportStore extends Context.Service<
     readonly findOrphanedOriginals: (limit: number) => Effect.Effect<ReadonlyArray<Original>>
     /** True when any Recipe or non-terminal Import still references `originalId`. */
     readonly isOriginalReferenced: (originalId: OriginalId) => Effect.Effect<boolean>
+    /** Every Original owned by `ownerId`, oldest first. */
+    readonly listOriginalsByOwner: (ownerId: MemberId) => Effect.Effect<ReadonlyArray<Original>>
   }
 >()("recipe-dock/ImportStore") {}
 
@@ -464,6 +503,31 @@ export class ImportQueue extends Context.Service<
     readonly enqueue: (importId: ImportId, delaySeconds?: number) => Effect.Effect<void>
   }
 >()("recipe-dock/ImportQueue") {}
+
+/** Reads and writes Data Export jobs. Implemented with Drizzle on D1. */
+export class DataExportStore extends Context.Service<
+  DataExportStore,
+  {
+    readonly insert: (record: DataExport) => Effect.Effect<void>
+    readonly find: (id: DataExportId) => Effect.Effect<Option.Option<DataExport>>
+    readonly latestFor: (ownerId: MemberId) => Effect.Effect<Option.Option<DataExport>>
+    readonly listFor: (ownerId: MemberId) => Effect.Effect<ReadonlyArray<DataExport>>
+    readonly update: (record: DataExport) => Effect.Effect<void>
+    /** Ready exports whose `expiresAt <= nowMs`, up to `limit`. */
+    readonly listExpiredBefore: (
+      nowMs: number,
+      limit: number,
+    ) => Effect.Effect<ReadonlyArray<DataExport>>
+  }
+>()("recipe-dock/DataExportStore") {}
+
+/** Enqueues background Data Export jobs onto Cloudflare Queues. */
+export class DataExportQueue extends Context.Service<
+  DataExportQueue,
+  {
+    readonly enqueue: (exportId: DataExportId) => Effect.Effect<void>
+  }
+>()("recipe-dock/DataExportQueue") {}
 
 export type AiReadInput =
   | { readonly kind: "text"; readonly text: string }

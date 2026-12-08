@@ -26,6 +26,7 @@ export const notification = sqliteTable(
     recipeId: text("recipe_id").references(() => recipe.id, { onDelete: "cascade" }),
     commentId: text("comment_id"),
     groupId: text("group_id"),
+    exportId: text("export_id"),
     targetTitle: text("target_title"),
     groupName: text("group_name"),
     readAt: integer("read_at"),

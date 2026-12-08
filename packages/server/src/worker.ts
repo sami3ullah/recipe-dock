@@ -11,12 +11,17 @@ import { HttpRouter } from "effect/http"
 import type { AiReader, AuthSession } from "@recipe-dock/domain"
 import {
   dailyCleanup,
+  DataExportId,
   ImportId,
+  processDataExport,
   processImport,
   publicSitemap,
   RecipeId,
   viewTeaser,
 } from "@recipe-dock/domain"
+
+import { DataExportQueueCF } from "./account/data-export-queue-cf.ts"
+import { DataExportStoreD1 } from "./account/data-export-store-d1.ts"
 
 import { AuthSessionLive } from "./auth/auth-session-live.ts"
 import { getAuth } from "./auth/auth.ts"
@@ -72,11 +77,13 @@ const adapters = (env: Env) =>
     NotificationStoreD1,
     ReportStoreD1,
     ImportStoreD1,
+    DataExportStoreD1,
   ).pipe(
     Layer.provide(DbLive(env.DB)),
     Layer.merge(PhotoStoreR2(env.PHOTOS, env.PHOTOS_S3)),
     Layer.merge(TeaserCacheLive),
     Layer.merge(ImportQueueCF(env.IMPORT_QUEUE)),
+    Layer.merge(DataExportQueueCF(env.IMPORT_QUEUE)),
   )
 
 export const makeWorker = (ports: Ports) => {
@@ -182,6 +189,21 @@ export const makeWorker = (ports: Ports) => {
           const importId = ImportId.make(body.importId)
           jobs.push(
             processImport(importId).pipe(
+              Effect.provide(layer),
+              Effect.ensuring(Effect.sync(() => message.ack())),
+            ),
+          )
+        } else if (
+          typeof body === "object" &&
+          body !== null &&
+          "kind" in body &&
+          body.kind === "export" &&
+          "exportId" in body &&
+          typeof body.exportId === "string"
+        ) {
+          const exportId = DataExportId.make(body.exportId)
+          jobs.push(
+            processDataExport(exportId).pipe(
               Effect.provide(layer),
               Effect.ensuring(Effect.sync(() => message.ack())),
             ),

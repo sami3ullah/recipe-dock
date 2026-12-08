@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, gte, lt, lte, or, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, gt, gte, isNull, lt, lte, or, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
 import {
@@ -45,7 +45,7 @@ export const EngagementStoreD1 = Layer.effect(
                 Number,
               ),
             commentCount:
-              sql<number>`(select count(*) from ${comment} where ${comment.recipeId} = ${recipeId} and ${comment.deletedAt} is null and ${comment.moderatorHiddenAt} is null)`.mapWith(
+              sql<number>`(select count(*) from ${comment} where ${comment.recipeId} = ${recipeId} and ${comment.deletedAt} is null and ${comment.moderatorHiddenAt} is null and not exists (select 1 from member_profile mp where mp.member_id = ${comment.authorId} and (mp.suspended_at is not null or mp.deletion_scheduled_at is not null)))`.mapWith(
                 Number,
               ),
           })
@@ -69,7 +69,7 @@ export const EngagementStoreD1 = Layer.effect(
                 Number,
               ),
             commentCount:
-              sql<number>`(select count(*) from ${comment} where ${comment.recipeId} = ${recipeId} and ${comment.deletedAt} is null and ${comment.moderatorHiddenAt} is null)`.mapWith(
+              sql<number>`(select count(*) from ${comment} where ${comment.recipeId} = ${recipeId} and ${comment.deletedAt} is null and ${comment.moderatorHiddenAt} is null and not exists (select 1 from member_profile mp where mp.member_id = ${comment.authorId} and (mp.suspended_at is not null or mp.deletion_scheduled_at is not null)))`.mapWith(
                 Number,
               ),
           })
@@ -101,6 +101,7 @@ export const EngagementStoreD1 = Layer.effect(
         db
           .update(comment)
           .set({
+            authorId: row.authorId,
             text: row.text,
             editedAt: row.editedAt,
             deletedAt: row.deletedAt,
@@ -130,6 +131,59 @@ export const EngagementStoreD1 = Layer.effect(
           .pipe(
             Effect.orDie,
             Effect.map(([row]) => row?.n ?? 0),
+          ),
+
+      commentsByAuthor: (author) =>
+        db
+          .select()
+          .from(comment)
+          .where(eq(comment.authorId, author))
+          .orderBy(asc(comment.createdAt), sql`rowid`)
+          .pipe(
+            Effect.orDie,
+            Effect.map((rows) => rows.map((row) => decodeComment(row))),
+          ),
+
+      hasReplies: (commentId) =>
+        db
+          .select({ n: count() })
+          .from(comment)
+          .where(and(eq(comment.parentId, commentId), isNull(comment.deletedAt)))
+          .pipe(
+            Effect.orDie,
+            Effect.map(([row]) => (row?.n ?? 0) > 0),
+          ),
+
+      deleteCommentHard: (commentId) =>
+        db.delete(comment).where(eq(comment.id, commentId)).pipe(Effect.orDie, Effect.asVoid),
+
+      likesByMember: (member) =>
+        db
+          .select({ recipeId: recipeLike.recipeId, likedAt: recipeLike.likedAt })
+          .from(recipeLike)
+          .where(eq(recipeLike.memberId, member))
+          .orderBy(desc(recipeLike.likedAt))
+          .pipe(
+            Effect.orDie,
+            Effect.map((rows) =>
+              rows.map((r) => ({ recipeId: RecipeId.make(r.recipeId), likedAt: r.likedAt })),
+            ),
+          ),
+
+      favoritesByMember: (member) =>
+        db
+          .select({ recipeId: recipeFavorite.recipeId, favoritedAt: recipeFavorite.favoritedAt })
+          .from(recipeFavorite)
+          .where(eq(recipeFavorite.memberId, member))
+          .orderBy(desc(recipeFavorite.favoritedAt))
+          .pipe(
+            Effect.orDie,
+            Effect.map((rows) =>
+              rows.map((r) => ({
+                recipeId: RecipeId.make(r.recipeId),
+                favoritedAt: r.favoritedAt,
+              })),
+            ),
           ),
 
       like: (member, recipeId, at) =>

@@ -38,6 +38,7 @@ export const NotificationStoreD1 = Layer.effect(
           .insert(notification)
           .values({
             ...item,
+            exportId: item.exportId ?? null,
             actorIds: JSON.stringify(item.actorIds),
           })
           .onConflictDoNothing()
@@ -66,6 +67,7 @@ export const NotificationStoreD1 = Layer.effect(
                 recipeId,
                 commentId: null,
                 groupId: null,
+                exportId: null,
                 targetTitle: recipeTitle,
                 groupName: null,
                 readAt: null,

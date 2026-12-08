@@ -17,6 +17,7 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { type FormEvent, useState } from "react"
 
 import { PageTitle } from "../../components/app-shell.tsx"
+import { DataExportCard } from "../../components/data-export-card.tsx"
 import { SettingsInstallRow } from "../../components/install-prompt.tsx"
 import { MemberAvatar } from "../../components/member-avatar.tsx"
 import { api, isRefused, meQuery, moderationStatusQuery } from "../../lib/api.ts"
@@ -208,6 +209,9 @@ const Settings = () => {
         </Section>
       ) : null}
       <SettingsInstallRow />
+      <Section title="Your data">
+        <DataExportCard />
+      </Section>
       <Section title="About">
         <nav
           aria-label="Legal"
@@ -228,7 +232,7 @@ const Settings = () => {
         <p className="text-sm text-muted-foreground">
           Signing out ends your session on every device and clears this device.
         </p>
-        <div>
+        <div className="flex flex-wrap items-center gap-3">
           <Button
             variant="outline"
             size="lg"
@@ -241,6 +245,12 @@ const Settings = () => {
           >
             Sign out
           </Button>
+          <Link
+            to="/delete-account"
+            className={buttonVariants({ variant: "destructive", size: "lg" })}
+          >
+            Delete my account
+          </Link>
         </div>
       </Section>
     </>

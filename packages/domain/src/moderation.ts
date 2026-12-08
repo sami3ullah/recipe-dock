@@ -179,7 +179,7 @@ export const moderationQueue = Effect.fn("moderationQueue")(function* (
       memberIds.add(recipe.ownerId)
     } else if (r.targetKind === "comment") {
       const c = commentById.get(CommentId.make(r.targetId))
-      if (c !== undefined) memberIds.add(c.authorId)
+      if (c !== undefined && c.authorId !== null) memberIds.add(c.authorId)
     }
   }
   const allMemberIds = [...memberIds]
@@ -194,7 +194,8 @@ export const moderationQueue = Effect.fn("moderationQueue")(function* (
     const recipe = recipeById.get(report.recipeId)
     const comment =
       report.targetKind === "comment" ? commentById.get(CommentId.make(report.targetId)) : undefined
-    const authorId = report.targetKind === "recipe" ? recipe?.ownerId : comment?.authorId
+    const authorId =
+      report.targetKind === "recipe" ? recipe?.ownerId : (comment?.authorId ?? undefined)
     const targetCurrentlyHidden =
       report.targetKind === "recipe"
         ? (recipe?.moderatorHiddenAt ?? null) !== null
@@ -301,7 +302,7 @@ export const hideReportedContent = Effect.fn("hideReportedContent")(function* (
       })
       yield* clearCommentNotifications(comment.id)
       const recipeOpt = yield* (yield* RecipeStore).find(comment.recipeId)
-      if (Option.isSome(recipeOpt)) {
+      if (Option.isSome(recipeOpt) && comment.authorId !== null) {
         yield* notifyCommentModerated(comment.authorId, recipeOpt.value, comment.id, "hidden", time)
       }
     }
@@ -365,7 +366,7 @@ export const restoreReportedContent = Effect.fn("restoreReportedContent")(functi
         moderatorHideReason: null,
       })
       const recipeOpt = yield* (yield* RecipeStore).find(comment.recipeId)
-      if (Option.isSome(recipeOpt)) {
+      if (Option.isSome(recipeOpt) && comment.authorId !== null) {
         yield* notifyCommentModerated(
           comment.authorId,
           recipeOpt.value,

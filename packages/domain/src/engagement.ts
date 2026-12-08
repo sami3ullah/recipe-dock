@@ -155,7 +155,7 @@ export const myFavorites = Effect.fn("myFavorites")(function* (
     .filter(Option.isSome)
     .map(({ value }) => value)
   const suspendedOwners = new Set(
-    yield* members.suspendedIds([...new Set(found.map(({ ownerId }) => ownerId))]),
+    yield* members.hiddenMemberIds([...new Set(found.map(({ ownerId }) => ownerId))]),
   )
   return {
     recipes: found

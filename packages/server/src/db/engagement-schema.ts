@@ -57,9 +57,7 @@ export const comment = sqliteTable(
     recipeId: text("recipe_id")
       .notNull()
       .references(() => recipe.id, { onDelete: "cascade" }),
-    authorId: text("author_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    authorId: text("author_id").references(() => user.id, { onDelete: "set null" }),
     parentId: text("parent_id"),
     text: text("text").notNull(),
     createdAt: integer("created_at").notNull(),

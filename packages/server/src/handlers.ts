@@ -13,6 +13,8 @@ import type {
   TeaserCache,
 } from "@recipe-dock/domain"
 import {
+  accountEraseAt,
+  AccountPendingDeletion,
   AccountSuspended,
   AuthSession,
   confirmCoverPhoto,
@@ -40,6 +42,7 @@ import {
   recentlyDeleted,
   removeGroupRecipe,
   removeMember,
+  requestAccountDeletion,
   requestCoverUpload,
   resetInvite,
   resolveMarkedSpot,
@@ -56,7 +59,14 @@ import {
   viewRecipe,
 } from "@recipe-dock/domain"
 
-import { Api, Authentication, CurrentMember } from "./api.ts"
+import {
+  Api,
+  Authentication,
+  AuthenticationAllowPendingDeletion,
+  AuthenticationAllowSuspended,
+  CurrentMember,
+} from "./api.ts"
+import { AccountRestoreHandlers, DataExportsHandlers } from "./account/account-handlers.ts"
 import { EngagementHandlers } from "./engagement/engagement-handlers.ts"
 import { ModerationHandlers } from "./moderation/moderation-handlers.ts"
 import { ImportsHandlers } from "./imports/import-handlers.ts"
@@ -71,6 +81,63 @@ const AuthenticationLive = Layer.effect(
       Effect.gen(function* () {
         const { source } = yield* HttpServerRequest.HttpServerRequest
         // Under HttpRouter.toWebHandler the source is always the Worker's Request.
+        if (!(source instanceof Request)) return yield* Effect.die("expected a web Request")
+        const memberId = yield* auth.currentMemberId(source)
+        const state = yield* members
+          .accountState(memberId)
+          .pipe(Effect.catchTag("MemberNotFound", () => Effect.succeed(null)))
+        if (state !== null && state.deletionScheduledAt !== null) {
+          return yield* new AccountPendingDeletion({
+            deletionScheduledAt: state.deletionScheduledAt,
+            eraseAt: accountEraseAt(state.deletionScheduledAt),
+          })
+        }
+        if (state !== null && state.suspendedAt !== null) {
+          return yield* new AccountSuspended({
+            reason: state.suspensionReason ?? "Account suspended",
+            suspendedAt: state.suspendedAt,
+            removeAt: suspensionRemoveAt(state.suspendedAt),
+          })
+        }
+        return yield* Effect.provideService(httpEffect, CurrentMember, memberId)
+      }),
+    )
+  }),
+)
+
+const AuthenticationAllowSuspendedLive = Layer.effect(
+  AuthenticationAllowSuspended,
+  Effect.gen(function* () {
+    const auth = yield* AuthSession
+    const members = yield* MemberStore
+    return AuthenticationAllowSuspended.of((httpEffect) =>
+      Effect.gen(function* () {
+        const { source } = yield* HttpServerRequest.HttpServerRequest
+        if (!(source instanceof Request)) return yield* Effect.die("expected a web Request")
+        const memberId = yield* auth.currentMemberId(source)
+        const state = yield* members
+          .accountState(memberId)
+          .pipe(Effect.catchTag("MemberNotFound", () => Effect.succeed(null)))
+        if (state !== null && state.deletionScheduledAt !== null) {
+          return yield* new AccountPendingDeletion({
+            deletionScheduledAt: state.deletionScheduledAt,
+            eraseAt: accountEraseAt(state.deletionScheduledAt),
+          })
+        }
+        return yield* Effect.provideService(httpEffect, CurrentMember, memberId)
+      }),
+    )
+  }),
+)
+
+const AuthenticationAllowPendingDeletionLive = Layer.effect(
+  AuthenticationAllowPendingDeletion,
+  Effect.gen(function* () {
+    const auth = yield* AuthSession
+    const members = yield* MemberStore
+    return AuthenticationAllowPendingDeletion.of((httpEffect) =>
+      Effect.gen(function* () {
+        const { source } = yield* HttpServerRequest.HttpServerRequest
         if (!(source instanceof Request)) return yield* Effect.die("expected a web Request")
         const memberId = yield* auth.currentMemberId(source)
         const state = yield* members
@@ -98,6 +165,7 @@ const MembersHandlers = HttpApiBuilder.group(
   "members",
   Effect.fn(function* (handlers) {
     const members = yield* MemberStore
+    const asMember = yield* memberRunner
     return handlers
       .handle("me", () =>
         Effect.gen(function* () {
@@ -112,10 +180,13 @@ const MembersHandlers = HttpApiBuilder.group(
           return yield* members.updateProfile(memberId, payload).pipe(Effect.orDie)
         }),
       )
+      .handle("deleteAccount", ({ payload }) =>
+        asMember((member) => requestAccountDeletion(member, payload.confirmation)),
+      )
       .handle("profile", ({ params }) =>
         Effect.gen(function* () {
           const state = yield* members.accountState(params.memberId)
-          if (state.suspendedAt !== null) {
+          if (state.suspendedAt !== null || state.deletionScheduledAt !== null) {
             return yield* new MemberNotFound({ id: params.memberId })
           }
           return yield* members.profile(params.memberId)
@@ -358,7 +429,11 @@ export const ApiLive = HttpApiBuilder.layer(Api).pipe(
     NotificationsHandlers,
     ModerationHandlers,
     ImportsHandlers,
+    DataExportsHandlers,
+    AccountRestoreHandlers,
   ]),
   Layer.provide(AuthenticationLive),
+  Layer.provide(AuthenticationAllowSuspendedLive),
+  Layer.provide(AuthenticationAllowPendingDeletionLive),
   Layer.provide(HttpServer.layerServices),
 )

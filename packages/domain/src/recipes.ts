@@ -477,10 +477,10 @@ export const groupIdsOf = Effect.fn(function* (member: MemberId) {
   return (yield* (yield* GroupStore).groupsOf(member)).map((group) => group.id)
 })
 
-/** True when `ownerId` is suspended (or gone), hiding their content from everyone else. */
+/** True when `ownerId` is suspended, pending Account Deletion, or gone, hiding their content from everyone else. */
 export const isOwnerSuspended = Effect.fn(function* (ownerId: MemberId) {
   return yield* (yield* MemberStore).accountState(ownerId).pipe(
-    Effect.map((state) => state.suspendedAt !== null),
+    Effect.map((state) => state.suspendedAt !== null || state.deletionScheduledAt !== null),
     Effect.catchTag("MemberNotFound", () => Effect.succeed(true)),
   )
 })
@@ -562,7 +562,7 @@ const linksAsSeenBy = Effect.fn(function* (
   const ids = recipeIds(directLinks(recipe))
   const foundList = yield* store.findMany(ids)
   const suspendedOwners = new Set(
-    yield* members.suspendedIds([...new Set(foundList.map(({ ownerId }) => ownerId))]),
+    yield* members.hiddenMemberIds([...new Set(foundList.map(({ ownerId }) => ownerId))]),
   )
   const found = new Map(foundList.map((linked) => [linked.id, linked]))
   const linkedRecipes = ids.flatMap((id): ReadonlyArray<LinkedRecipe> => {

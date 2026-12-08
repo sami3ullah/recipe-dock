@@ -95,6 +95,8 @@ export const Step = Schema.Struct({
   text: Text,
   ingredients: List(StepIngredient),
   tips: NoneIfAbsent(List(Tip)),
+  /** 0-based indices of detected Timers in `text` that the owner switched off. */
+  disabledTimers: NoneIfAbsent(List(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)))),
 })
 export type Step = typeof Step.Type
 

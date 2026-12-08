@@ -5,25 +5,32 @@ import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 
 import { type LinkedRecipe, recipeQuery } from "../lib/api.ts"
-import { timeText, yieldText } from "../lib/recipe-text.ts"
+import { setScaledYield, useCookRecipeState } from "../lib/cook-state.ts"
+import { scaledForLine, timeText, type YieldScale } from "../lib/recipe-text.ts"
 import { EmptyState } from "./empty-state.tsx"
 import { MemberLink } from "./member-link.tsx"
 import { type HowToMake, RecipeBody } from "./recipe-body.tsx"
 import { RecipeNotLoaded } from "./recipe-not-available.tsx"
+import { YieldStepper } from "./yield-stepper.tsx"
 
 const titleOf = (title: string) => (title.trim() === "" ? "Untitled recipe" : title)
 
 const LinkedRecipeView = ({
   link,
+  outerTitle,
+  outerScaled,
   onHowToMake,
 }: {
   readonly link: LinkedRecipe
+  readonly outerTitle: string
+  readonly outerScaled: boolean
   readonly onHowToMake: HowToMake
 }) => {
   const { data, error, isPending } = useQuery({
     ...recipeQuery(link.id),
     enabled: link.access === "full",
   })
+  const cookState = useCookRecipeState(link.id)
 
   if (link.access === "notShared") {
     return (
@@ -53,15 +60,36 @@ const LinkedRecipeView = ({
   }
 
   const { recipe, author, linkedRecipes } = data
-  const meta = [yieldText(recipe.yield), timeText(recipe.totalTime)].filter((t) => t !== "")
+  const time = timeText(recipe.totalTime)
+  const scale: YieldScale | null =
+    recipe.yield !== null &&
+    cookState.scaledYield !== null &&
+    cookState.scaledYield !== recipe.yield.count
+      ? { base: recipe.yield.count, scaled: cookState.scaledYield }
+      : null
+  const scaledLine =
+    recipe.yield !== null && scale !== null ? scaledForLine(recipe.yield, scale.scaled) : null
+
   return (
     <>
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-2">
         <SheetTitle className="font-serif text-3xl">{titleOf(recipe.title)}</SheetTitle>
         <p className="text-sm text-muted-foreground">
           by <MemberLink memberId={author.id}>{author.displayName}</MemberLink>
-          {meta.length === 0 ? null : ` · ${meta.join(" · ")}`}
+          {time === "" ? null : ` · ${time}`}
         </p>
+        {recipe.yield === null ? null : (
+          <YieldStepper
+            baseYield={recipe.yield}
+            scaledCount={cookState.scaledYield}
+            onChange={(next) => setScaledYield(recipe.id, next)}
+          />
+        )}
+        {outerScaled ? (
+          <p data-testid="linked-recipe-yield-note" className="text-xs text-muted-foreground">
+            Shown at its own yield — scaling {titleOf(outerTitle)} doesn&apos;t change this recipe.
+          </p>
+        ) : null}
       </div>
       {recipe.description === "" ? null : (
         <p className="text-base text-muted-foreground">{recipe.description}</p>
@@ -70,6 +98,8 @@ const LinkedRecipeView = ({
         recipe={recipe}
         links={linkedRecipes}
         onHowToMake={onHowToMake}
+        scale={scale}
+        scaledLine={scaledLine}
         headingLevel={3}
       />
     </>
@@ -81,7 +111,7 @@ const LinkedRecipeView = ({
  * a way back to where they were. Linked Recipes inside it open on top, and
  * each Back returns one level.
  */
-export const useLinkedRecipeSheet = (outerTitle: string) => {
+export const useLinkedRecipeSheet = (outerTitle: string, outerScaled = false) => {
   const [stack, setStack] = useState<ReadonlyArray<LinkedRecipe>>([])
   const open: HowToMake = (link) => setStack((current) => [...current, link])
   const top = stack.at(-1)
@@ -107,7 +137,13 @@ export const useLinkedRecipeSheet = (outerTitle: string) => {
           </Button>
         </div>
         {top === undefined ? null : (
-          <LinkedRecipeView key={`${stack.length}:${top.id}`} link={top} onHowToMake={open} />
+          <LinkedRecipeView
+            key={`${stack.length}:${top.id}`}
+            link={top}
+            outerTitle={backTo}
+            outerScaled={stack.length === 1 ? outerScaled : false}
+            onHowToMake={open}
+          />
         )}
       </SheetContent>
     </Sheet>

@@ -4,7 +4,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@recipe-dock/ui/co
 import { cn } from "@recipe-dock/ui/lib/utils"
 
 import type { LinkedRecipe, Recipe } from "../../lib/api.ts"
-import { ingredientText } from "../../lib/recipe-text.ts"
+import type { YieldScale } from "../../lib/recipe-text.ts"
+import { IngredientLabel } from "../ingredient-label.tsx"
 import type { HowToMake } from "../recipe-body.tsx"
 
 type Ingredient = Recipe["ingredients"][number]
@@ -24,6 +25,8 @@ export const BasketSheet = ({
   stepIngredients,
   allIngredients,
   links,
+  scale = null,
+  scaledLine = null,
   ticked,
   onToggleTick,
   onHowToMake,
@@ -37,6 +40,8 @@ export const BasketSheet = ({
   readonly stepIngredients: ReadonlyArray<Ingredient>
   readonly allIngredients: ReadonlyArray<Ingredient>
   readonly links: ReadonlyArray<LinkedRecipe>
+  readonly scale?: YieldScale | null
+  readonly scaledLine?: string | null
   readonly ticked: ReadonlySet<string>
   readonly onToggleTick: (ingredientId: string) => void
   readonly onHowToMake: HowToMake
@@ -53,7 +58,14 @@ export const BasketSheet = ({
         className="mx-auto max-h-[82dvh] max-w-xl overflow-y-auto rounded-t-3xl bg-card text-card-foreground"
       >
         <SheetHeader className="gap-3">
-          <SheetTitle className="font-serif text-2xl">{heading}</SheetTitle>
+          <div className="flex flex-col gap-0.5">
+            <SheetTitle className="font-serif text-2xl">{heading}</SheetTitle>
+            {scaledLine === null ? null : (
+              <p data-testid="basket-scaled-line" className="text-xs text-muted-foreground">
+                {scaledLine}
+              </p>
+            )}
+          </div>
           <div
             role="tablist"
             aria-label="Ingredient basket view"
@@ -124,7 +136,7 @@ export const BasketSheet = ({
                       </span>
                       <span className="flex flex-col">
                         <span className={cn(checked && "text-muted-foreground line-through")}>
-                          {ingredientText(ingredient)}
+                          <IngredientLabel ingredient={ingredient} scale={scale} />
                           {ingredient.optional ? (
                             <span className="text-muted-foreground"> (optional)</span>
                           ) : null}

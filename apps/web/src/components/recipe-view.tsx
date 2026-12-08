@@ -8,7 +8,7 @@ import { LightbulbIcon, TriangleAlertIcon } from "@recipe-dock/ui/components/ico
 import { cn } from "@recipe-dock/ui/lib/utils"
 
 import { coverPhotoUrl, type EditorContent, type Tip } from "../lib/api.ts"
-import { ingredientText } from "../lib/recipe-text.ts"
+import { IngredientLabel } from "./ingredient-label.tsx"
 
 type Ingredient = EditorContent["ingredients"][number]
 
@@ -70,7 +70,7 @@ const IngredientList = ({
     {ingredients.map((ingredient) => (
       <li key={ingredient.id} className="flex flex-col py-2.5">
         <span>
-          {ingredientText(ingredient)}
+          <IngredientLabel ingredient={ingredient} />
           {ingredient.optional ? <span className="text-muted-foreground"> (optional)</span> : null}
         </span>
         {ingredient.note === "" ? null : (

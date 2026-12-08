@@ -10,7 +10,8 @@ import { Switch } from "@recipe-dock/ui/components/switch"
 import { type ClipboardEvent, type FormEvent, useState } from "react"
 
 import type { RecipeContent } from "../../lib/api.ts"
-import { amountText, ingredientText, isUnit } from "../../lib/recipe-text.ts"
+import { amountText, isUnit } from "../../lib/recipe-text.ts"
+import { IngredientLabel } from "../ingredient-label.tsx"
 import { newPartId } from "./editor-model.ts"
 import { Composer } from "./composer.tsx"
 import { LinkRecipeSheet } from "./link-recipe-sheet.tsx"
@@ -359,7 +360,7 @@ export const IngredientsScreen = ({
                   {ingredient.name.trim() === "" ? (
                     <span className="text-destructive">No name</span>
                   ) : (
-                    ingredientText(ingredient)
+                    <IngredientLabel ingredient={ingredient} />
                   )}
                 </span>
                 {ingredient.note !== "" || ingredient.optional ? (

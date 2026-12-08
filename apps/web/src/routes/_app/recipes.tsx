@@ -6,9 +6,11 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 
 import { PageTitle } from "../../components/app-shell.tsx"
 import { EmptyState } from "../../components/empty-state.tsx"
+import { InstallPromptCard } from "../../components/install-prompt.tsx"
 import { RecentlyDeletedList } from "../../components/recently-deleted.tsx"
 import { CoverPhoto } from "../../components/recipe-view.tsx"
 import { myRecipesQuery, recentlyDeletedQuery, type RecipeSummary } from "../../lib/api.ts"
+import { useOnline } from "../../lib/online.ts"
 import { timeText, yieldText } from "../../lib/recipe-text.ts"
 
 const rowClass =
@@ -83,13 +85,22 @@ const RecentlyDeletedFoot = () => {
 
 /** My Recipes: the Member's own Recipes, Drafts badged, most recently edited first. */
 const MyRecipes = () => {
+  const online = useOnline()
   const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useInfiniteQuery(myRecipesQuery)
   const recipes = data?.pages.flatMap((page) => page.recipes)
   return (
     <>
       <PageTitle>My Recipes</PageTitle>
-      {isPending ? <p className="text-muted-foreground">Opening your notebook...</p> : null}
+      <InstallPromptCard />
+      {isPending && online ? (
+        <p className="text-muted-foreground">Opening your notebook...</p>
+      ) : null}
+      {isPending && !online ? (
+        <EmptyState technique="wait" title="You're offline.">
+          Open My Recipes with a connection and it will stay ready offline.
+        </EmptyState>
+      ) : null}
       {isError ? (
         <EmptyState technique="wait" title="Your recipes didn't load.">
           Please try again in a moment.

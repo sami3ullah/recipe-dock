@@ -5,17 +5,26 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { PageTitle } from "../../components/app-shell.tsx"
 import { EmptyState } from "../../components/empty-state.tsx"
 import { favoritesQuery } from "../../lib/api.ts"
+import { useOnline } from "../../lib/online.ts"
 import { timeText, yieldText } from "../../lib/recipe-text.ts"
 
 /** Favorites: Recipes the Member marked, most recently favorited first. Private to them. */
 const Favorites = () => {
+  const online = useOnline()
   const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useInfiniteQuery(favoritesQuery)
   const recipes = data?.pages.flatMap((page) => page.recipes)
   return (
     <>
       <PageTitle>Favorites</PageTitle>
-      {isPending ? <p className="text-muted-foreground">Opening your favorites...</p> : null}
+      {isPending && online ? (
+        <p className="text-muted-foreground">Opening your favorites...</p>
+      ) : null}
+      {isPending && !online ? (
+        <EmptyState technique="wait" title="You're offline.">
+          Open Favorites with a connection and it will stay ready offline.
+        </EmptyState>
+      ) : null}
       {isError ? (
         <EmptyState technique="wait" title="Your favorites didn't load.">
           Please try again in a moment.

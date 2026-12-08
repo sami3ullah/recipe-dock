@@ -19,6 +19,11 @@ export const wipeDeviceData = async (): Promise<void> => {
     await Promise.all(keys.map((key) => caches.delete(key)))
   }
 
+  if ("serviceWorker" in navigator) {
+    const registrations = await navigator.serviceWorker.getRegistrations()
+    await Promise.all(registrations.map((registration) => registration.unregister()))
+  }
+
   if ("indexedDB" in window && typeof indexedDB.databases === "function") {
     const databases = await indexedDB.databases()
     await Promise.all(

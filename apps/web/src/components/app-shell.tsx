@@ -6,6 +6,7 @@ import {
   PenLineIcon,
   Trash2Icon,
   UsersIcon,
+  WifiOffIcon,
 } from "@recipe-dock/ui/components/icons"
 import { Logo } from "@recipe-dock/ui/components/logo"
 import { cn } from "@recipe-dock/ui/lib/utils"
@@ -14,9 +15,10 @@ import { Link } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 
 import { meQuery } from "../lib/api.ts"
+import { OFFLINE_WRITE_MESSAGE, useOnline } from "../lib/online.ts"
 import { MemberAvatar } from "./member-avatar.tsx"
 import { NotificationBell, NotificationsProvider } from "./notifications.tsx"
-import { UndoToaster } from "./undo-toast.tsx"
+import { showToast, UndoToaster } from "./undo-toast.tsx"
 
 /** The four tabs, in the order the spec gives them. My Recipes is home. */
 const tabs = [
@@ -44,19 +46,45 @@ const SettingsLink = ({ withName = false }: { readonly withName?: boolean }) => 
   )
 }
 
-const WriteRecipeLink = ({ className }: { readonly className?: string }) => (
-  <Link
-    to="/recipes/new"
-    className={cn(
-      buttonVariants({ size: "lg" }),
-      "h-11 gap-2 rounded-full px-5 text-base",
-      className,
-    )}
-  >
-    <PenLineIcon className="size-5" />
-    Write a recipe
-  </Link>
-)
+const OfflinePill = () => {
+  const online = useOnline()
+  if (online) return null
+  return (
+    <output className="inline-flex items-center gap-1.5 rounded-full border border-border bg-sunken px-2.5 py-1 text-xs font-medium text-muted-foreground">
+      <WifiOffIcon className="size-3.5" aria-hidden="true" />
+      Offline
+    </output>
+  )
+}
+
+const WriteRecipeLink = ({ className }: { readonly className?: string }) => {
+  const online = useOnline()
+  const baseClass = cn(
+    buttonVariants({ size: "lg" }),
+    "h-11 gap-2 rounded-full px-5 text-base",
+    !online && "opacity-50",
+    className,
+  )
+  if (!online) {
+    return (
+      <button
+        type="button"
+        aria-disabled="true"
+        className={baseClass}
+        onClick={() => showToast(OFFLINE_WRITE_MESSAGE)}
+      >
+        <PenLineIcon className="size-5" />
+        Write a recipe
+      </button>
+    )
+  }
+  return (
+    <Link to="/recipes/new" className={baseClass}>
+      <PenLineIcon className="size-5" />
+      Write a recipe
+    </Link>
+  )
+}
 
 /**
  * The signed-in frame: a sidebar on desktop (md and up), and on phone a top
@@ -71,7 +99,10 @@ export const AppShell = ({ children }: { readonly children: ReactNode }) => (
           <Link to="/recipes" className="px-2 py-1" aria-label="Recipe Dock, My Recipes">
             <Logo />
           </Link>
-          <NotificationBell />
+          <div className="flex items-center gap-1">
+            <OfflinePill />
+            <NotificationBell />
+          </div>
         </div>
         <WriteRecipeLink />
         <nav aria-label="Main">
@@ -106,7 +137,8 @@ export const AppShell = ({ children }: { readonly children: ReactNode }) => (
           <Link to="/recipes" aria-label="Recipe Dock, My Recipes">
             <Logo />
           </Link>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-2">
+            <OfflinePill />
             <NotificationBell />
             <SettingsLink />
           </div>

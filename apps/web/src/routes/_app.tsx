@@ -1,14 +1,24 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router"
+import { useEffect } from "react"
 
 import { AppPending } from "../components/app-pending.tsx"
 import { AppShell } from "../components/app-shell.tsx"
+import { attachInstallPromptListeners, recordInstallDaySeen } from "../lib/install-prompt.ts"
+import { ensureServiceWorker } from "../lib/pwa.ts"
 import { requireMember, signedInHead, signedInHeaders } from "../lib/require-member.ts"
 
-const App = () => (
-  <AppShell>
-    <Outlet />
-  </AppShell>
-)
+const App = () => {
+  useEffect(() => {
+    ensureServiceWorker()
+    attachInstallPromptListeners()
+    recordInstallDaySeen()
+  }, [])
+  return (
+    <AppShell>
+      <Outlet />
+    </AppShell>
+  )
+}
 
 /**
  * Every signed-in route inside the app shell lives under this pathless

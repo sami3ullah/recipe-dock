@@ -1,4 +1,5 @@
 import { isNoAccess, isNotFound } from "../lib/api.ts"
+import { useOnline } from "../lib/online.ts"
 import { EmptyState } from "./empty-state.tsx"
 
 /**
@@ -18,14 +19,23 @@ export const NoAccessToRecipe = () => (
   </EmptyState>
 )
 
-/** "Not available" or "no access" for a refused Recipe; a gentle retry for anything else. */
-export const RecipeNotLoaded = ({ error }: { readonly error: unknown }) =>
-  isNoAccess(error) ? (
-    <NoAccessToRecipe />
-  ) : error === null || isNotFound(error) ? (
-    <RecipeNotAvailable />
-  ) : (
+/** A Recipe that has never been opened on this device while online. */
+export const RecipeNotAvailableOffline = () => (
+  <EmptyState technique="wait" title="This Recipe isn't available offline yet">
+    Open it once with a connection and it will stay ready offline.
+  </EmptyState>
+)
+
+/** "Not available" or "no access" for a refused Recipe; offline message when offline; a gentle retry otherwise. */
+export const RecipeNotLoaded = ({ error }: { readonly error: unknown }) => {
+  const online = useOnline()
+  if (isNoAccess(error)) return <NoAccessToRecipe />
+  if (isNotFound(error)) return <RecipeNotAvailable />
+  if (!online) return <RecipeNotAvailableOffline />
+  if (error === null) return <RecipeNotAvailable />
+  return (
     <EmptyState technique="wait" title="This Recipe didn't load">
       Please try again in a moment.
     </EmptyState>
   )
+}

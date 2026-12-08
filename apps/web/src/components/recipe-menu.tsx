@@ -8,9 +8,11 @@ import { useNavigate } from "@tanstack/react-router"
 import { type ComponentType, type ReactNode, useState } from "react"
 
 import { api, failureOf, type Recipe } from "../lib/api.ts"
+import { forgetOfflineRecipe } from "../lib/offline-cache.ts"
+import { OFFLINE_WRITE_MESSAGE, useOnline } from "../lib/online.ts"
 import { useDesktop } from "../lib/use-desktop.ts"
 import { ConfirmSheet } from "./confirm-sheet.tsx"
-import { showUndoToast } from "./undo-toast.tsx"
+import { showToast, showUndoToast } from "./undo-toast.tsx"
 
 /** What the menu needs to know about the Recipe it acts on. */
 export type MenuRecipe = Pick<Recipe, "id" | "version" | "title" | "state" | "visibility">
@@ -80,6 +82,7 @@ export const RecipeMenu = ({
   const desktop = useDesktop()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const online = useOnline()
   const [open, setOpen] = useState(false)
   const [confirm, setConfirm] = useState<"unpublish" | "delete" | null>(null)
   const [busy, setBusy] = useState(false)
@@ -134,7 +137,7 @@ export const RecipeMenu = ({
     run(async () => {
       await api.recipes.delete({ params: { recipeId: recipe.id } })
       setConfirm(null)
-      queryClient.removeQueries({ queryKey: ["recipes", "detail", recipe.id] })
+      forgetOfflineRecipe(queryClient, recipe.id)
       void refresh()
       void navigate({ to: "/recipes" })
       showUndoToast("Recipe deleted", () => {
@@ -144,6 +147,10 @@ export const RecipeMenu = ({
 
   const choose = (action: "unpublish" | "delete") => {
     setOpen(false)
+    if (!online) {
+      showToast(OFFLINE_WRITE_MESSAGE)
+      return
+    }
     setFailed(false)
     // A Draft has nobody to warn: it goes at once, with Undo.
     if (action === "delete" && recipe.state === "draft") void remove()

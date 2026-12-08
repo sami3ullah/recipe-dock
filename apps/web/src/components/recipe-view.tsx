@@ -6,8 +6,10 @@
 import { Drawing, type Technique, techniques } from "@recipe-dock/ui/components/drawing"
 import { LightbulbIcon, TriangleAlertIcon } from "@recipe-dock/ui/components/icons"
 import { cn } from "@recipe-dock/ui/lib/utils"
+import { useState } from "react"
 
 import { coverPhotoUrl, type EditorContent, type Tip } from "../lib/api.ts"
+import { useOnline } from "../lib/online.ts"
 import { ingredientText } from "../lib/recipe-text.ts"
 
 type Ingredient = EditorContent["ingredients"][number]
@@ -39,9 +41,17 @@ export const CoverPhoto = ({
   readonly alt?: string
   readonly className?: string
 }) => {
+  const online = useOnline()
+  const [failed, setFailed] = useState<{ readonly url: string; readonly online: boolean } | null>(
+    null,
+  )
   const url =
     src ?? (recipeId === null || photoId === null ? null : coverPhotoUrl(recipeId, photoId, copy))
-  return url === null ? (
+  const showPlaceholder =
+    url === null ||
+    (!online && src === undefined) ||
+    (failed !== null && failed.url === url && failed.online === online)
+  return showPlaceholder ? (
     <div
       data-testid="cover-placeholder"
       className={cn("flex items-center justify-center bg-sunken text-draw", className)}
@@ -54,6 +64,7 @@ export const CoverPhoto = ({
       alt={alt}
       loading="lazy"
       decoding="async"
+      onError={() => setFailed({ url, online })}
       className={cn("bg-sunken object-cover", className)}
     />
   )

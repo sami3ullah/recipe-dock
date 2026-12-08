@@ -1,12 +1,15 @@
+import type { TotalTimeRange } from "@recipe-dock/domain/recipe-total-time"
 import { Badge } from "@recipe-dock/ui/components/badge"
 import { GlobeIcon, LockIcon, UsersIcon } from "@recipe-dock/ui/components/icons"
 import { Button } from "@recipe-dock/ui/components/button"
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
+import { useState } from "react"
 
 import { PageTitle } from "../../components/app-shell.tsx"
 import { EmptyState } from "../../components/empty-state.tsx"
 import { RecentlyDeletedList } from "../../components/recently-deleted.tsx"
+import { RecipeSearchToolbar, SearchResultsView } from "../../components/recipe-search.tsx"
 import { CoverPhoto } from "../../components/recipe-view.tsx"
 import { myRecipesQuery, recentlyDeletedQuery, type RecipeSummary } from "../../lib/api.ts"
 import { timeText, yieldText } from "../../lib/recipe-text.ts"
@@ -83,43 +86,63 @@ const RecentlyDeletedFoot = () => {
 
 /** My Recipes: the Member's own Recipes, Drafts badged, most recently edited first. */
 const MyRecipes = () => {
+  const [query, setQuery] = useState("")
+  const [totalTime, setTotalTime] = useState<TotalTimeRange | null>(null)
   const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
-    useInfiniteQuery(myRecipesQuery)
+    useInfiniteQuery(myRecipesQuery(totalTime))
   const recipes = data?.pages.flatMap((page) => page.recipes)
   return (
     <>
-      <PageTitle>My Recipes</PageTitle>
-      {isPending ? <p className="text-muted-foreground">Opening your notebook...</p> : null}
-      {isError ? (
-        <EmptyState technique="wait" title="Your recipes didn't load.">
-          Please try again in a moment.
-        </EmptyState>
-      ) : null}
-      {recipes?.length === 0 ? (
-        <EmptyState technique="pan" title="Your notebook is empty.">
-          Start with a dish someone taught you.
-        </EmptyState>
-      ) : null}
-      {recipes === undefined || recipes.length === 0 ? null : (
-        <ul aria-label="My Recipes" className="flex flex-col gap-2">
-          {recipes.map((recipe) => (
-            <li key={recipe.id} className="flex flex-col">
-              <RecipeRow recipe={recipe} />
-            </li>
-          ))}
-        </ul>
+      <RecipeSearchToolbar
+        title={<PageTitle>My Recipes</PageTitle>}
+        query={query}
+        onQueryChange={setQuery}
+        totalTime={totalTime}
+        onTotalTimeChange={setTotalTime}
+      />
+      {query !== "" ? (
+        <SearchResultsView query={query} totalTime={totalTime} onClear={() => setQuery("")} />
+      ) : (
+        <>
+          {isPending ? <p className="text-muted-foreground">Opening your notebook...</p> : null}
+          {isError ? (
+            <EmptyState technique="wait" title="Your recipes didn't load.">
+              Please try again in a moment.
+            </EmptyState>
+          ) : null}
+          {recipes?.length === 0 ? (
+            totalTime === null ? (
+              <EmptyState technique="pan" title="Your notebook is empty.">
+                Start with a dish someone taught you.
+              </EmptyState>
+            ) : (
+              <EmptyState technique="pan" title="No recipes in this time.">
+                Tap the selected chip again to see all of your recipes.
+              </EmptyState>
+            )
+          ) : null}
+          {recipes === undefined || recipes.length === 0 ? null : (
+            <ul aria-label="My Recipes" className="flex flex-col gap-2">
+              {recipes.map((recipe) => (
+                <li key={recipe.id} className="flex flex-col">
+                  <RecipeRow recipe={recipe} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {hasNextPage ? (
+            <Button
+              variant="outline"
+              size="lg"
+              className="h-10 self-center px-5"
+              onClick={() => (isFetchingNextPage ? undefined : void fetchNextPage())}
+            >
+              Show more
+            </Button>
+          ) : null}
+          <RecentlyDeletedFoot />
+        </>
       )}
-      {hasNextPage ? (
-        <Button
-          variant="outline"
-          size="lg"
-          className="h-10 self-center px-5"
-          onClick={() => (isFetchingNextPage ? undefined : void fetchNextPage())}
-        >
-          Show more
-        </Button>
-      ) : null}
-      <RecentlyDeletedFoot />
     </>
   )
 }

@@ -1,7 +1,13 @@
-import { and, asc, count, desc, eq, gt, lt, or, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, gt, gte, lt, lte, or, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
-import { Comment, EngagementStore, MemberId, RecipeId } from "@recipe-dock/domain"
+import {
+  Comment,
+  EngagementStore,
+  MemberId,
+  RecipeId,
+  totalTimeRangeBounds,
+} from "@recipe-dock/domain"
 
 import { Db } from "../db/db.ts"
 import { comment, recipe, recipeFavorite, recipeLike } from "../db/schema.ts"
@@ -161,14 +167,31 @@ export const EngagementStoreD1 = Layer.effect(
           .where(and(eq(recipeFavorite.memberId, member), eq(recipeFavorite.recipeId, recipeId)))
           .pipe(Effect.orDie, Effect.asVoid),
 
-      favoritesOf: (member, { cursor, limit }) => {
+      favoritesOf: (member, { cursor, limit, totalTime }) => {
         const after = decodeCursor(cursor)
+        const bounds =
+          totalTime === null || totalTime === undefined ? null : totalTimeRangeBounds(totalTime)
+        const timeFilter =
+          bounds === null
+            ? undefined
+            : bounds.minMinutes !== null && bounds.maxMinutes !== null
+              ? and(
+                  gte(recipe.totalTimeMinutes, bounds.minMinutes),
+                  lte(recipe.totalTimeMinutes, bounds.maxMinutes),
+                )
+              : bounds.maxMinutes !== null
+                ? lte(recipe.totalTimeMinutes, bounds.maxMinutes)
+                : bounds.minMinutes !== null
+                  ? gte(recipe.totalTimeMinutes, bounds.minMinutes)
+                  : undefined
         return db
           .select({ recipeId: recipeFavorite.recipeId, favoritedAt: recipeFavorite.favoritedAt })
           .from(recipeFavorite)
+          .innerJoin(recipe, eq(recipe.id, recipeFavorite.recipeId))
           .where(
             and(
               eq(recipeFavorite.memberId, member),
+              timeFilter,
               after === null
                 ? undefined
                 : or(

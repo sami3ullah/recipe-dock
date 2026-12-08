@@ -112,7 +112,7 @@ export const AppShell = ({ children }: { readonly children: ReactNode }) => (
           </div>
         </header>
 
-        <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 pt-4 pb-40 md:px-10 md:pt-10 md:pb-16">
+        <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 pt-4 pb-40 md:max-w-5xl md:px-10 md:pt-10 md:pb-16">
           {children}
         </main>
 

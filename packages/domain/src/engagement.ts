@@ -13,6 +13,7 @@ import { EngagementStore, MemberStore, now, RecipeStore } from "./ports.ts"
 import { notifyLike, syncLikesNotification } from "./notifications.ts"
 import type { Recipe, RecipeId, RecipePage, RecipeSummary } from "./recipe.ts"
 import { recipeAccess } from "./recipe-access.ts"
+import type { TotalTimeRange } from "./recipe-total-time.ts"
 import { groupIdsOf, RecipeNotAvailable } from "./recipes.ts"
 
 /** A Recipe's engagement as one Member sees it. */
@@ -138,10 +139,11 @@ const summaryOf = (recipe: Recipe): RecipeSummary => ({
 export const myFavorites = Effect.fn("myFavorites")(function* (
   member: MemberId,
   cursor: string | null,
+  totalTime: TotalTimeRange | null = null,
 ) {
   const store = yield* EngagementStore
   const recipes = yield* RecipeStore
-  const page = yield* store.favoritesOf(member, { cursor, limit: FAVORITES_PAGE })
+  const page = yield* store.favoritesOf(member, { cursor, limit: FAVORITES_PAGE, totalTime })
   const memberGroupIds = yield* groupIdsOf(member)
   const found = yield* Effect.forEach(page.recipeIds, (id) => recipes.find(id), {
     concurrency: "unbounded",

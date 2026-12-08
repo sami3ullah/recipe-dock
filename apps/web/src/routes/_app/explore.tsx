@@ -1,10 +1,13 @@
+import type { TotalTimeRange } from "@recipe-dock/domain/recipe-total-time"
 import { Button } from "@recipe-dock/ui/components/button"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
+import { useState } from "react"
 
 import { PageTitle } from "../../components/app-shell.tsx"
 import { EmptyState } from "../../components/empty-state.tsx"
 import { MemberLink } from "../../components/member-link.tsx"
+import { RecipeSearchToolbar, SearchResultsView } from "../../components/recipe-search.tsx"
 import { CoverPhoto, TagList } from "../../components/recipe-view.tsx"
 import { type PublicFeedRecipe, publicFeedQuery } from "../../lib/api.ts"
 import { countryName } from "../../lib/countries.ts"
@@ -47,44 +50,64 @@ const FeedRow = ({ entry }: { readonly entry: PublicFeedRecipe }) => {
 
 /** Explore: the Public Feed, ordered by when each Recipe first became Public, newest first. */
 const Explore = () => {
+  const [query, setQuery] = useState("")
+  const [totalTime, setTotalTime] = useState<TotalTimeRange | null>(null)
   const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
-    useInfiniteQuery(publicFeedQuery)
+    useInfiniteQuery(publicFeedQuery(totalTime))
   const recipes = data?.pages.flatMap((page) => page.recipes)
 
   return (
     <>
-      <PageTitle>Explore</PageTitle>
-      {isPending ? <p className="text-muted-foreground">Opening the feed...</p> : null}
-      {isError ? (
-        <EmptyState technique="wait" title="Explore didn't load.">
-          Please try again in a moment.
-        </EmptyState>
-      ) : null}
-      {recipes?.length === 0 ? (
-        <EmptyState technique="sprinkle" title="Nothing public yet.">
-          Recipes members share with everyone will show up here, newest first.
-        </EmptyState>
-      ) : null}
-      {recipes === undefined || recipes.length === 0 ? null : (
-        <ul aria-label="Public Feed" className="flex flex-col gap-2.5">
-          {recipes.map((entry) => (
-            <li key={entry.recipe.id}>
-              <FeedRow entry={entry} />
-            </li>
-          ))}
-        </ul>
+      <RecipeSearchToolbar
+        title={<PageTitle>Explore</PageTitle>}
+        query={query}
+        onQueryChange={setQuery}
+        totalTime={totalTime}
+        onTotalTimeChange={setTotalTime}
+      />
+      {query !== "" ? (
+        <SearchResultsView query={query} totalTime={totalTime} onClear={() => setQuery("")} />
+      ) : (
+        <>
+          {isPending ? <p className="text-muted-foreground">Opening the feed...</p> : null}
+          {isError ? (
+            <EmptyState technique="wait" title="Explore didn't load.">
+              Please try again in a moment.
+            </EmptyState>
+          ) : null}
+          {recipes?.length === 0 ? (
+            totalTime === null ? (
+              <EmptyState technique="sprinkle" title="Nothing public yet.">
+                Recipes members share with everyone will show up here, newest first.
+              </EmptyState>
+            ) : (
+              <EmptyState technique="sprinkle" title="No public recipes in this time.">
+                Tap the selected chip again to see the full Public Feed.
+              </EmptyState>
+            )
+          ) : null}
+          {recipes === undefined || recipes.length === 0 ? null : (
+            <ul aria-label="Public Feed" className="flex flex-col gap-2.5">
+              {recipes.map((entry) => (
+                <li key={entry.recipe.id}>
+                  <FeedRow entry={entry} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {hasNextPage ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              className="h-10 self-center px-5"
+              onClick={() => (isFetchingNextPage ? undefined : void fetchNextPage())}
+            >
+              Show more
+            </Button>
+          ) : null}
+        </>
       )}
-      {hasNextPage ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="lg"
-          className="h-10 self-center px-5"
-          onClick={() => (isFetchingNextPage ? undefined : void fetchNextPage())}
-        >
-          Show more
-        </Button>
-      ) : null}
     </>
   )
 }

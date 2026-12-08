@@ -49,7 +49,7 @@ export const EngagementHandlers = HttpApiBuilder.group(
         asMember((member) => unfavoriteRecipe(member, params.recipeId)),
       )
       .handle("myFavorites", ({ query }) =>
-        asMember((member) => myFavorites(member, query.cursor ?? null)),
+        asMember((member) => myFavorites(member, query.cursor ?? null, query.totalTime ?? null)),
       )
       .handle("comments", ({ params }) =>
         asMember((member) => recipeComments(member, params.recipeId)),

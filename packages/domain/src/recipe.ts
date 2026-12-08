@@ -8,7 +8,7 @@ import { MemberId } from "./member.ts"
 import { sharingProblem } from "./recipe-access.ts"
 import { storageLimits, tipLimits, yieldLimits } from "./recipe-limits.ts"
 import { normalTag, tagLimits } from "./recipe-tags.ts"
-import { totalTimeMinutes } from "./recipe-total-time.ts"
+import { totalTimeMinutes, totalTimeRangeIds } from "./recipe-total-time.ts"
 import { units } from "./recipe-units.ts"
 
 export const RecipeId = Schema.String.pipe(Schema.brand("RecipeId"))
@@ -32,6 +32,9 @@ export type Unit = typeof Unit.Type
 
 export const TotalTime = Schema.Literals(totalTimeMinutes)
 export type TotalTime = typeof TotalTime.Type
+
+export const TotalTimeFilter = Schema.Literals(totalTimeRangeIds)
+export type TotalTimeFilter = typeof TotalTimeFilter.Type
 
 const Amount = Schema.Finite.check(Schema.isGreaterThan(0), Schema.isLessThan(100_000))
 

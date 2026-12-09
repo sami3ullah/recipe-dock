@@ -10,7 +10,12 @@ const linkClass = "underline underline-offset-[3px] decoration-line-strong hover
  */
 export const SiteFooter = () => (
   <footer className="mt-auto flex flex-wrap gap-x-[18px] gap-y-1.5 border-t px-5 pt-[22px] pb-10 text-[13px] text-muted-foreground md:px-14">
-    <span className="basis-full md:basis-auto">No ads. No tracking cookies.</span>
+    <span className="basis-full md:basis-auto">
+      No ads. No tracking cookies. · © {legal.copyrightYear}{" "}
+      <a href={legal.websiteUrl} target="_blank" rel="noopener noreferrer" className={linkClass}>
+        {legal.ownerName}
+      </a>
+    </span>
     <span className="hidden flex-1 md:block" />
     <a href="/privacy" className={linkClass}>
       Privacy

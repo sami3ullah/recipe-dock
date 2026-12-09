@@ -72,7 +72,7 @@ export const SHOW_LEGAL_NOTICE = true
 
 const footerHtml = (showLegalNotice = SHOW_LEGAL_NOTICE) =>
   `<footer>
-    <span class="claim">No ads. No tracking cookies.</span>
+    <span class="claim">No ads. No tracking cookies. · &copy; 2026 <a href="https://samidev.me" target="_blank" rel="noopener noreferrer">Muhammad Samiullah</a></span>
     <a href="/privacy">Privacy</a>
     <a href="/terms">Terms</a>${showLegalNotice ? '\n    <a href="/legal-notice">Legal notice</a>' : ""}
   </footer>`

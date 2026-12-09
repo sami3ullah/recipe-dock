@@ -3,10 +3,10 @@ import { expect, test } from "@playwright/test"
 import { signInAsNewMember } from "./support.ts"
 
 const tabs = [
-  { name: "My Recipes", path: /\/recipes$/ },
-  { name: "Favorites", path: /\/favorites$/ },
-  { name: "Groups", path: /\/groups$/ },
-  { name: "Explore", path: /\/explore$/ },
+  { name: "My Recipes", heading: "My Recipes", path: /\/recipes$/ },
+  { name: "Favorites", heading: "Favorites", path: /\/favorites$/ },
+  { name: "Groups", heading: "Groups", path: /\/groups$/ },
+  { name: "Explore", heading: "Public Feed", path: /\/explore$/ },
 ] as const
 
 test("a Member moves between the four tabs, and can start a recipe from each", async ({ page }) => {
@@ -18,7 +18,7 @@ test("a Member moves between the four tabs, and can start a recipe from each", a
     await main.getByRole("link", { name: tab.name }).click()
 
     await expect(page).toHaveURL(tab.path)
-    await expect(page.getByRole("heading", { level: 1, name: tab.name })).toBeVisible()
+    await expect(page.getByRole("heading", { level: 1, name: tab.heading })).toBeVisible()
     await expect(main.getByRole("link", { name: tab.name })).toHaveAttribute("aria-current", "page")
     await expect(page.getByRole("link", { name: "Write a recipe" })).toBeVisible()
   }

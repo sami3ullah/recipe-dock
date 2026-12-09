@@ -1,6 +1,7 @@
 import { type APIRequestContext, expect, test } from "@playwright/test"
 
-import { signInAsNewMember } from "./support.ts"
+import { legal } from "../src/lib/legal.ts"
+import { e2eOrigin, signInAsNewMember } from "./support.ts"
 
 const TEST_SIGNIN_SECRET = process.env["TEST_SIGNIN_SECRET"] ?? "local-test-signin-secret"
 
@@ -8,13 +9,13 @@ const TEST_SIGNIN_SECRET = process.env["TEST_SIGNIN_SECRET"] ?? "local-test-sign
 const signInAsModerator = async (request: APIRequestContext) => {
   const payload = { sub: "e2e-moderator", name: "Mod", email: "moderator@example.com" }
   let res = await request.post("/api/auth/test/sign-in", {
-    headers: { "x-test-signin-secret": TEST_SIGNIN_SECRET },
+    headers: { "x-test-signin-secret": TEST_SIGNIN_SECRET, origin: e2eOrigin },
     data: payload,
   })
   // If two parallel workers race to create the single Moderator account on a fresh DB, retry once.
   if (!res.ok()) {
     res = await request.post("/api/auth/test/sign-in", {
-      headers: { "x-test-signin-secret": TEST_SIGNIN_SECRET },
+      headers: { "x-test-signin-secret": TEST_SIGNIN_SECRET, origin: e2eOrigin },
       data: payload,
     })
   }
@@ -118,7 +119,7 @@ test("Reporting a Public Recipe, Moderator hide with reason, owner notice, and r
   const notice = page.getByRole("region", { name: "Moderation notice" })
   await expect(notice).toBeVisible()
   await expect(notice).toContainText("Hidden by a Moderator: Promotional content")
-  await expect(notice).toContainText("hello@[recipe-dock-domain]")
+  await expect(notice).toContainText(legal.contactEmail)
 
   // Moderator switches to All and restores the Recipe.
   await modPage.getByRole("button", { name: "All" }).click()

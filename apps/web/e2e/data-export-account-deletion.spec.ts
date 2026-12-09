@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 
-import { signInAsNewMember } from "./support.ts"
+import { e2eOrigin, signInAsNewMember } from "./support.ts"
 
 const TEST_SIGNIN_SECRET = process.env["TEST_SIGNIN_SECRET"] ?? "local-test-signin-secret"
 
@@ -28,7 +28,7 @@ test("a Member deletes their account by typing delete, is signed out, and can re
   const email = `${sub}@example.com`
   const signIn = async () => {
     const res = await page.request.post("/api/auth/test/sign-in", {
-      headers: { "x-test-signin-secret": TEST_SIGNIN_SECRET },
+      headers: { "x-test-signin-secret": TEST_SIGNIN_SECRET, origin: e2eOrigin },
       data: { sub, name: "Tariq", email },
     })
     expect(res.ok()).toBe(true)
@@ -76,7 +76,7 @@ test("a suspended Member can still request Download my data from the suspension 
   // Moderator suspends the Member
   const modCtx = await browser.newContext()
   const modSignIn = await modCtx.request.post("/api/auth/test/sign-in", {
-    headers: { "x-test-signin-secret": TEST_SIGNIN_SECRET },
+    headers: { "x-test-signin-secret": TEST_SIGNIN_SECRET, origin: e2eOrigin },
     data: { sub: "e2e-moderator", name: "Moderator", email: "moderator@example.com" },
   })
   expect(modSignIn.ok()).toBe(true)

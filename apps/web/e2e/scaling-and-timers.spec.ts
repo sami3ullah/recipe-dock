@@ -337,8 +337,15 @@ test("Editor shows detected Timer chips under Steps and lets the owner switch on
   await chips.nth(1).click()
   await expect(chips.nth(1)).toHaveAttribute("aria-pressed", "false")
 
-  // Continue saves the Draft; revisit Steps screen to verify persistence.
+  // Continue saves the Draft; wait for the save to settle before revisiting Steps.
+  const saveDone = page.waitForResponse(
+    (res) =>
+      res.request().method() === "PUT" &&
+      res.url().includes(`/api/recipes/${recipeId}`) &&
+      res.ok(),
+  )
   await page.getByRole("button", { name: "Continue" }).click()
+  await saveDone
   await expect(page).toHaveURL(/screen=photo/)
   await page.goto(`/recipes/${recipeId}/edit?screen=steps`)
   const reloadedChips = page.getByTestId("step-timer-chip")

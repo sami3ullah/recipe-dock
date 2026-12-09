@@ -127,6 +127,7 @@ test("offline journey: open Recipe, go offline, cold start, writes greyed out, s
   // Reload once under SW control so dev-mode modules are cached by the SW too.
   await page.reload()
   await expect(page.getByRole("heading", { level: 1, name: openedTitle })).toBeVisible()
+  await page.waitForLoadState("networkidle")
 
   // Go offline and reopen from a cold start (fresh page load).
   await context.setOffline(true)

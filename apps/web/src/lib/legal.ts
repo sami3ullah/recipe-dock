@@ -13,7 +13,7 @@ export const legal = {
   ownerAddress: "Munich, Germany",
   ownerCountry: "Germany",
   contactEmail: "msami398@gmail.com",
-  copyrightYear: 2026,
+  copyrightYear: new Date().getFullYear(),
   websiteUrl: "https://samidev.me",
   websiteLabel: "samidev.me",
 } as const

@@ -322,7 +322,7 @@ const StepSheet = ({
               <Trash2Icon />
             </Button>
           </div>
-          <div className="flex flex-col gap-5 overflow-y-auto px-5 pb-4">
+          <div className="flex flex-col gap-5 overflow-y-auto overscroll-contain px-5 pb-4">
             <div className="flex flex-col gap-2">
               <LabelRow
                 htmlFor="step-text"

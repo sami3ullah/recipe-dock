@@ -441,7 +441,7 @@ export const RecipeSearchToolbar = ({
           {desktopOpen ? (
             <section
               aria-label="Search suggestions"
-              className="absolute inset-x-0 top-full z-40 mt-1.5 max-h-[70vh] overflow-y-auto rounded-2xl border bg-card p-3 shadow-lg"
+              className="absolute inset-x-0 top-full z-40 mt-1.5 max-h-[70dvh] overflow-y-auto overscroll-contain rounded-2xl border bg-card p-3 shadow-lg"
             >
               <SearchSuggestionsPanel
                 draft={draft}
@@ -510,7 +510,7 @@ export const RecipeSearchToolbar = ({
               Cancel
             </Button>
           </div>
-          <div className="flex-1 overflow-y-auto px-3 py-4">
+          <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-4 pb-[max(env(safe-area-inset-bottom,0px),1rem)]">
             <SearchSuggestionsPanel
               draft={draft}
               groupId={groupId}

@@ -12,6 +12,15 @@
 
 @source "../";
 
+/* Gate every hover: utility behind true fine-pointer hover so touch taps never stick. */
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
 /* Dark = explicit Dark, or System while the device is dark. */
 @custom-variant dark {
   &:where([data-color-scheme="dark"], [data-color-scheme="dark"] *) {
@@ -127,8 +136,32 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
+  }
   body {
     @apply bg-background font-sans text-foreground;
+    overscroll-behavior: none;
+  }
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+  button,
+  [role="button"] {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  @media (pointer: coarse) {
+    input,
+    textarea,
+    select {
+      font-size: 16px;
+    }
   }
 }
 

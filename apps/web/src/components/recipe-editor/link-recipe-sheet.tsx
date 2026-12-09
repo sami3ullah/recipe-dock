@@ -37,7 +37,7 @@ export const LinkRecipeSheet = ({
       <SheetContent
         side="bottom"
         showCloseButton={false}
-        className="mx-auto max-h-[85dvh] max-w-xl rounded-t-3xl p-5"
+        className="mx-auto max-h-[85dvh] max-w-xl rounded-t-3xl p-5 pb-[max(env(safe-area-inset-bottom,0px),1.25rem)]"
       >
         <div className="flex items-center justify-between">
           <SheetTitle className="font-serif text-2xl">Link a recipe</SheetTitle>
@@ -53,7 +53,7 @@ export const LinkRecipeSheet = ({
           autoComplete="off"
           className="h-11 text-base md:text-base"
         />
-        <div className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1">
+        <div className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-1">
           {isPending ? (
             <p className="py-4 text-muted-foreground">Looking...</p>
           ) : recipes.length === 0 ? (

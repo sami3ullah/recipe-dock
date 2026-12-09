@@ -30,7 +30,7 @@ const Likers = ({
         {data === undefined ? (
           <p className="text-muted-foreground">Opening...</p>
         ) : (
-          <ul className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto">
+          <ul className="flex max-h-[60dvh] flex-col gap-2 overflow-y-auto overscroll-contain">
             {data.map((member) => (
               <li key={member.id}>
                 <MemberLink memberId={member.id}>{member.displayName}</MemberLink>

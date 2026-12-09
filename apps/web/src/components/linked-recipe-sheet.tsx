@@ -125,7 +125,7 @@ export const useLinkedRecipeSheet = (outerTitle: string, outerScaled = false) =>
       <SheetContent
         side="bottom"
         showCloseButton={false}
-        className="mx-auto max-h-[92dvh] w-full max-w-2xl gap-5 overflow-y-auto rounded-t-3xl p-5"
+        className="mx-auto max-h-[92dvh] w-full max-w-2xl gap-5 overflow-y-auto rounded-t-3xl p-5 pb-[max(env(safe-area-inset-bottom,0px),1.5rem)]"
       >
         <div>
           <Button

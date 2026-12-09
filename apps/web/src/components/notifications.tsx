@@ -310,7 +310,7 @@ const NotificationSheet = () => {
             Recent activity on your recipes and groups
           </SheetDescription>
         </SheetHeader>
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 overflow-y-auto overscroll-contain">
           {notifications.length === 0 ? (
             <p className="px-5 py-10 text-center text-sm text-muted-foreground">
               No notifications yet.

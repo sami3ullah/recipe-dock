@@ -14,6 +14,7 @@ import {
   XIcon,
 } from "@recipe-dock/ui/components/icons"
 import { cn } from "@recipe-dock/ui/lib/utils"
+import { useOverrideThemeColor } from "@recipe-dock/ui/theme"
 import { useNavigate } from "@tanstack/react-router"
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react"
 
@@ -83,6 +84,7 @@ export const CookMode = ({
 
   const cookState = useCookRecipeState(recipe.id)
   const cookTheme = useCookTheme()
+  useOverrideThemeColor(cookTheme)
   const tutorialSeen = useCookTutorialSeen()
 
   const scale: YieldScale | null =
@@ -379,10 +381,10 @@ export const CookMode = ({
       data-color-scheme={cookTheme}
       data-testid="cook-mode"
       style={revealStyle}
-      className="rd-cook-reveal fixed inset-0 flex flex-col overflow-hidden bg-background text-foreground select-none"
+      className="rd-cook-reveal fixed inset-0 flex flex-col overflow-hidden bg-background pb-[env(safe-area-inset-bottom,0px)] text-foreground select-none"
     >
       {/* Top bar: close, thin progress line, "N / total", light/dark toggle, basket */}
-      <header className="relative z-30 flex h-14 shrink-0 items-center gap-3 border-b border-border/60 px-3 sm:px-5">
+      <header className="relative z-30 flex min-h-14 shrink-0 items-center gap-3 border-b border-border/60 px-3 pt-[env(safe-area-inset-top,0px)] sm:px-5">
         <button
           type="button"
           aria-label="Leave Cook Mode"
@@ -461,7 +463,7 @@ export const CookMode = ({
         )}
       >
         <main
-          className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
+          className="relative flex min-h-0 flex-1 touch-pan-x flex-col overflow-hidden"
           onTouchStart={(event) => {
             if (isFinish || tutorialStep !== null || basketOpen) return
             touchStartY.current = event.touches[0]?.clientY ?? null

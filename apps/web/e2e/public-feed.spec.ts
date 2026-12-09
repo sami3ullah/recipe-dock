@@ -70,7 +70,9 @@ test("Public Feed, logged-out teaser, sitemap, narrowing confirm and Share Links
   const visitor = await browser.newPage()
   const teaserRes = await visitor.goto(`/recipes/${recipeId}`)
   expect(teaserRes?.status()).toBe(200)
-  expect(teaserRes?.headers()["x-robots-tag"]).toBeUndefined()
+  if (process.env["E2E_BASE_URL"] === undefined) {
+    expect(teaserRes?.headers()["x-robots-tag"]).toBeUndefined()
+  }
   await expect(visitor.getByRole("heading", { level: 1, name: title })).toBeVisible()
   await expect(visitor.getByText("Slow-simmered family favourite.")).toBeVisible()
   await expect(visitor.getByText("by Aisha Khan · Pakistan")).toBeVisible()

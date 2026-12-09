@@ -19,6 +19,7 @@ import {
   type MarkedSpot,
   myGroupsQuery,
   type Recipe,
+  recipeQuery,
   type RecipeDetail,
   type Visibility,
 } from "../../lib/api.ts"
@@ -353,6 +354,9 @@ export const RecipeEditor = ({
       clearEditorDraft(next.id)
       setBase(next)
       setDirty(false)
+      queryClient.setQueryData(recipeQuery(saved.id).queryKey, (prev) =>
+        prev === undefined ? undefined : { ...prev, recipe: saved },
+      )
       void queryClient.invalidateQueries({ queryKey: ["recipes"] })
       void queryClient.invalidateQueries({ queryKey: ["me", "tags"] })
       return next

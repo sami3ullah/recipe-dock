@@ -43,7 +43,7 @@ export const Photos = Cloudflare.R2.Bucket("Photos", {
     {
       allowedMethods: ["PUT"],
       allowedOrigins: ["*"],
-      allowedHeaders: ["content-type"],
+      allowedHeaders: ["content-type", "cf-access-client-id", "cf-access-client-secret"],
       maxAgeSeconds: 3600,
     },
   ],

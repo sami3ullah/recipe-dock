@@ -2,6 +2,11 @@ import { expect, test } from "@playwright/test"
 
 import { signInAsNewMember } from "./support.ts"
 
+test.skip(
+  process.env["E2E_BASE_URL"] !== undefined,
+  "Import queue consumer and deterministic fake AiReader run in e2e-local only",
+)
+
 /** Tiny valid 1x1 PNG so the browser can decode, resize to JPEG, and upload to R2. */
 const ONE_PX_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",

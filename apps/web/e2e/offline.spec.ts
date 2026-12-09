@@ -2,6 +2,11 @@ import { type APIRequestContext, expect, test } from "@playwright/test"
 
 import { isPhone, signInAsNewMember } from "./support.ts"
 
+test.skip(
+  process.env["CF_ACCESS_CLIENT_ID"] !== undefined,
+  "Service worker script fetch cannot attach Cloudflare Access service-token headers; covered by e2e-local",
+)
+
 const createPublishedRecipe = async (
   request: APIRequestContext,
   title: string,

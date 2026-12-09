@@ -20,6 +20,7 @@ import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 
 const APP = "recipe-dock"
+const PROD_DOMAIN = "recipedock.samidev.me"
 /** `RECIPE_DOCK_PORT` lets parallel checkouts each run their own local stack (and e2e). */
 const LOCAL_PORT = Number(process.env["RECIPE_DOCK_PORT"] ?? 5173)
 
@@ -51,9 +52,10 @@ export const Photos = Cloudflare.R2.Bucket("Photos", {
 /** Background Import queue (consumed by the same Worker, ADR 0001). */
 export const ImportQueue = Cloudflare.Queues.Queue("ImportQueue")
 
-/** Hosts Better Auth accepts per stage. Previews live on workers.dev. */
+/** Hosts Better Auth accepts per stage. Prod uses its custom domain; Previews live on workers.dev. */
 const authHosts = (s: string) => {
   if (s === "local") return `localhost:${LOCAL_PORT},127.0.0.1:${LOCAL_PORT}`
+  if (s === "prod") return `${PROD_DOMAIN},${APP}-prod.*.workers.dev`
   if (isPreview(s)) return `*-${APP}-dev.*.workers.dev`
   return `${APP}-${s}.*.workers.dev`
 }
@@ -112,6 +114,7 @@ export const Web = Cloudflare.Website.Vite(
     return {
       ...base,
       name: `${APP}-${stage}`,
+      ...(stage === "prod" ? { domain: PROD_DOMAIN } : {}),
       // The daily cleanup (packages/domain/src/daily-cleanup.ts).
       crons: stage === "local" ? [] : ["0 3 * * *"],
     }

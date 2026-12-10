@@ -1,0 +1,106 @@
+packages:
+  - apps/*
+  - packages/*
+  - infra
+
+# Exact pins on `pnpm add`.
+savePrefix: ""
+# Strict: a workspace package resolves only what its package.json declares.
+linkWorkspacePackages: false
+strictPeerDependencies: true
+engineStrict: true
+
+allowBuilds:
+  esbuild: true
+  workerd: true
+  drizzle-kit: false
+  skills: false
+
+# One copy of the Workers types, so D1Database from our bindings and from
+# @effect/sql-d1 are the same class.
+overrides:
+  "@cloudflare/workers-types": "catalog:"
+
+peerDependencyRules:
+  allowedVersions:
+    # Used by Alchemy's runtime tooling; capnp-es only needs TS for codegen we never run.
+    capnp-es>typescript: 7.0.2
+    # Alchemy pulls unenv one release candidate ahead of the preset's exact peer.
+    "@cloudflare/unenv-preset>unenv": 2.0.0-rc.25
+    # Alchemy beta.88 peers effect ~4.2.0; its @distilled.cloud deps still say ~4.1.7.
+    "@distilled.cloud/acme>effect": 4.2.1
+    "@distilled.cloud/aws>effect": 4.2.1
+    "@distilled.cloud/aws4signer>effect": 4.2.1
+    "@distilled.cloud/cloudflare>effect": 4.2.1
+    "@distilled.cloud/core>effect": 4.2.1
+    "@distilled.cloud/iceberg>effect": 4.2.1
+    "@distilled.cloud/s3>effect": 4.2.1
+
+catalog:
+  "@cloudflare/vitest-plugin": 1.10.4
+  "@cloudflare/workers-types": 5.20261205.1
+  "@effect/sql-d1": 4.2.1
+  "@tanstack/react-query": 5.108.6
+  "@types/react": 19.3.3
+  "@types/react-dom": 19.3.0
+  better-auth: 1.7.30
+  drizzle-orm: 1.0.0-rc.5
+  effect: 4.2.1
+  react: 19.3.1
+  react-dom: 19.3.1
+  typescript: 7.0.2
+  vite: 8.4.1
+  vitest: 5.1.2
+minimumReleaseAgeExclude:
+  - "@oxfmt/binding-android-arm-eabi@0.82.0"
+  - "@oxfmt/binding-android-arm64@0.82.0"
+  - "@oxfmt/binding-darwin-arm64@0.82.0"
+  - "@oxfmt/binding-darwin-x64@0.82.0"
+  - "@oxfmt/binding-freebsd-x64@0.82.0"
+  - "@oxfmt/binding-linux-arm-gnueabihf@0.82.0"
+  - "@oxfmt/binding-linux-arm-musleabihf@0.82.0"
+  - "@oxfmt/binding-linux-arm64-gnu@0.82.0"
+  - "@oxfmt/binding-linux-arm64-musl@0.82.0"
+  - "@oxfmt/binding-linux-ppc64-gnu@0.82.0"
+  - "@oxfmt/binding-linux-riscv64-gnu@0.82.0"
+  - "@oxfmt/binding-linux-riscv64-musl@0.82.0"
+  - "@oxfmt/binding-linux-s390x-gnu@0.82.0"
+  - "@oxfmt/binding-linux-x64-gnu@0.82.0"
+  - "@oxfmt/binding-linux-x64-musl@0.82.0"
+  - "@oxfmt/binding-openharmony-arm64@0.82.0"
+  - "@oxfmt/binding-win32-arm64-msvc@0.82.0"
+  - "@oxfmt/binding-win32-ia32-msvc@0.82.0"
+  - "@oxfmt/binding-win32-x64-msvc@0.82.0"
+  - "@oxlint/binding-android-arm-eabi@1.97.0"
+  - "@oxlint/binding-android-arm64@1.97.0"
+  - "@oxlint/binding-darwin-arm64@1.97.0"
+  - "@oxlint/binding-darwin-x64@1.97.0"
+  - "@oxlint/binding-freebsd-x64@1.97.0"
+  - "@oxlint/binding-linux-arm-gnueabihf@1.97.0"
+  - "@oxlint/binding-linux-arm-musleabihf@1.97.0"
+  - "@oxlint/binding-linux-arm64-gnu@1.97.0"
+  - "@oxlint/binding-linux-arm64-musl@1.97.0"
+  - "@oxlint/binding-linux-ppc64-gnu@1.97.0"
+  - "@oxlint/binding-linux-riscv64-gnu@1.97.0"
+  - "@oxlint/binding-linux-riscv64-musl@1.97.0"
+  - "@oxlint/binding-linux-s390x-gnu@1.97.0"
+  - "@oxlint/binding-linux-x64-gnu@1.97.0"
+  - "@oxlint/binding-linux-x64-musl@1.97.0"
+  - "@oxlint/binding-openharmony-arm64@1.97.0"
+  - "@oxlint/binding-win32-arm64-msvc@1.97.0"
+  - "@oxlint/binding-win32-ia32-msvc@1.97.0"
+  - "@oxlint/binding-win32-x64-msvc@1.97.0"
+  - oxfmt@0.82.0
+  - oxlint@1.97.0
+  - "@better-auth/core@1.7.30"
+  - "@better-auth/drizzle-adapter@1.7.30"
+  - "@better-auth/kysely-adapter@1.7.30"
+  - "@better-auth/memory-adapter@1.7.30"
+  - "@better-auth/mongo-adapter@1.7.30"
+  - "@better-auth/prisma-adapter@1.7.30"
+  - "@better-auth/telemetry@1.7.30"
+  - "@cloudflare/vitest-plugin@1.10.4"
+  - "@cloudflare/workers-types@5.20261205.1"
+  - auth@1.7.30
+  - better-auth@1.7.30
+  - miniflare@5.20261203.0-beta

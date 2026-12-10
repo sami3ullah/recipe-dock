@@ -1,0 +1,22 @@
+{
+  "name": "recipe-dock",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:ci": "oxlint --type-aware --deny-warnings --format github",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "typecheck": "pnpm -r --parallel run typecheck",
+    "test": "pnpm -r run test",
+    "e2e": "pnpm --filter @recipe-dock/web run e2e",
+    "check": "pnpm fmt:check && pnpm lint && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "catalog:"
+  },
+  "packageManager": "pnpm@12.26.0"
+}

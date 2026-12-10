@@ -138,6 +138,8 @@ export const renderTeaserHtml = (
   <title>${title} - Recipe Dock</title>
   ${teaser.description !== "" ? `<meta name="description" content="${description}">` : ""}
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <script type="application/ld+json">${ldJson}</script>
   <style>${PAGE_STYLES}</style>
 </head>
@@ -185,6 +187,8 @@ export const renderGoneHtml = (
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
   <title>This Recipe isn't available - Recipe Dock</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <style>${PAGE_STYLES}</style>
 </head>
 <body>

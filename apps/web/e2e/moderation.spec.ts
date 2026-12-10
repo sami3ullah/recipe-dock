@@ -108,7 +108,12 @@ test("Reporting a Public Recipe, Moderator hide with reason, owner notice, and r
   await expect(card).toBeVisible()
   await card.getByRole("button", { name: "Hide" }).click()
   await card.getByLabel("Reason for hiding").fill("Promotional content")
+  const hideDone = modPage.waitForResponse(
+    (res) =>
+      res.request().method() === "POST" && res.url().includes("/api/moderation/") && res.ok(),
+  )
   await card.getByRole("button", { name: "Hide content" }).click()
+  await hideDone
 
   // Recipe disappears for Bilal.
   await bilalPage.goto(`/recipes/${recipeId}`)
@@ -177,7 +182,12 @@ test("Moderator hides a Comment (placeholder + reason for author) and suspends a
   await expect(card).toBeVisible()
   await card.getByRole("button", { name: "Hide" }).click()
   await card.getByLabel("Reason for hiding").fill("Abusive language")
+  const hideDone = modPage.waitForResponse(
+    (res) =>
+      res.request().method() === "POST" && res.url().includes("/api/moderation/") && res.ok(),
+  )
   await card.getByRole("button", { name: "Hide content" }).click()
+  await hideDone
 
   // Bilal sees the deleted placeholder and why.
   await bilalPage.goto(`/recipes/${recipeId}`)

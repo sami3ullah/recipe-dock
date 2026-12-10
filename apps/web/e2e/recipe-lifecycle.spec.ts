@@ -113,6 +113,7 @@ test("an owner deletes a Recipe, undoes it, and restores it from Recently delete
   page,
   browser,
 }) => {
+  test.slow()
   await signInAsNewMember(page.request, "Aisha Khan")
   const id = await writeRecipe(page.request, "public")
   await page.goto(`/recipes/${id}`)

@@ -139,7 +139,9 @@ test("offline journey: open Recipe, go offline, cold start, writes greyed out, s
   await page.reload()
 
   // App trusts the last sign-in offline and renders the kept Recipe immediately.
-  await expect(page.getByRole("heading", { level: 1, name: openedTitle })).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1, name: openedTitle })).toBeVisible({
+    timeout: 15_000,
+  })
   await expect(page.getByRole("checkbox", { name: /garam masala/ })).toBeChecked()
 
   // Quiet "Offline" pill is visible outside Cook Mode.

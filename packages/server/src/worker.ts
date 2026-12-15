@@ -37,6 +37,7 @@ import { MemberStoreD1 } from "./members/member-store-d1.ts"
 import { ReportStoreD1 } from "./moderation/report-store-d1.ts"
 import { NotificationStoreD1 } from "./notifications/notification-store-d1.ts"
 import { PhotoStoreR2 } from "./photos/photo-store-r2.ts"
+import { QuickFilterStoreD1 } from "./recipes/quick-filter-store-d1.ts"
 import { RecipeStoreD1 } from "./recipes/recipe-store-d1.ts"
 import { renderGoneHtml, renderSitemapXml, renderTeaserHtml } from "./teaser/render-teaser.ts"
 import { getCachedTeaser, putCachedTeaser, TeaserCacheLive } from "./teaser/teaser-cache.ts"
@@ -72,6 +73,7 @@ const adapters = (env: Env) =>
   Layer.mergeAll(
     MemberStoreD1(env.MODERATOR_EMAILS),
     RecipeStoreD1,
+    QuickFilterStoreD1,
     EngagementStoreD1,
     GroupStoreD1,
     NotificationStoreD1,

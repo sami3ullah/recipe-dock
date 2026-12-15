@@ -23,6 +23,7 @@ import {
 import { decodeCursor, encodeCursor } from "../db/cursor.ts"
 import { Db } from "../db/db.ts"
 import { groupRecipe, recipe as table } from "../db/schema.ts"
+import { listAccessibleFilteredQuery } from "./recipe-filter-query.ts"
 
 type Row = typeof table.$inferSelect
 
@@ -47,10 +48,15 @@ const fromRow = (row: Row): Recipe =>
     description: row.description,
     yield: yieldOf(row),
     totalTime: row.totalTimeMinutes,
+    prepMinutes: row.prepMinutes,
+    cookMinutes: row.cookMinutes,
     ingredientSections: row.ingredientSections,
     ingredients: row.ingredients,
     steps: row.steps,
     tips: row.tips,
+    mealTypes: row.mealTypes,
+    cuisines: row.cuisines,
+    foodCategories: row.foodCategories,
     tags: row.tags,
     coverPhotoId: row.coverPhotoId,
     state: row.state,
@@ -79,10 +85,15 @@ const toRow = (recipe: Recipe): Row => ({
   yieldCount: recipe.yield?.count ?? null,
   yieldNoun: recipe.yield?.noun ?? null,
   totalTimeMinutes: recipe.totalTime,
+  prepMinutes: recipe.prepMinutes,
+  cookMinutes: recipe.cookMinutes,
   ingredientSections: recipe.ingredientSections,
   ingredients: recipe.ingredients,
   steps: recipe.steps,
   tips: recipe.tips,
+  mealTypes: recipe.mealTypes,
+  cuisines: recipe.cuisines,
+  foodCategories: recipe.foodCategories,
   tags: recipe.tags,
   coverPhotoId: recipe.coverPhotoId,
   state: recipe.state,
@@ -256,6 +267,29 @@ const syncFtsSql = [
      where r.id = ? and r.state = 'published' and r.deleted_at is null`,
 ] as const
 
+/**
+ * Brings the normalized facet & tag tables in line with the winning Recipe row,
+ * inside the same atomic D1 batch as the write.
+ */
+const syncFacetsSql = [
+  `delete from recipe_meal_type where recipe_id = ?`,
+  `insert or ignore into recipe_meal_type (recipe_id, meal_type)
+     select ?, value from json_each((select meal_types from recipe where id = ?))
+     where typeof(value) = 'text' and length(value) > 0`,
+  `delete from recipe_cuisine where recipe_id = ?`,
+  `insert or ignore into recipe_cuisine (recipe_id, cuisine)
+     select ?, value from json_each((select cuisines from recipe where id = ?))
+     where typeof(value) = 'text' and length(value) > 0`,
+  `delete from recipe_food_category where recipe_id = ?`,
+  `insert or ignore into recipe_food_category (recipe_id, food_category)
+     select ?, value from json_each((select food_categories from recipe where id = ?))
+     where typeof(value) = 'text' and length(value) > 0`,
+  `delete from recipe_tag where recipe_id = ?`,
+  `insert or ignore into recipe_tag (recipe_id, tag)
+     select ?, value from json_each((select tags from recipe where id = ?))
+     where typeof(value) = 'text' and length(value) > 0`,
+] as const
+
 /** True when the Recipe's owner is neither suspended nor pending Account Deletion. */
 const ownerNotSuspended = sql`NOT EXISTS (SELECT 1 FROM member_profile WHERE member_profile.member_id = ${table.ownerId} AND (member_profile.suspended_at IS NOT NULL OR member_profile.deletion_scheduled_at IS NOT NULL))`
 
@@ -278,6 +312,14 @@ export const RecipeStoreD1 = Layer.effect(
           client.unsafe(syncGroupsSql[1], [id, sharedAt, id]),
           client.unsafe(syncFtsSql[0], [id]),
           client.unsafe(syncFtsSql[1], [id]),
+          client.unsafe(syncFacetsSql[0], [id]),
+          client.unsafe(syncFacetsSql[1], [id, id]),
+          client.unsafe(syncFacetsSql[2], [id]),
+          client.unsafe(syncFacetsSql[3], [id, id]),
+          client.unsafe(syncFacetsSql[4], [id]),
+          client.unsafe(syncFacetsSql[5], [id, id]),
+          client.unsafe(syncFacetsSql[6], [id]),
+          client.unsafe(syncFacetsSql[7], [id, id]),
         ])
         return rows
       }).pipe(Effect.orDie)
@@ -924,6 +966,9 @@ export const RecipeStoreD1 = Layer.effect(
             }),
           )
       },
+
+      listAccessibleFiltered: (memberId, filters, pagination) =>
+        listAccessibleFilteredQuery(db, memberId, filters, pagination),
     })
   }),
 )

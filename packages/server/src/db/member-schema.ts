@@ -24,4 +24,6 @@ export const memberProfile = sqliteTable("member_profile", {
   suspensionReason: text("suspension_reason"),
   /** Set while the Member's account is in the 30-day Account Deletion grace period. */
   deletionScheduledAt: integer("deletion_scheduled_at"),
+  /** 1 once the Member has customized their Quick Filter bar (including clearing all chips). */
+  quickFiltersCustomized: integer("quick_filters_customized").notNull().default(0),
 })

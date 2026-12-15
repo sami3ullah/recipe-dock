@@ -87,9 +87,9 @@ test("Desktop search dropdown, two-column results, Group scope and Total Time ch
   )
   await page.request.put(`/api/recipes/${fastId}/favorite`)
 
-  await page.goto("/recipes")
+  await page.goto("/explore")
 
-  // Total Time chip narrows My Recipes, and tapping it again clears it.
+  // Total Time chip narrows Public Feed, and tapping it again clears it.
   await expect(page.getByRole("link", { name: new RegExp(fastTitle) })).toBeVisible()
   await expect(page.getByRole("link", { name: new RegExp(slowTitle) })).toBeVisible()
   await page.getByRole("button", { name: "15 min" }).click()
@@ -167,10 +167,10 @@ test("Phone 390px single-row Total Time chips, full search screen and editable q
   await createAndPublish(
     page.request,
     publishable({ title, totalTime: 30, tags: ["dinner"] }),
-    "private",
+    "public",
   )
 
-  await page.goto("/recipes")
+  await page.goto("/explore")
   await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible()
 
   // All five Total Time chips fit on one row at 390 px without wrapping or overflow.

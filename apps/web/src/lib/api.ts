@@ -6,6 +6,8 @@
  * Add an endpoint: add it to the contract in packages/server/src/api.ts, then
  * one `route<"group", "endpoint">(method, path)` line below.
  */
+import type { FilterState } from "@recipe-dock/domain/recipe-filters"
+import { serializeFiltersToSearchParams } from "@recipe-dock/domain/filter-url"
 import type { TotalTimeRange } from "@recipe-dock/domain/recipe-total-time"
 import type { Api } from "@recipe-dock/server/api"
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query"
@@ -140,10 +142,18 @@ const send = async (method: string, url: string, payload?: unknown): Promise<unk
 }
 
 const searchOf = (query: object) => {
-  const entries = Object.entries(query).filter(
-    (entry): entry is [string, string] => typeof entry[1] === "string",
-  )
-  return entries.length === 0 ? "" : `?${new URLSearchParams(entries).toString()}`
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (typeof value === "string") {
+      params.append(key, value)
+    } else if (Array.isArray(value)) {
+      for (const item of value) {
+        if (typeof item === "string") params.append(key, item)
+      }
+    }
+  }
+  const qs = params.toString()
+  return qs === "" ? "" : `?${qs}`
 }
 
 const route =
@@ -176,6 +186,7 @@ export const api = {
     restore: route<"accountRestore", "restore">("POST", "/api/me/restore-account"),
   },
   recipes: {
+    list: route<"recipes", "list">("GET", "/api/recipes"),
     myRecipes: route<"recipes", "myRecipes">("GET", "/api/me/recipes"),
     publicFeed: route<"recipes", "publicFeed">("GET", "/api/public-feed"),
     create: route<"recipes", "create">("POST", "/api/recipes"),
@@ -205,6 +216,11 @@ export const api = {
   search: {
     recipes: route<"search", "recipes">("GET", "/api/search"),
     suggestions: route<"search", "suggestions">("GET", "/api/search/suggestions"),
+  },
+  quickFilters: {
+    get: route<"quickFilters", "get">("GET", "/api/quick-filters"),
+    save: route<"quickFilters", "save">("PUT", "/api/quick-filters"),
+    reset: route<"quickFilters", "reset">("DELETE", "/api/quick-filters"),
   },
   photos: {
     requestCoverUpload: route<"photos", "requestCoverUpload">("POST", "/api/photos/covers"),
@@ -362,6 +378,8 @@ export const editorContentOf = (content: RecipeContent): EditorContent => ({
   description: content.description,
   yield: content.yield,
   totalTime: content.totalTime,
+  prepMinutes: content.prepMinutes ?? null,
+  cookMinutes: content.cookMinutes ?? null,
   ingredientSections: content.ingredientSections,
   ingredients: content.ingredients,
   steps: content.steps.map((step) => ({
@@ -370,6 +388,9 @@ export const editorContentOf = (content: RecipeContent): EditorContent => ({
     disabledTimers: step.disabledTimers ?? [],
   })),
   tips: content.tips ?? [],
+  mealTypes: content.mealTypes ?? [],
+  cuisines: content.cuisines ?? [],
+  foodCategories: content.foodCategories ?? [],
   tags: content.tags ?? [],
   coverPhotoId: content.coverPhotoId ?? null,
 })
@@ -628,4 +649,41 @@ export type DataExportView = Success<"dataExports", "list">[number]
 export const dataExportsQuery = queryOptions({
   queryKey: ["me", "data-exports"] as const,
   queryFn: () => api.dataExports.list(),
+})
+
+export type FilteredRecipesResponse = Success<"recipes", "list">
+export type FilteredRecipeSummary = FilteredRecipesResponse["items"][number]
+export type QuickFiltersResponse = Success<"quickFilters", "get">
+
+/** Accessible Recipes (authored + shared) matching structured filters and pagination. */
+export const filteredRecipesQuery = (filters: FilterState, page: number, pageSize = 24) => {
+  const params = serializeFiltersToSearchParams(filters)
+  params.set("page", String(page))
+  params.set("pageSize", String(pageSize))
+  const key = params.toString()
+  return queryOptions({
+    queryKey: ["recipes", "mine", "filtered", key] as const,
+    queryFn: () =>
+      api.recipes.list({
+        query: {
+          ...(filters.search.trim() ? { q: filters.search.trim() } : {}),
+          ...(filters.time ? { maxTime: filters.time } : {}),
+          ...(filters.mealType.length > 0 ? { mealType: params.getAll("mealType") } : {}),
+          ...(filters.cuisine.length > 0 ? { cuisine: params.getAll("cuisine") } : {}),
+          ...(filters.foodCategory.length > 0
+            ? { foodCategory: params.getAll("foodCategory") }
+            : {}),
+          ...(filters.tag.length > 0 ? { tag: params.getAll("tag") } : {}),
+          page: String(page),
+          pageSize: String(pageSize),
+        },
+      }),
+    placeholderData: (previousData) => previousData,
+  })
+}
+
+/** Per-Member pinned Quick Filters (auto-cleans orphaned pinned Tags on the server). */
+export const quickFiltersQuery = queryOptions({
+  queryKey: ["quick-filters"] as const,
+  queryFn: () => api.quickFilters.get(),
 })

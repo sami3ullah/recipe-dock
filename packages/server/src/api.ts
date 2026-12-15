@@ -39,6 +39,7 @@ import {
   Engagement,
   ExportNotAvailable,
   ExportRateLimited,
+  FilteredRecipesResponseSchema,
   GroupChanges,
   GroupDetail,
   GroupId,
@@ -84,6 +85,7 @@ import {
   ProfileChanges,
   PublicFeedPage,
   PublishChecksFailed,
+  QuickFiltersResponseSchema,
   Recipe,
   RecipeContent,
   RecipeDetail,
@@ -105,6 +107,7 @@ import {
   SuspensionRecord,
   TagSuggestions,
   TotalTimeFilter,
+  UpdateQuickFiltersRequest,
   Visibility,
 } from "@recipe-dock/domain"
 
@@ -201,6 +204,22 @@ const recipeParams = { recipeId: RecipeId }
  * Anything the Member may not see or change is RecipeNotAvailable (404).
  */
 export class RecipesGroup extends HttpApiGroup.make("recipes")
+  .add(
+    HttpApiEndpoint.get("list", "/recipes", {
+      query: {
+        q: Schema.optional(Schema.String),
+        maxTime: Schema.optional(Schema.String),
+        time: Schema.optional(Schema.String),
+        mealType: Schema.optional(Schema.Union([Schema.String, Schema.Array(Schema.String)])),
+        cuisine: Schema.optional(Schema.Union([Schema.String, Schema.Array(Schema.String)])),
+        foodCategory: Schema.optional(Schema.Union([Schema.String, Schema.Array(Schema.String)])),
+        tag: Schema.optional(Schema.Union([Schema.String, Schema.Array(Schema.String)])),
+        page: Schema.optional(Schema.String),
+        pageSize: Schema.optional(Schema.String),
+      },
+      success: FilteredRecipesResponseSchema,
+    }),
+  )
   .add(
     HttpApiEndpoint.get("myRecipes", "/me/recipes", {
       query: {
@@ -853,10 +872,22 @@ export class AccountRestoreGroup extends HttpApiGroup.make("accountRestore")
   )
   .middleware(AuthenticationAllowPendingDeletion) {}
 
+export class QuickFiltersGroup extends HttpApiGroup.make("quickFilters")
+  .add(HttpApiEndpoint.get("get", "/quick-filters", { success: QuickFiltersResponseSchema }))
+  .add(
+    HttpApiEndpoint.put("save", "/quick-filters", {
+      payload: UpdateQuickFiltersRequest,
+      success: QuickFiltersResponseSchema,
+    }),
+  )
+  .add(HttpApiEndpoint.delete("reset", "/quick-filters", { success: QuickFiltersResponseSchema }))
+  .middleware(Authentication) {}
+
 export class Api extends HttpApi.make("recipe-dock")
   .add(SystemGroup)
   .add(MembersGroup)
   .add(RecipesGroup)
+  .add(QuickFiltersGroup)
   .add(SearchGroup)
   .add(PhotosGroup)
   .add(GroupsGroup)

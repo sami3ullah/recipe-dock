@@ -47,11 +47,16 @@ export interface RecipeContentJson {
   readonly description: string
   readonly yield: { readonly count: number; readonly noun: string } | null
   readonly totalTime: number | null
+  readonly prepMinutes?: number | null
+  readonly cookMinutes?: number | null
   readonly ingredientSections: ReadonlyArray<{ readonly id: string; readonly name: string }>
   readonly ingredients: ReadonlyArray<IngredientJson>
   readonly steps: ReadonlyArray<StepJson>
-  /** Recipe Tips, Tags and Cover Photo are optional on the wire, defaulting to none. */
+  /** Recipe Tips, Facets, Tags and Cover Photo are optional on the wire, defaulting to none. */
   readonly tips?: ReadonlyArray<TipJson>
+  readonly mealTypes?: ReadonlyArray<string>
+  readonly cuisines?: ReadonlyArray<string>
+  readonly foodCategories?: ReadonlyArray<string>
   readonly tags?: ReadonlyArray<string>
   readonly coverPhotoId?: string | null
 }

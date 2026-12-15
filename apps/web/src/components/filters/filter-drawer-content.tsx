@@ -1,6 +1,5 @@
 import {
   chipId,
-  chipLabel,
   countGroupActive,
   CUISINES,
   FACET_GROUPS,
@@ -32,15 +31,6 @@ function getAllCuratedOptions(group: FacetGroup, accessibleTags: ReadonlyArray<s
   return accessibleTags.map((v) => ({ value: v, label: v }))
 }
 
-function getFilterViewOptions(group: FacetGroup, available: AvailableFacetOptions) {
-  if (group === "time")
-    return available.time.map((v) => ({ value: v, label: chipLabel("time", v) }))
-  if (group === "mealType") return available.mealType.map((v) => ({ value: v, label: v }))
-  if (group === "cuisine") return available.cuisine.map((v) => ({ value: v, label: v }))
-  if (group === "foodCategory") return available.foodCategory.map((v) => ({ value: v, label: v }))
-  return available.tag.map((v) => ({ value: v, label: v }))
-}
-
 export function FilterAccordionView({
   filters,
   availableOptions,
@@ -61,7 +51,7 @@ export function FilterAccordionView({
   return (
     <>
       {FACET_GROUPS.map((group) => {
-        const options = getFilterViewOptions(group, availableOptions)
+        const options = getAllCuratedOptions(group, availableOptions.tag)
         const selectedCount = countGroupActive(filters, group)
         const isOpen = openGroups[group]
         return (

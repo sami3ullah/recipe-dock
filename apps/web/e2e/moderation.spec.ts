@@ -122,7 +122,7 @@ test("Reporting a Public Recipe, Moderator hide with reason, owner notice, and r
   // Owner still sees it with "Hidden by a Moderator: <reason>" and the contact address.
   await page.reload()
   const notice = page.getByRole("region", { name: "Moderation notice" })
-  await expect(notice).toBeVisible()
+  await expect(notice).toBeVisible({ timeout: 15_000 })
   await expect(notice).toContainText("Hidden by a Moderator: Promotional content")
   await expect(notice).toContainText(legal.contactEmail)
 

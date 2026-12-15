@@ -8,6 +8,7 @@ import { type ChangeEvent, type FormEvent, useEffect, useState } from "react"
 import { tagSuggestionsQuery } from "../../lib/api.ts"
 import { uploadCoverPhoto } from "../../lib/cover-photo.ts"
 import { CoverPhoto } from "../recipe-view.tsx"
+import { FacetPickers } from "./facet-pickers.tsx"
 import { FieldProblem, Question } from "./parts.tsx"
 import type { ScreenProps } from "./question-screens.tsx"
 
@@ -224,6 +225,14 @@ export const PhotoScreen = ({
       recipeId={recipeId}
       photoId={content.coverPhotoId}
       onChange={(coverPhotoId) => change({ coverPhotoId })}
+    />
+    <FacetPickers
+      mealTypes={content.mealTypes}
+      cuisines={content.cuisines}
+      foodCategories={content.foodCategories}
+      onMealTypesChange={(mealTypes) => change({ mealTypes })}
+      onCuisinesChange={(cuisines) => change({ cuisines })}
+      onFoodCategoriesChange={(foodCategories) => change({ foodCategories })}
     />
     <TagPicker tags={content.tags} onChange={(tags) => change({ tags })} />
   </>

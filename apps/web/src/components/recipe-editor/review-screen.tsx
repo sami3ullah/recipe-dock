@@ -17,6 +17,7 @@ import { timeText, yieldText } from "../../lib/recipe-text.ts"
 import { IngredientLabel } from "../ingredient-label.tsx"
 import { CoverPhoto, TagList } from "../recipe-view.tsx"
 import { type Field, type Problem, type Screen, screenOf } from "./editor-model.ts"
+import { FacetBadges } from "./facet-pickers.tsx"
 import { MarkedSpotBadge } from "./marked-spot.tsx"
 import { Question } from "./parts.tsx"
 
@@ -407,6 +408,11 @@ export const ReviewScreen = ({
             tipCount === 0 ? "no tips" : count(tipCount, "tip", "tips"),
           ].join(" · ")}
         </p>
+        <FacetBadges
+          cuisines={content.cuisines}
+          mealTypes={content.mealTypes}
+          foodCategories={content.foodCategories}
+        />
         <TagList tags={content.tags} />
       </Card>
       {children}

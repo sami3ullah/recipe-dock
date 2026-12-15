@@ -19,26 +19,32 @@ export const ImportTextPanel = ({
   overLimit,
   layout,
   onChange,
-}: ImportTextPanelProps) => (
-  <div id={id} role="tabpanel" aria-labelledby={labelledBy} className="flex flex-col gap-2.5">
-    <div className="flex items-baseline justify-between gap-2">
-      <Label htmlFor="import-text">Recipe text</Label>
-      <span
+}: ImportTextPanelProps) => {
+  const inputId = `${id}-input`
+  return (
+    <div id={id} role="tabpanel" aria-labelledby={labelledBy} className="flex flex-col gap-2.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <Label htmlFor={inputId}>Recipe text</Label>
+        <span
+          className={cn(
+            "text-xs tabular-nums",
+            overLimit ? "font-medium text-destructive" : "text-muted-foreground",
+          )}
+        >
+          {text.trim().length.toLocaleString()} / {importLimits.maxTextChars.toLocaleString()}
+        </span>
+      </div>
+      <Textarea
+        id={inputId}
+        value={text}
+        onChange={(event) => onChange(event.target.value)}
+        rows={layout === "sheet" ? 7 : 11}
+        placeholder="Paste a recipe in any language — ingredients, steps, notes..."
         className={cn(
-          "text-xs tabular-nums",
-          overLimit ? "font-medium text-destructive" : "text-muted-foreground",
+          "rounded-2xl bg-card text-base",
+          layout === "sheet" ? "min-h-40" : "min-h-56",
         )}
-      >
-        {text.trim().length.toLocaleString()} / {importLimits.maxTextChars.toLocaleString()}
-      </span>
+      />
     </div>
-    <Textarea
-      id="import-text"
-      value={text}
-      onChange={(event) => onChange(event.target.value)}
-      rows={layout === "sheet" ? 7 : 11}
-      placeholder="Paste a recipe in any language — ingredients, steps, notes..."
-      className={cn("rounded-2xl bg-card text-base", layout === "sheet" ? "min-h-40" : "min-h-56")}
-    />
-  </div>
-)
+  )
+}

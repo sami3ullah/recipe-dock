@@ -19,22 +19,22 @@ test("Import button opens chooser, pastes text into a Draft, and shows Original 
   await signInAsNewMember(page.request, "Nani")
   await page.goto("/recipes")
 
-  // Import button sits next to "Write a recipe" and opens Take photos / Choose photos / Paste text.
+  // Import button opens the unified Import sheet with Photos (Take photo / Choose library) and Paste text tabs.
   const importButton = page.getByRole("button", { name: "Import" }).filter({ visible: true })
   await expect(importButton).toBeVisible()
   await importButton.click()
 
-  const chooser = page.getByRole("dialog", { name: "Import a recipe" })
-  await expect(chooser).toBeVisible()
-  await expect(chooser.getByRole("button", { name: /Take photos/ })).toBeVisible()
-  await expect(chooser.getByRole("button", { name: /Choose photos/ })).toBeVisible()
-  await chooser.getByRole("button", { name: /Paste text/ }).click()
+  const sheet = page.getByRole("dialog", { name: "Import a recipe" })
+  await expect(sheet).toBeVisible()
+  await expect(sheet.getByRole("button", { name: /Take photo/ })).toBeVisible()
+  await expect(sheet.getByRole("button", { name: /Choose library/ })).toBeVisible()
+  await sheet.getByRole("tab", { name: /Paste text/ }).click()
 
-  await expect(page).toHaveURL(/\/import\?mode=text/)
   const uniqueTitle = `Nani Daal ${crypto.randomUUID().slice(0, 6)}`
-  await page.getByLabel("Recipe text").fill(`${uniqueTitle}\n1 cup red lentils\n2 tsp cumin`)
-  await page.getByRole("button", { name: "Import recipe" }).click()
+  await sheet.getByLabel("Recipe text").fill(`${uniqueTitle}\n1 cup red lentils\n2 tsp cumin`)
+  await sheet.getByRole("button", { name: "Import recipe" }).click()
 
+  await expect(sheet).toHaveCount(0)
   await expect(page).toHaveURL(/\/recipes$/)
 
   // The background queue finishes the Import and turns it into a Draft on My Recipes.

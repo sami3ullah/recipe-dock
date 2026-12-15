@@ -15,8 +15,8 @@ import {
   type FilterState,
   type QuickFilterChip,
 } from "@dish-book/shared";
-import { useEffect, useMemo, useState } from "react";
-import { useScrollLock } from "../../hooks/useViewport";
+import { useMemo, useState } from "react";
+import { useEscapeKey, useScrollLock } from "../../hooks/useViewport";
 import { IconClose } from "../Icons";
 import { DraggableSheet } from "./DraggableSheet";
 import {
@@ -102,15 +102,7 @@ export function FilterDrawer({
   });
 
   useScrollLock(!isMobile && open);
-
-  useEffect(() => {
-    if (!open || isMobile) return undefined;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, isMobile, onClose]);
+  useEscapeKey(open && !isMobile, onClose);
 
   const activeCount = countActiveFilters(filters);
   const pinnedIds = useMemo(() => new Set(pinned.map((p) => p.id)), [pinned]);

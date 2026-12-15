@@ -6,7 +6,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import { useScrollLock } from "../../hooks/useViewport";
+import { useEscapeKey, useScrollLock } from "../../hooks/useViewport";
 import { IconClose } from "../Icons";
 
 interface DraggableSheetProps {
@@ -29,19 +29,11 @@ export function DraggableSheet({
   children,
 }: DraggableSheetProps) {
   useScrollLock(open);
+  useEscapeKey(open, onClose);
 
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
   const dragStartRef = useRef<{ y: number; time: number; pointerId: number } | null>(null);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
 
   const handlePointerDown = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.target instanceof Element && e.target.closest("button, input, a")) return;

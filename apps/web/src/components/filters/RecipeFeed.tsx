@@ -1,5 +1,5 @@
 import { formatTotalTime, type RecipeSummary } from "@dish-book/shared";
-import { RecipeCategoryIcon } from "../Icons";
+import { RecipeIcon } from "../Icons";
 import { IconClock } from "./FilterIcons";
 
 interface RecipeFeedProps {
@@ -68,7 +68,7 @@ export function RecipeFeed({
         {recipes.map((recipe) => (
           <article key={recipe.id} className="rf-card">
             <div className="recipe-card-icon">
-              <RecipeCategoryIcon kind={recipe.icon} />
+              <RecipeIcon kind={recipe.icon} />
             </div>
             <div className="rf-card-body">
               <div className="rf-card-top">

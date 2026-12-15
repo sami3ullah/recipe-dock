@@ -32,4 +32,4 @@ An individual filter value (from **Food Category**, **Cuisine**, **Meal Type**, 
 _Avoid_: Default filter, pinned category, main-screen filter
 
 **All Filters**:
-The full collapsible filter panel exposing all five filter groups (**Time Filter**, **Meal Type**, **Cuisine**, **Food Category**, and **Tag**) with matching counts, sharing a single active filter state with **Quick Filters**.
+The full collapsible filter panel exposing all five filter groups (**Time Filter**, **Meal Type**, **Cuisine**, **Food Category**, and **Tag**), sharing a single active filter state with **Quick Filters**.

@@ -187,7 +187,7 @@ export function IconCheck({ size = 16 }: { size?: number }) {
   );
 }
 
-export function RecipeCategoryIcon({ kind }: { kind: RecipeIconKind }) {
+export function RecipeIcon({ kind }: { kind: RecipeIconKind }) {
   if (kind === "fridge") {
     return (
       <svg

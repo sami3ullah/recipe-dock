@@ -1,3 +1,4 @@
+import type { Cuisine, FoodCategory, MealType, RecipeIconKind } from "@dish-book/shared";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -79,10 +80,10 @@ export async function insertTestRecipe(
     prepMinutes?: number | null;
     cookMinutes?: number | null;
     status?: "Draft" | "Importing" | null;
-    icon?: "fridge" | "pot" | "bowl" | "cake";
-    mealTypes?: string[];
-    cuisines?: string[];
-    foodCategories?: string[];
+    icon?: RecipeIconKind;
+    mealTypes?: MealType[];
+    cuisines?: Cuisine[];
+    foodCategories?: FoodCategory[];
     tags?: string[];
     sharedWith?: string[];
   },

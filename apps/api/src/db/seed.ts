@@ -1,3 +1,4 @@
+import type { Cuisine, FoodCategory, MealType, RecipeIconKind } from "@dish-book/shared";
 import { eq } from "drizzle-orm";
 import { db } from "./db.js";
 import {
@@ -17,11 +18,11 @@ interface SeedRecipe {
   servings: string;
   prepMinutes: number | null;
   cookMinutes: number | null;
-  mealTypes: string[];
-  cuisines: string[];
-  foodCategories: string[];
+  mealTypes: MealType[];
+  cuisines: Cuisine[];
+  foodCategories: FoodCategory[];
   tags: string[];
-  icon: "fridge" | "pot" | "bowl" | "cake";
+  icon: RecipeIconKind;
   sharedBy?: "Amna" | "Zainab" | "Omar";
   status?: "Draft";
 }

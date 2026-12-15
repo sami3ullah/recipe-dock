@@ -3,7 +3,7 @@ import {
   serializeFiltersToSearchParams,
   type FilterState,
 } from "@dish-book/shared";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 function readPageFromSearch(search: string): number {
   const raw = new URLSearchParams(search).get("page");
@@ -24,10 +24,13 @@ export function useUrlFilters() {
     parseFiltersFromSearchParams(window.location.search),
   );
   const [page, setPageState] = useState<number>(() => readPageFromSearch(window.location.search));
+  const filtersRef = useRef(filters);
 
   useEffect(() => {
     const onPopState = () => {
-      setFiltersState(parseFiltersFromSearchParams(window.location.search));
+      const nextFilters = parseFiltersFromSearchParams(window.location.search);
+      filtersRef.current = nextFilters;
+      setFiltersState(nextFilters);
       setPageState(readPageFromSearch(window.location.search));
     };
     window.addEventListener("popstate", onPopState);
@@ -39,30 +42,27 @@ export function useUrlFilters() {
       updater: FilterState | ((prev: FilterState) => FilterState),
       options?: { replace?: boolean },
     ) => {
-      setFiltersState((prev) => {
-        const next = typeof updater === "function" ? updater(prev) : updater;
-        const nextUrl = buildUrl(next, 1);
-        if (options?.replace) {
-          window.history.replaceState(null, "", nextUrl);
-        } else {
-          window.history.pushState(null, "", nextUrl);
-        }
-        return next;
-      });
+      const next = typeof updater === "function" ? updater(filtersRef.current) : updater;
+      filtersRef.current = next;
+      setFiltersState(next);
       setPageState(1);
+
+      const nextUrl = buildUrl(next, 1);
+      if (options?.replace) {
+        window.history.replaceState(null, "", nextUrl);
+      } else {
+        window.history.pushState(null, "", nextUrl);
+      }
     },
     [],
   );
 
-  const setPage = useCallback(
-    (nextPage: number) => {
-      const clamped = Math.max(1, nextPage);
-      setPageState(clamped);
-      const nextUrl = buildUrl(filters, clamped);
-      window.history.pushState(null, "", nextUrl);
-    },
-    [filters],
-  );
+  const setPage = useCallback((nextPage: number) => {
+    const clamped = Math.max(1, nextPage);
+    setPageState(clamped);
+    const nextUrl = buildUrl(filtersRef.current, clamped);
+    window.history.pushState(null, "", nextUrl);
+  }, []);
 
   return {
     filters,

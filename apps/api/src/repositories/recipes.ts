@@ -4,6 +4,7 @@ import {
   MEAL_TYPES,
   TIME_THRESHOLDS,
   getTotalTime,
+  matchesTimeThreshold,
   type AvailableFacetOptions,
   type Cuisine,
   type FacetGroup,
@@ -212,6 +213,22 @@ function normalizeStatus(raw: string | null): "Draft" | "Importing" | null {
   return null;
 }
 
+function groupByRecipe<Row extends { recipeId: string }, Val extends string>(
+  rows: Row[],
+  extract: (row: Row) => Val | null,
+): Map<string, Val[]> {
+  const map = new Map<string, Val[]>();
+  for (const row of rows) {
+    const val = extract(row);
+    if (val !== null) {
+      const list = map.get(row.recipeId) ?? [];
+      list.push(val);
+      map.set(row.recipeId, list);
+    }
+  }
+  return map;
+}
+
 export async function listAccessibleRecipes(
   database: Database,
   userId: string,
@@ -272,39 +289,18 @@ export async function listAccessibleRecipes(
         ])
       : [[], [], [], []];
 
-  const mealTypesByRecipe = new Map<string, MealType[]>();
-  for (const row of mealTypeRows) {
-    if ((MEAL_TYPES as readonly string[]).includes(row.mealType)) {
-      const list = mealTypesByRecipe.get(row.recipeId) ?? [];
-      list.push(row.mealType as MealType);
-      mealTypesByRecipe.set(row.recipeId, list);
-    }
-  }
-
-  const cuisinesByRecipe = new Map<string, Cuisine[]>();
-  for (const row of cuisineRows) {
-    if ((CUISINES as readonly string[]).includes(row.cuisine)) {
-      const list = cuisinesByRecipe.get(row.recipeId) ?? [];
-      list.push(row.cuisine as Cuisine);
-      cuisinesByRecipe.set(row.recipeId, list);
-    }
-  }
-
-  const foodCategoriesByRecipe = new Map<string, FoodCategory[]>();
-  for (const row of foodCategoryRows) {
-    if ((FOOD_CATEGORIES as readonly string[]).includes(row.foodCategory)) {
-      const list = foodCategoriesByRecipe.get(row.recipeId) ?? [];
-      list.push(row.foodCategory as FoodCategory);
-      foodCategoriesByRecipe.set(row.recipeId, list);
-    }
-  }
-
-  const tagsByRecipe = new Map<string, string[]>();
-  for (const row of tagRows) {
-    const list = tagsByRecipe.get(row.recipeId) ?? [];
-    list.push(row.tag);
-    tagsByRecipe.set(row.recipeId, list);
-  }
+  const mealTypesByRecipe = groupByRecipe(mealTypeRows, (row) =>
+    (MEAL_TYPES as readonly string[]).includes(row.mealType) ? (row.mealType as MealType) : null,
+  );
+  const cuisinesByRecipe = groupByRecipe(cuisineRows, (row) =>
+    (CUISINES as readonly string[]).includes(row.cuisine) ? (row.cuisine as Cuisine) : null,
+  );
+  const foodCategoriesByRecipe = groupByRecipe(foodCategoryRows, (row) =>
+    (FOOD_CATEGORIES as readonly string[]).includes(row.foodCategory)
+      ? (row.foodCategory as FoodCategory)
+      : null,
+  );
+  const tagsByRecipe = groupByRecipe(tagRows, (row) => row.tag);
 
   const items: RecipeSummary[] = pageRows.map((row) => ({
     id: row.id,
@@ -377,23 +373,10 @@ export async function listAccessibleRecipes(
     .map((r) => getTotalTime(r))
     .filter((t): t is number => t !== null);
 
-  const availableTime = TIME_THRESHOLDS.filter((threshold) => {
-    if (filters.time === threshold) return true;
-    return timeTotals.some((t) => {
-      switch (threshold) {
-        case "15":
-          return t <= 15;
-        case "30":
-          return t <= 30;
-        case "45":
-          return t <= 45;
-        case "60":
-          return t <= 60;
-        case "gt60":
-          return t > 60;
-      }
-    });
-  });
+  const availableTime = TIME_THRESHOLDS.filter(
+    (threshold) =>
+      filters.time === threshold || timeTotals.some((t) => matchesTimeThreshold(t, threshold)),
+  );
 
   const availMealSet = new Set(availMealRows.map((r) => r.value));
   for (const selected of filters.mealType) availMealSet.add(selected);

@@ -68,6 +68,8 @@ describe("Logged-out Public Recipe teaser", () => {
     expect(res.status).toBe(200)
     expect(res.headers.get("content-type")).toContain("text/html")
     expect(res.headers.get("cache-control")).toContain("s-maxage=")
+    expect(res.headers.get("cdn-cache-control")).toBe("no-store")
+    expect(res.headers.get("vary")).toBe("Cookie")
     expect(res.headers.get("x-robots-tag")).toBeNull()
 
     const coverPath = `/api/public/recipes/${recipe.id}/cover/${photoId}/large`

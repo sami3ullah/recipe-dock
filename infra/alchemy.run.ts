@@ -38,16 +38,25 @@ export const Database = Cloudflare.D1.Database("Database", {
  * signature (type and size signed in, 10 minutes) is what guards uploads, not
  * the origin; Previews live on changing workers.dev hosts, so any origin may PUT.
  */
-export const Photos = Cloudflare.R2.Bucket("Photos", {
-  cors: [
-    {
-      allowedMethods: ["PUT"],
-      allowedOrigins: ["*"],
-      allowedHeaders: ["content-type", "cf-access-client-id", "cf-access-client-secret"],
-      maxAgeSeconds: 3600,
-    },
-  ],
-})
+export const Photos = Cloudflare.R2.Bucket(
+  "Photos",
+  Effect.gen(function* () {
+    const { stage } = yield* Alchemy.Stack
+    return {
+      // PR Preview buckets hold disposable E2E uploads; allow `alchemy destroy`
+      // on PR close to empty and delete them without failing with BucketNotEmpty.
+      forceDestroy: isPreview(stage),
+      cors: [
+        {
+          allowedMethods: ["PUT" as const],
+          allowedOrigins: ["*"],
+          allowedHeaders: ["content-type", "cf-access-client-id", "cf-access-client-secret"],
+          maxAgeSeconds: 3600,
+        },
+      ],
+    }
+  }),
+)
 
 /** Background Import queue (consumed by the same Worker, ADR 0001). */
 export const ImportQueue = Cloudflare.Queues.Queue("ImportQueue")

@@ -20,7 +20,8 @@ Guidelines for humans and coding agents working in this repository.
 - Prefer keyed remounts or derived state over calling `setState` synchronously inside `useEffect`.
 - Guard write actions and forms with `useOnline()` / `isOnline()` and `OFFLINE_WRITE_MESSAGE`, and prevent sheets/dialogs from closing mid-upload while a submission is in flight.
 
-## Verification
+## Verification & CI/CD
 
 - Run `pnpm check` (`fmt:check`, `lint`, `typecheck`, `test`) before committing.
 - Run Playwright E2E on **both `desktop` and `mobile` projects** (`pnpm e2e`) whenever changing `AppShell`, responsive navigation, floating actions, or sheets.
+- **Never finish a PR task until CI/CD is 100% green**: after opening or pushing to a PR, always run `gh pr checks <number> --watch` (in the background) and wait for every check (`ci/*` and `deploy/*`) to pass. If any check fails, inspect the failed job logs/artifacts, fix the root cause, push, and re-verify until all checks pass.

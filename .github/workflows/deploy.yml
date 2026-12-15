@@ -1,7 +1,7 @@
-# Deploys `dev` on every push to main, and a Cloudflare Worker Preview of
-# `dev` (own D1, behind Cloudflare Access) for every pull request, then runs
-# the Playwright journeys against that Preview. Set up the secrets with
-# scripts/setup-deploy.sh.
+# Deploys `dev` and then `prod` on every push to main, and a Cloudflare Worker
+# Preview of `dev` (own D1, behind Cloudflare Access) for every pull request,
+# then runs the Playwright journeys against that Preview. Set up the secrets
+# with scripts/setup-deploy.sh.
 name: deploy
 
 on:
@@ -48,6 +48,31 @@ jobs:
           else
             echo "url=https://$ALCHEMY_STAGE-recipe-dock-dev.${{ vars.CF_WORKERS_SUBDOMAIN }}.workers.dev" >> "$GITHUB_OUTPUT"
           fi
+
+  deploy-prod:
+    needs: deploy
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: prod
+      url: https://recipedock.samidev.me
+    permissions:
+      contents: read
+    env:
+      ALCHEMY_STAGE: prod
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-workspace
+      - name: Deploy prod (applies D1 migrations)
+        working-directory: infra
+        run: pnpm exec alchemy deploy --stage prod --yes
+      - name: Verify prod health
+        run: curl -fsS https://recipedock.samidev.me/api/health
 
   e2e-preview:
     needs: deploy

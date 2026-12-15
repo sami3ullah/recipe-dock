@@ -8,4 +8,12 @@ export default defineConfig({
     // Resolve workspace packages to their TypeScript source in dev
     conditions: ["@dish-book/source", ...defaultClientConditions],
   },
+  server: {
+    proxy: {
+      "/api": {
+        target: "http://localhost:3000",
+        changeOrigin: true,
+      },
+    },
+  },
 });

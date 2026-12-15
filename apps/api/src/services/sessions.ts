@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { db, type Database } from "../db/db.js";
 import { addSession, deleteSession, findSessionById } from "../repositories/sessions.js";
 
 type AuthSession = {
@@ -18,26 +19,30 @@ function expiresAtMs() {
   return date;
 }
 
-export async function createSession(userId: string) {
+export async function createSession(userId: string, database: Database = db) {
   const token = randomBytes(32).toString("base64url");
-
-  // s
   const expiresAt = expiresAtMs();
 
-  await addSession({
-    id: hashToken(token),
-    userId: userId,
-    expiresAt: expiresAt,
-  });
+  await addSession(
+    {
+      id: hashToken(token),
+      userId: userId,
+      expiresAt: expiresAt,
+    },
+    database,
+  );
 
   return { token, expiresAt };
 }
 
-export async function validateSessionToken(token: string): Promise<AuthSession | null> {
+export async function validateSessionToken(
+  token: string,
+  database: Database = db,
+): Promise<AuthSession | null> {
   const tokenRegex = /^[A-Za-z0-9_-]{43}$/;
   if (!tokenRegex.test(token)) return null;
 
-  const session = await findSessionById(hashToken(token));
+  const session = await findSessionById(hashToken(token), database);
 
   // if the session is expired
   if (!session || session.expiresAt.getTime() <= Date.now()) return null;
@@ -48,6 +53,6 @@ export async function validateSessionToken(token: string): Promise<AuthSession |
   };
 }
 
-export async function invalidateSession(sessionId: string): Promise<void> {
-  await deleteSession(sessionId);
+export async function invalidateSession(sessionId: string, database: Database = db): Promise<void> {
+  await deleteSession(sessionId, database);
 }

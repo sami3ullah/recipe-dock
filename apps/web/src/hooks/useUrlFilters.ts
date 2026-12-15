@@ -1,0 +1,73 @@
+import {
+  parseFiltersFromSearchParams,
+  serializeFiltersToSearchParams,
+  type FilterState,
+} from "@dish-book/shared";
+import { useCallback, useEffect, useState } from "react";
+
+function readPageFromSearch(search: string): number {
+  const raw = new URLSearchParams(search).get("page");
+  if (!raw) return 1;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
+}
+
+function buildUrl(filters: FilterState, page: number): string {
+  const params = serializeFiltersToSearchParams(filters);
+  if (page > 1) params.set("page", String(page));
+  const query = params.toString();
+  return `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
+}
+
+export function useUrlFilters() {
+  const [filters, setFiltersState] = useState<FilterState>(() =>
+    parseFiltersFromSearchParams(window.location.search),
+  );
+  const [page, setPageState] = useState<number>(() => readPageFromSearch(window.location.search));
+
+  useEffect(() => {
+    const onPopState = () => {
+      setFiltersState(parseFiltersFromSearchParams(window.location.search));
+      setPageState(readPageFromSearch(window.location.search));
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const updateFilters = useCallback(
+    (
+      updater: FilterState | ((prev: FilterState) => FilterState),
+      options?: { replace?: boolean },
+    ) => {
+      setFiltersState((prev) => {
+        const next = typeof updater === "function" ? updater(prev) : updater;
+        const nextUrl = buildUrl(next, 1);
+        if (options?.replace) {
+          window.history.replaceState(null, "", nextUrl);
+        } else {
+          window.history.pushState(null, "", nextUrl);
+        }
+        return next;
+      });
+      setPageState(1);
+    },
+    [],
+  );
+
+  const setPage = useCallback(
+    (nextPage: number) => {
+      const clamped = Math.max(1, nextPage);
+      setPageState(clamped);
+      const nextUrl = buildUrl(filters, clamped);
+      window.history.pushState(null, "", nextUrl);
+    },
+    [filters],
+  );
+
+  return {
+    filters,
+    page,
+    setFilters: updateFilters,
+    setPage,
+  };
+}

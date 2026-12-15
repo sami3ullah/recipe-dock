@@ -1,0 +1,125 @@
+import { describe, expect, it } from "vitest"
+
+import { DEFAULT_QUICK_FILTERS, type QuickFiltersResponse } from "@recipe-dock/domain"
+
+import { setup } from "./harness.ts"
+import { createDraft, json, newRecipe } from "./recipes.ts"
+
+describe("Quick Filters API (/api/quick-filters)", () => {
+  it("requires authentication", async () => {
+    const api = setup()
+    const res = await api.call("/api/quick-filters")
+    expect(res.status).toBe(401)
+  })
+
+  it("returns default Quick Filters for a new Member", async () => {
+    const api = setup()
+    const alice = await api.signUpWithGoogle({ name: "Alice" })
+
+    const res = await api.call("/api/quick-filters", { as: alice })
+    expect(res.status).toBe(200)
+    const body = await res.json<QuickFiltersResponse>()
+    expect(body.customized).toBe(false)
+    expect(body.items.map((c) => c.id)).toEqual(DEFAULT_QUICK_FILTERS.map((c) => c.id))
+  })
+
+  it("persists custom Quick Filters and order per Member, including 0-recipe curated options", async () => {
+    const api = setup()
+    const alice = await api.signUpWithGoogle({ name: "Alice" })
+    const bob = await api.signUpWithGoogle({ name: "Bob" })
+
+    const putRes = await api.call("/api/quick-filters", {
+      as: alice,
+      method: "PUT",
+      ...json({
+        items: [
+          { group: "cuisine", value: "Japanese" },
+          { group: "time", value: "15" },
+          { group: "foodCategory", value: "Baby & Toddler Food" },
+        ],
+      }),
+    })
+    expect(putRes.status).toBe(200)
+
+    const aliceBody = await (
+      await api.call("/api/quick-filters", { as: alice })
+    ).json<QuickFiltersResponse>()
+    expect(aliceBody.customized).toBe(true)
+    expect(aliceBody.items.map((c) => c.id)).toEqual([
+      "cuisine:Japanese",
+      "time:15",
+      "foodCategory:Baby & Toddler Food",
+    ])
+
+    const bobBody = await (
+      await api.call("/api/quick-filters", { as: bob })
+    ).json<QuickFiltersResponse>()
+    expect(bobBody.customized).toBe(false)
+    expect(bobBody.items).toHaveLength(DEFAULT_QUICK_FILTERS.length)
+  })
+
+  it("rejects invalid curated facet values with 400", async () => {
+    const api = setup()
+    const alice = await api.signUpWithGoogle({ name: "Alice" })
+
+    const res = await api.call("/api/quick-filters", {
+      as: alice,
+      method: "PUT",
+      ...json({ items: [{ group: "cuisine", value: "Martian" }] }),
+    })
+    expect(res.status).toBe(400)
+  })
+
+  it("resets back to default Quick Filters via DELETE", async () => {
+    const api = setup()
+    const alice = await api.signUpWithGoogle({ name: "Alice" })
+
+    await api.call("/api/quick-filters", {
+      as: alice,
+      method: "PUT",
+      ...json({ items: [{ group: "cuisine", value: "Pakistani" }] }),
+    })
+
+    const delRes = await api.call("/api/quick-filters", { as: alice, method: "DELETE" })
+    expect(delRes.status).toBe(200)
+    const body = await delRes.json<QuickFiltersResponse>()
+    expect(body.customized).toBe(false)
+    expect(body.items.map((c) => c.id)).toEqual(DEFAULT_QUICK_FILTERS.map((c) => c.id))
+  })
+
+  it("auto-cleans pinned Tags that no longer exist on any accessible recipe", async () => {
+    const api = setup()
+    const alice = await api.signUpWithGoogle({ name: "Alice" })
+
+    const tart = await createDraft(
+      api,
+      alice,
+      newRecipe({ title: "Pumpkin Tart", tags: ["seasonal"] }),
+    )
+
+    await api.call("/api/quick-filters", {
+      as: alice,
+      method: "PUT",
+      ...json({
+        items: [
+          { group: "cuisine", value: "Pakistani" },
+          { group: "tag", value: "seasonal" },
+        ],
+      }),
+    })
+
+    const beforeBody = await (
+      await api.call("/api/quick-filters", { as: alice })
+    ).json<QuickFiltersResponse>()
+    expect(beforeBody.items.map((c) => c.id)).toEqual(["cuisine:Pakistani", "tag:seasonal"])
+
+    // Delete the recipe -> no accessible recipe has tag "seasonal" anymore
+    await api.call(`/api/recipes/${tart.id}`, { as: alice, method: "DELETE" })
+
+    // Pinned Tag is automatically cleaned up, while 0-recipe curated Cuisine stays
+    const afterBody = await (
+      await api.call("/api/quick-filters", { as: alice })
+    ).json<QuickFiltersResponse>()
+    expect(afterBody.items.map((c) => c.id)).toEqual(["cuisine:Pakistani"])
+  })
+})

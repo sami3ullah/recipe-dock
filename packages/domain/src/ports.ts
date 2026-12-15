@@ -22,7 +22,9 @@ import type {
   RecipeImport,
 } from "./import.ts"
 import type { Notification, NotificationId, NotificationKind } from "./notification.ts"
+import type { FilteredRecipesResponse, QuickFiltersResponse } from "./quick-filters.ts"
 import type { Recipe, RecipeId, RecipePage, RecipeSummary, Sharing, Tag } from "./recipe.ts"
+import type { FilterState, QuickFilterInput } from "./recipe-filters.ts"
 import type { TotalTimeRange } from "./recipe-total-time.ts"
 import type { Report, ReportId, ReportTargetKind } from "./report.ts"
 
@@ -230,8 +232,31 @@ export class RecipeStore extends Context.Service<
       readonly ingredients: ReadonlyArray<string>
       readonly peopleIds: ReadonlyArray<MemberId>
     }>
+    /**
+     * Structured filtering over all Recipes `member` has access to (authored +
+     * shared via Groups), with OR within each facet group, AND across groups,
+     * AND with search, pagination, and disjunctive available facet options.
+     */
+    readonly listAccessibleFiltered: (
+      member: MemberId,
+      filters: FilterState,
+      pagination: { readonly page: number; readonly pageSize: number },
+    ) => Effect.Effect<FilteredRecipesResponse>
   }
 >()("recipe-dock/RecipeStore") {}
+
+/** Per-Member pinned Quick Filters persisted across devices. */
+export class QuickFilterStore extends Context.Service<
+  QuickFilterStore,
+  {
+    readonly get: (member: MemberId) => Effect.Effect<QuickFiltersResponse>
+    readonly save: (
+      member: MemberId,
+      items: ReadonlyArray<QuickFilterInput>,
+    ) => Effect.Effect<QuickFiltersResponse>
+    readonly reset: (member: MemberId) => Effect.Effect<QuickFiltersResponse>
+  }
+>()("recipe-dock/QuickFilterStore") {}
 
 /** A Recipe's engagement as one Member sees it (see `engagement.ts`). */
 export interface EngagementCounts {

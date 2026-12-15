@@ -25,8 +25,23 @@ A Recipe that an Ingredient of another Recipe points to, as an optional way to m
 _Avoid_: Sub-recipe, component, building block, base
 
 **Tag**:
-A short label on a Recipe, chosen from a suggested list or written by its owner, that helps people find it.
+A short freeform label on a Recipe, chosen from a suggested list or written by its owner, that helps people find it.
 _Avoid_: Category, label, keyword
+
+**Food Category**:
+A curated, multi-value structured facet classifying the type of dish (e.g., Starters, Soups, Rice Dishes, Pasta, Kebabs & BBQ).
+
+**Cuisine**:
+A curated, multi-value structured facet describing the culinary tradition of a Recipe (e.g., Pakistani, Italian, Japanese, Fusion).
+
+**Meal Type**:
+A curated, multi-value structured facet indicating when a Recipe is typically served (Breakfast, Lunch, Dinner, Evening Snacks, Desserts, Drinks).
+
+**Time Filter**:
+A single-select threshold matched against Total Time (`prep + cook`, falling back to whichever is set): `≤ 15 min`, `≤ 30 min`, `≤ 45 min`, `≤ 1 hr`, `> 1 hr`.
+
+**Quick Filter**:
+A per-Member pinned filter chip shown in the Quick Filter bar below search and synced across devices.
 
 **Total Time**:
 The owner's estimate of how long a Recipe takes from start to finish.

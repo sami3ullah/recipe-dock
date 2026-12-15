@@ -1,5 +1,6 @@
 @import "@recipe-dock/ui/globals.css";
 @import "./landing.css";
 @import "./cook.css";
+@import "./recipe-filters.css";
 
 @source "../";

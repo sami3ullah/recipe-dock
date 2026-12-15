@@ -31,12 +31,14 @@ import {
   leaveGroup,
   linkableRecipes,
   linksToShare,
+  listFilteredRecipes,
   makeAdmin,
   memberRecipes,
   MemberStore,
   myGroups,
   myRecipes,
   now,
+  parseFiltersFromSearchParams,
   publicCoverPhotoFile,
   publicFeed,
   publishRecipe,
@@ -74,6 +76,7 @@ import { EngagementHandlers } from "./engagement/engagement-handlers.ts"
 import { ModerationHandlers } from "./moderation/moderation-handlers.ts"
 import { ImportsHandlers } from "./imports/import-handlers.ts"
 import { NotificationsHandlers } from "./notifications/notification-handlers.ts"
+import { QuickFiltersHandlers } from "./recipes/quick-filter-handlers.ts"
 
 const checkNotPendingDeletion = (
   state: MemberAccountState | null,
@@ -208,12 +211,36 @@ type Stores =
 
 const memberRunner = makeMemberRunner<Stores>()
 
+const parsePositiveInt = (
+  raw: string | null | undefined,
+  fallback: number,
+  max: number,
+): number => {
+  if (!raw) return fallback
+  const parsed = Number.parseInt(raw, 10)
+  if (!Number.isFinite(parsed) || parsed < 1) return fallback
+  return Math.min(parsed, max)
+}
+
 const RecipesHandlers = HttpApiBuilder.group(
   Api,
   "recipes",
   Effect.fn(function* (handlers) {
     const asMember = yield* memberRunner
     return handlers
+      .handle("list", () =>
+        Effect.gen(function* () {
+          const { source } = yield* HttpServerRequest.HttpServerRequest
+          const searchParams =
+            source instanceof Request ? new URL(source.url).searchParams : new URLSearchParams()
+          const filters = parseFiltersFromSearchParams(searchParams)
+          const page = parsePositiveInt(searchParams.get("page"), 1, 1000)
+          const pageSize = parsePositiveInt(searchParams.get("pageSize"), 24, 100)
+          return yield* asMember((member) =>
+            listFilteredRecipes(member, filters, { page, pageSize }),
+          )
+        }),
+      )
       .handle("myRecipes", ({ query }) =>
         asMember((member) => myRecipes(member, query.cursor ?? null, query.totalTime ?? null)),
       )
@@ -412,6 +439,7 @@ export const ApiLive = HttpApiBuilder.layer(Api).pipe(
     SystemHandlers,
     MembersHandlers,
     RecipesHandlers,
+    QuickFiltersHandlers,
     SearchHandlers,
     PhotosHandlers,
     EngagementHandlers,

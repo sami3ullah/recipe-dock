@@ -7,6 +7,7 @@ import { groupLimits } from "./group-limits.ts"
 import { ImportId, OriginalId } from "./import-ids.ts"
 import { MemberId } from "./member.ts"
 import { sharingProblem } from "./recipe-access.ts"
+import { CUISINES, FOOD_CATEGORIES, MEAL_TYPES } from "./recipe-filters.ts"
 import { storageLimits, tipLimits, yieldLimits } from "./recipe-limits.ts"
 import { normalTag, tagLimits } from "./recipe-tags.ts"
 import { totalTimeMinutes, totalTimeRangeIds } from "./recipe-total-time.ts"
@@ -117,17 +118,26 @@ export type Tag = typeof Tag.Type
 export const PhotoId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("PhotoId"))
 export type PhotoId = typeof PhotoId.Type
 
+const Minutes = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10_080 }))
+
 /** Everything the owner writes. A Draft may break any Publish Check. */
 export const RecipeContent = Schema.Struct({
   title: Text,
   description: Text,
   yield: Schema.NullOr(Yield),
   totalTime: Schema.NullOr(TotalTime),
+  prepMinutes: Schema.NullOr(Minutes).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  cookMinutes: Schema.NullOr(Minutes).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   ingredientSections: List(IngredientSection),
   ingredients: List(Ingredient),
   steps: List(Step),
   /** Recipe Tips, for the whole Recipe rather than one Step. */
   tips: NoneIfAbsent(List(Tip)),
+  mealTypes: NoneIfAbsent(Schema.Array(Schema.Literals(MEAL_TYPES)).check(Schema.isUnique())),
+  cuisines: NoneIfAbsent(Schema.Array(Schema.Literals(CUISINES)).check(Schema.isUnique())),
+  foodCategories: NoneIfAbsent(
+    Schema.Array(Schema.Literals(FOOD_CATEGORIES)).check(Schema.isUnique()),
+  ),
   tags: NoneIfAbsent(
     Schema.Array(Tag).check(Schema.isMaxLength(tagLimits.count), Schema.isUnique()),
   ),

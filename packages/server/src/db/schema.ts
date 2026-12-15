@@ -7,6 +7,13 @@ import { defineRelations } from "drizzle-orm"
 
 import { account, authRelations, session, user, verification } from "./auth-schema.ts"
 import { dataExport } from "./data-export-schema.ts"
+import {
+  memberQuickFilter,
+  recipeCuisine,
+  recipeFoodCategory,
+  recipeMealType,
+  recipeTag,
+} from "./filter-schema.ts"
 import { groupMember, groupRecipe, groups } from "./group-schema.ts"
 import { comment, recipeFavorite, recipeLike } from "./engagement-schema.ts"
 import { original, recipeImport } from "./import-schema.ts"
@@ -23,12 +30,17 @@ export {
   groupRecipe,
   groups,
   memberProfile,
+  memberQuickFilter,
   notification,
   original,
   recipe,
+  recipeCuisine,
   recipeFavorite,
+  recipeFoodCategory,
   recipeImport,
   recipeLike,
+  recipeMealType,
+  recipeTag,
   report,
   session,
   user,
@@ -42,10 +54,15 @@ export const relations = {
     account,
     verification,
     memberProfile,
+    memberQuickFilter,
     dataExport,
     notification,
     original,
     recipe,
+    recipeMealType,
+    recipeCuisine,
+    recipeFoodCategory,
+    recipeTag,
     report,
     recipeImport,
     groups,

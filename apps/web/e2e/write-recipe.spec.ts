@@ -2,10 +2,18 @@ import { expect, test } from "@playwright/test"
 
 import { signInAsNewMember } from "./support.ts"
 
-test("a Member writes a Recipe one question at a time and publishes it", async ({ page }) => {
+test("a Member writes a Recipe one question at a time and publishes it", async ({
+  page,
+  isMobile,
+}) => {
   await signInAsNewMember(page.request, "Aisha Khan")
   await page.goto("/recipes")
-  await page.getByRole("link", { name: "Write a recipe" }).click()
+  if (isMobile) {
+    await page.getByRole("button", { name: "Add recipe" }).click()
+    await page.getByRole("button", { name: /Write a recipe/ }).click()
+  } else {
+    await page.getByRole("link", { name: "Write a recipe" }).click()
+  }
 
   // Name: nothing is greyed out, and errors show only after Continue.
   await expect(page.getByText("Step 1 of 6")).toBeVisible()

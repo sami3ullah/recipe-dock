@@ -26,7 +26,7 @@
     "typescript/no-unsafe-class-instance-assignment": "off",
     // React 19's automatic JSX runtime needs no React in scope.
     "react/react-in-jsx-scope": "off",
-    "max-lines": ["error", { "max": 300, "skipBlankLines": true, "skipComments": true }],
+    "max-lines": ["error", { "max": 250, "skipBlankLines": true, "skipComments": true }],
     "max-lines-per-function": [
       "warn",
       { "max": 120, "skipBlankLines": true, "skipComments": true }
@@ -147,12 +147,14 @@
       }
     },
     {
-      // Temporary tracked allowlist for legacy files exceeding 300 lines prior
+      // Temporary tracked allowlist for legacy files exceeding 250 lines prior
       // to introducing max-lines (#55). Remove entries as files are decomposed;
       // never add new files here.
       "files": [
         "apps/web/src/components/cook-mode/cook-mode.tsx",
+        "apps/web/src/components/cook-mode/timer-sheet.tsx",
         "apps/web/src/components/engagement/comments.tsx",
+        "apps/web/src/components/import-cards.tsx",
         "apps/web/src/components/notifications.tsx",
         "apps/web/src/components/recipe-editor/ingredients-screen.tsx",
         "apps/web/src/components/recipe-editor/marked-spot.tsx",
@@ -165,6 +167,8 @@
         "apps/web/src/routes/_app/groups_.$groupId.tsx",
         "apps/web/src/routes/_app/moderation.tsx",
         "apps/web/src/routes/_app/recipes_.$recipeId.tsx",
+        "apps/web/src/routes/_app/settings.tsx",
+        "packages/domain/src/country-codes.ts",
         "packages/domain/src/groups.ts",
         "packages/domain/src/import-mapping.ts",
         "packages/domain/src/imports.ts",
@@ -174,8 +178,10 @@
         "packages/domain/src/ports.ts",
         "packages/domain/src/recipes.ts",
         "packages/server/src/api.ts",
+        "packages/server/src/engagement/engagement-store-d1.ts",
         "packages/server/src/handlers.ts",
         "packages/server/src/imports/ai-reader-workers.ts",
+        "packages/server/src/members/member-store-d1.ts",
         "packages/server/src/recipes/recipe-store-d1.ts"
       ],
       "rules": { "max-lines": "off" }

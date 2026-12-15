@@ -4,7 +4,7 @@ Guidelines for humans and coding agents working in this repository.
 
 ## File Size & Modularity
 
-- Keep source files **<= 300 non-blank, non-comment lines** and individual functions **<= 120 non-blank, non-comment lines** (enforced by `.oxlintrc.json`).
+- Keep source files **<= 250 non-blank, non-comment lines** and individual functions **<= 120 non-blank, non-comment lines** (enforced by `.oxlintrc.json`).
 - Decompose components, hooks, and helpers by single responsibility (e.g., separate Web Share Target cache helpers, custom hooks for media/submission state, and focused tab panel components rather than monolithic forms).
 - Never add new files to the temporary legacy `max-lines` / `max-lines-per-function` allowlists in `.oxlintrc.json`.
 

@@ -4,8 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { isPdfFile, renderPdfToImages } from "../lib/import-pdf.ts"
 import type { PendingPhoto } from "./import-photos-panel.tsx"
 
+interface ExpandedFile {
+  readonly file: File
+  readonly preEncoded: boolean
+}
+
 interface ExpandedFilesResult {
-  readonly accepted: ReadonlyArray<File>
+  readonly accepted: ReadonlyArray<ExpandedFile>
   readonly truncated: boolean
   readonly pdfError: boolean
 }
@@ -16,7 +21,7 @@ const expandIncomingFiles = async (
 ): Promise<ExpandedFilesResult> => {
   const state = await incoming.reduce<
     Promise<{
-      accepted: Array<File>
+      accepted: Array<ExpandedFile>
       remaining: number
       truncated: boolean
       pdfError: boolean
@@ -31,7 +36,9 @@ const expandIncomingFiles = async (
       if (isPdfFile(file)) {
         try {
           const rendered = await renderPdfToImages(file, acc.remaining)
-          acc.accepted.push(...rendered.files)
+          for (const pageFile of rendered.files) {
+            acc.accepted.push({ file: pageFile, preEncoded: true })
+          }
           acc.remaining -= rendered.files.length
           if (rendered.truncated) acc.truncated = true
         } catch {
@@ -39,7 +46,7 @@ const expandIncomingFiles = async (
         }
         return acc
       }
-      acc.accepted.push(file)
+      acc.accepted.push({ file, preEncoded: false })
       acc.remaining -= 1
       return acc
     },
@@ -65,6 +72,7 @@ export const useImportPhotos = (onProblem: (message: string | null) => void) => 
   const [photos, setPhotos] = useState<ReadonlyArray<PendingPhoto>>([])
   const [readingPdf, setReadingPdf] = useState(false)
   const photosRef = useRef(photos)
+  const activeReadsRef = useRef(0)
   const mountedRef = useRef(true)
 
   useEffect(() => {
@@ -75,14 +83,15 @@ export const useImportPhotos = (onProblem: (message: string | null) => void) => 
     }
   }, [])
 
-  const appendFiles = useCallback((accepted: ReadonlyArray<File>) => {
+  const appendFiles = useCallback((accepted: ReadonlyArray<ExpandedFile>) => {
     const free = Math.max(0, importLimits.maxPhotos - photosRef.current.length)
     const clamped = accepted.slice(0, free)
     if (clamped.length === 0) return
-    const next: Array<PendingPhoto> = clamped.map((file) => ({
+    const next: Array<PendingPhoto> = clamped.map(({ file, preEncoded }) => ({
       key: crypto.randomUUID(),
       file,
       previewUrl: URL.createObjectURL(file),
+      preEncoded,
     }))
     const updated = [...photosRef.current, ...next]
     photosRef.current = updated
@@ -99,7 +108,7 @@ export const useImportPhotos = (onProblem: (message: string | null) => void) => 
       }
 
       if (!incoming.some(isPdfFile)) {
-        const accepted = incoming.slice(0, remaining)
+        const accepted = incoming.slice(0, remaining).map((file) => ({ file, preEncoded: false }))
         onProblem(
           incoming.length > remaining
             ? `Kept the first ${importLimits.maxPhotos} pages (the maximum for one Import).`
@@ -109,6 +118,7 @@ export const useImportPhotos = (onProblem: (message: string | null) => void) => 
         return
       }
 
+      activeReadsRef.current += 1
       setReadingPdf(true)
       onProblem(null)
       void (async () => {
@@ -124,7 +134,8 @@ export const useImportPhotos = (onProblem: (message: string | null) => void) => 
             )
           }
         } finally {
-          if (mountedRef.current) setReadingPdf(false)
+          activeReadsRef.current = Math.max(0, activeReadsRef.current - 1)
+          if (mountedRef.current) setReadingPdf(activeReadsRef.current > 0)
         }
       })()
     },

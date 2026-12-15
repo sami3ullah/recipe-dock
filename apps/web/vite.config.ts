@@ -43,7 +43,7 @@ export default defineConfig({
             files: [
               {
                 name: "photos",
-                accept: ["image/*", "application/pdf"],
+                accept: ["image/*", "application/pdf", ".pdf"],
               },
             ],
           },

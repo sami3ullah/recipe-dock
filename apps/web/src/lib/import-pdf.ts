@@ -35,10 +35,15 @@ const loadPdfJs = (): Promise<typeof PdfJs> => {
     pdfjsPromise = Promise.all([
       import("pdfjs-dist"),
       import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
-    ]).then(([pdfjs, workerModule]) => {
-      pdfjs.GlobalWorkerOptions.workerSrc = workerModule.default
-      return pdfjs
-    })
+    ])
+      .then(([pdfjs, workerModule]) => {
+        pdfjs.GlobalWorkerOptions.workerSrc = workerModule.default
+        return pdfjs
+      })
+      .catch((error: unknown) => {
+        pdfjsPromise = null
+        throw error
+      })
   }
   return pdfjsPromise
 }

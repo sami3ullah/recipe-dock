@@ -11,14 +11,9 @@ import type { PendingPhoto } from "./import-photos-panel.tsx"
 interface UseImportSubmitOptions {
   readonly onProblem: (message: string | null) => void
   readonly onSubmitted?: (() => void) | undefined
-  readonly onBusyChange?: ((busy: boolean) => void) | undefined
 }
 
-export const useImportSubmit = ({
-  onProblem,
-  onSubmitted,
-  onBusyChange,
-}: UseImportSubmitOptions) => {
+export const useImportSubmit = ({ onProblem, onSubmitted }: UseImportSubmitOptions) => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [busy, setBusy] = useState(false)
@@ -31,10 +26,6 @@ export const useImportSubmit = ({
       mountedRef.current = false
     }
   }, [])
-
-  useEffect(() => {
-    onBusyChange?.(busy)
-  }, [busy, onBusyChange])
 
   const finishSubmit = async () => {
     await Promise.all([
@@ -103,7 +94,9 @@ export const useImportSubmit = ({
         : `Resizing and uploading ${photos.length} photos...`,
     )
     try {
-      const photoIds = await Promise.all(photos.map((item) => uploadOriginalPhoto(item.file)))
+      const photoIds = await Promise.all(
+        photos.map((item) => uploadOriginalPhoto(item.file, { preEncoded: item.preEncoded })),
+      )
       if (mountedRef.current) setStatusNote("Starting your Import...")
       await api.imports.create({ payload: { kind: "photos", photoIds } })
       await finishSubmit()

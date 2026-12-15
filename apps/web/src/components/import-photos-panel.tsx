@@ -14,6 +14,7 @@ export interface PendingPhoto {
   readonly key: string
   readonly file: File
   readonly previewUrl: string
+  readonly preEncoded?: boolean | undefined
 }
 
 export interface ImportPhotosPanelProps {
@@ -230,11 +231,11 @@ export const ImportPhotosPanel = ({
                   type="button"
                   variant="outline"
                   disabled={busy}
-                  className="rounded-xl border-dashed px-2 text-xs sm:px-3 sm:text-sm"
+                  className="h-auto flex-col gap-1 rounded-xl border-dashed px-2 py-2 text-xs leading-tight whitespace-normal sm:h-9 sm:flex-row sm:gap-1.5 sm:px-3 sm:py-0 sm:text-sm sm:whitespace-nowrap"
                   onClick={() => pickSource(key)}
                 >
-                  <Icon className="size-4" aria-hidden="true" />
-                  {label}
+                  <Icon className="size-4 shrink-0" aria-hidden="true" />
+                  <span>{label}</span>
                 </Button>
               ))}
             </div>

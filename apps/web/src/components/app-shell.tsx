@@ -12,13 +12,14 @@ import {
 import { Logo } from "@recipe-dock/ui/components/logo"
 import { cn } from "@recipe-dock/ui/lib/utils"
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
+import { Link, useLocation } from "@tanstack/react-router"
 import { type ReactNode, useState } from "react"
 
 import { meQuery } from "../lib/api.ts"
 import { OFFLINE_WRITE_MESSAGE, useOnline } from "../lib/online.ts"
 import { ImportChooserSheet } from "./import-chooser-sheet.tsx"
 import { MemberAvatar } from "./member-avatar.tsx"
+import { MobileAddRecipeFab } from "./mobile-add-recipe-fab.tsx"
 import { NotificationBell, NotificationsProvider } from "./notifications.tsx"
 import { showToast, UndoToaster } from "./undo-toast.tsx"
 
@@ -123,11 +124,13 @@ const ImportButton = ({
 
 /**
  * The signed-in frame: a sidebar on desktop (md and up), and on phone a top
- * bar with the avatar, four bottom tabs and floating "Import" + "Write a recipe".
+ * bar with the avatar, four bottom tabs and a single "+ Add recipe" FAB.
  * Pages render inside `children` and start with their own `<h1>`.
  */
 export const AppShell = ({ children }: { readonly children: ReactNode }) => {
   const [importOpen, setImportOpen] = useState(false)
+  const pathname = useLocation({ select: (location) => location.pathname })
+  const showMobileFab = pathname !== "/import"
 
   return (
     <NotificationsProvider>
@@ -185,14 +188,11 @@ export const AppShell = ({ children }: { readonly children: ReactNode }) => {
             </div>
           </header>
 
-          <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 pt-4 pb-40 md:max-w-5xl md:px-10 md:pt-10 md:pb-16">
+          <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 pt-4 pb-44 md:max-w-5xl md:px-10 md:pt-10 md:pb-16">
             {children}
           </main>
 
-          <div className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] flex items-center gap-2 md:hidden">
-            <ImportButton className="shadow-lg" onClick={() => setImportOpen(true)} />
-            <WriteRecipeLink className="shadow-lg" />
-          </div>
+          {showMobileFab ? <MobileAddRecipeFab onSelectImport={() => setImportOpen(true)} /> : null}
 
           <nav
             aria-label="Main"

@@ -13,10 +13,18 @@ const localPort = process.env["RECIPE_DOCK_PORT"] ?? "5173"
 const baseURL = process.env["E2E_BASE_URL"] ?? `http://localhost:${localPort}`
 const accessId = process.env["CF_ACCESS_CLIENT_ID"]
 const accessSecret = process.env["CF_ACCESS_CLIENT_SECRET"]
+const configuredWorkers = process.env["PW_WORKERS"]
+const workers =
+  configuredWorkers !== undefined
+    ? Number(configuredWorkers)
+    : process.env["CI"] !== undefined
+      ? 4
+      : undefined
 
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
+  ...(workers !== undefined ? { workers } : {}),
   forbidOnly: process.env["CI"] !== undefined,
   retries: process.env["CI"] === undefined ? 0 : 1,
   reporter: process.env["CI"] === undefined ? "list" : [["github"], ["list"]],

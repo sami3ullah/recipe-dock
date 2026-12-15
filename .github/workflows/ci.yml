@@ -16,39 +16,49 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Format
-        run: pnpm fmt:check
-      - name: Lint (type-aware, package boundaries)
-        run: pnpm lint:ci
-      - name: Typecheck
-        run: pnpm typecheck
+      - uses: ./.github/actions/setup-workspace
+      - name: Format, lint, and typecheck (parallel)
+        run: |
+          pnpm fmt:check &
+          pid_fmt=$!
+          pnpm lint:ci &
+          pid_lint=$!
+          pnpm typecheck &
+          pid_tc=$!
+
+          status=0
+          wait "$pid_fmt" || status=1
+          wait "$pid_lint" || status=1
+          wait "$pid_tc" || status=1
+          exit "$status"
       - name: Migrations stay linear
         if: github.event_name == 'pull_request'
         run: scripts/check-migration-order.sh "origin/${{ github.base_ref }}"
-      - name: API tests (Workers Vitest, local D1)
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-workspace
+      - name: Unit & API tests (Vitest, local D1)
         run: pnpm test
 
   e2e-local:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      PW_WORKERS: "2"
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @recipe-dock/web exec playwright install --with-deps chromium
-      - name: Playwright journeys against the local stack
-        run: pnpm e2e
+      - uses: ./.github/actions/setup-workspace
+      - uses: ./.github/actions/setup-playwright
+      - name: Playwright journeys against the local stack (shard ${{ matrix.shard }}/8)
+        run: pnpm --filter @recipe-dock/web exec playwright test --shard=${{ matrix.shard }}/8
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-local
+          name: playwright-local-shard-${{ matrix.shard }}
           path: apps/web/test-results

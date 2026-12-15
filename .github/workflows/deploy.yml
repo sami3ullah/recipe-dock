@@ -37,12 +37,7 @@ jobs:
       TEST_SIGNIN_SECRET: ${{ secrets.TEST_SIGNIN_SECRET }}
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-workspace
       - name: Deploy (applies D1 migrations)
         working-directory: infra
         run: pnpm exec alchemy deploy --stage "$ALCHEMY_STAGE" --yes
@@ -58,22 +53,27 @@ jobs:
     needs: deploy
     if: github.event_name == 'pull_request' && github.event.action != 'closed'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       E2E_BASE_URL: ${{ needs.deploy.outputs.url }}
+      PW_WORKERS: "6"
       TEST_SIGNIN_SECRET: ${{ secrets.TEST_SIGNIN_SECRET }}
       CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
       CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup-workspace
+      - uses: ./.github/actions/setup-playwright
+      - name: Playwright journeys against the Preview (shard ${{ matrix.shard }}/8)
+        run: pnpm --filter @recipe-dock/web exec playwright test --shard=${{ matrix.shard }}/8
+      - uses: actions/upload-artifact@v4
+        if: failure()
         with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @recipe-dock/web exec playwright install --with-deps chromium
-      - name: Playwright journeys against the Preview
-        run: pnpm e2e
+          name: playwright-preview-shard-${{ matrix.shard }}
+          path: apps/web/test-results
 
   cleanup:
     if: >-
@@ -91,12 +91,7 @@ jobs:
       - name: Refuse to destroy anything but a PR stage
         run: case "$ALCHEMY_STAGE" in pr-*) ;; *) echo "refusing to destroy $ALCHEMY_STAGE"; exit 1;; esac
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-workspace
       - name: Destroy the PR stage (Preview and its D1)
         working-directory: infra
         run: pnpm exec alchemy destroy --stage "$ALCHEMY_STAGE" --yes

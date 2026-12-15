@@ -8,7 +8,7 @@
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "typecheck": "pnpm -r --parallel run typecheck",
-    "test": "pnpm -r run test",
+    "test": "pnpm -r --parallel run test",
     "e2e": "pnpm --filter @recipe-dock/web run e2e",
     "check": "pnpm fmt:check && pnpm lint && pnpm typecheck && pnpm test"
   },

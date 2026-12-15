@@ -9,7 +9,9 @@
     "./worker": "./src/worker.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "typecheck": "pnpm --filter . --parallel run '/^typecheck:/'",
+    "typecheck:src": "tsc --noEmit",
+    "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "auth:schema": "auth generate --config ./auth.cli.ts --output ./src/db/auth-schema.ts -y"

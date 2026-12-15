@@ -38,5 +38,7 @@ export default defineConfig({
     name: "server",
     include: ["test/**/*.test.ts"],
     setupFiles: ["./test/apply-migrations.ts"],
+    isolate: false,
+    maxWorkers: 4,
   },
 })

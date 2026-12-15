@@ -1,0 +1,13 @@
+name: Setup workspace
+description: Install pnpm, Node.js 24 (with pnpm store cache), and workspace dependencies.
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+        cache: pnpm
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile --prefer-offline

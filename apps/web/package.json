@@ -3,7 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.worker.json && tsc --noEmit -p tsconfig.sw.json && tsc --noEmit -p tsconfig.node.json",
+    "typecheck": "pnpm --filter . --parallel run '/^typecheck:/'",
+    "typecheck:app": "tsc --noEmit",
+    "typecheck:worker": "tsc --noEmit -p tsconfig.worker.json",
+    "typecheck:sw": "tsc --noEmit -p tsconfig.sw.json",
+    "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
     "e2e": "playwright test"
   },
   "dependencies": {

@@ -4,6 +4,7 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   CameraIcon,
+  FileTextIcon,
   ImageIcon,
   XIcon,
 } from "@recipe-dock/ui/components/icons"
@@ -85,14 +86,23 @@ const PhotoListItem = ({
   </li>
 )
 
+const SOURCE_TILE_CLASS =
+  "flex flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-3.5 text-xs font-semibold transition-transform active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:px-3 sm:text-sm"
+
+const SOURCE_ITEMS = [
+  { key: "camera", label: "Take photo", Icon: CameraIcon, primary: true },
+  { key: "library", label: "Choose library", Icon: ImageIcon, primary: false },
+  { key: "pdf", label: "Choose PDF", Icon: FileTextIcon, primary: false },
+] as const
+
+type SourceKey = (typeof SOURCE_ITEMS)[number]["key"]
+
 const EmptyPhotosDropzone = ({
   busy,
-  onTakePhoto,
-  onChooseLibrary,
+  onPick,
 }: {
   readonly busy: boolean
-  readonly onTakePhoto: () => void
-  readonly onChooseLibrary: () => void
+  readonly onPick: (source: SourceKey) => void
 }) => (
   <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed bg-card/50 px-4 py-6 text-center">
     <div className="flex flex-col gap-1">
@@ -100,28 +110,26 @@ const EmptyPhotosDropzone = ({
         Add 1 to {importLimits.maxPhotos} recipe pages in order
       </p>
       <p className="text-xs text-muted-foreground">
-        Photos are resized on your device before uploading.
+        Photos and PDF pages are prepared on your device before uploading.
       </p>
     </div>
-    <div className="grid w-full grid-cols-2 gap-2.5">
-      <button
-        type="button"
-        disabled={busy}
-        onClick={onTakePhoto}
-        className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-primary/50 bg-blush px-3 py-3.5 text-sm font-semibold text-brand-text transition-transform hover:bg-blush/80 active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none dark:bg-accent"
-      >
-        <CameraIcon className="size-5" aria-hidden="true" />
-        <span>Take photo</span>
-      </button>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={onChooseLibrary}
-        className="flex flex-col items-center justify-center gap-1.5 rounded-xl border bg-card px-3 py-3.5 text-sm font-semibold text-foreground transition-transform hover:bg-muted active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-      >
-        <ImageIcon className="size-5" aria-hidden="true" />
-        <span>Choose library</span>
-      </button>
+    <div className="grid w-full grid-cols-3 gap-2">
+      {SOURCE_ITEMS.map(({ key, label, Icon, primary }) => (
+        <button
+          key={key}
+          type="button"
+          disabled={busy}
+          onClick={() => onPick(key)}
+          className={`${SOURCE_TILE_CLASS} ${
+            primary
+              ? "border-primary/50 bg-blush text-brand-text hover:bg-blush/80 dark:bg-accent"
+              : "bg-card text-foreground hover:bg-muted"
+          }`}
+        >
+          <Icon className="size-5" aria-hidden="true" />
+          <span>{label}</span>
+        </button>
+      ))}
     </div>
   </div>
 )
@@ -137,10 +145,17 @@ export const ImportPhotosPanel = ({
 }: ImportPhotosPanelProps) => {
   const cameraInputRef = useRef<HTMLInputElement>(null)
   const galleryInputRef = useRef<HTMLInputElement>(null)
+  const pdfInputRef = useRef<HTMLInputElement>(null)
 
   const handleFileList = (fileList: FileList | null) => {
     if (fileList === null || fileList.length === 0) return
     onAddFiles(Array.from(fileList))
+  }
+
+  const pickSource = (source: SourceKey) => {
+    if (source === "camera") cameraInputRef.current?.click()
+    else if (source === "library") galleryInputRef.current?.click()
+    else pdfInputRef.current?.click()
   }
 
   return (
@@ -174,13 +189,23 @@ export const ImportPhotosPanel = ({
           event.target.value = ""
         }}
       />
+      <input
+        ref={pdfInputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        multiple
+        tabIndex={-1}
+        aria-hidden="true"
+        className="sr-only"
+        aria-label="Choose PDF"
+        onChange={(event) => {
+          handleFileList(event.target.files)
+          event.target.value = ""
+        }}
+      />
 
       {photos.length === 0 ? (
-        <EmptyPhotosDropzone
-          busy={busy}
-          onTakePhoto={() => cameraInputRef.current?.click()}
-          onChooseLibrary={() => galleryInputRef.current?.click()}
-        />
+        <EmptyPhotosDropzone busy={busy} onPick={pickSource} />
       ) : (
         <>
           <ol aria-label="Selected photos" className="flex flex-col gap-2">
@@ -198,27 +223,20 @@ export const ImportPhotosPanel = ({
           </ol>
 
           {photos.length < importLimits.maxPhotos ? (
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                className="rounded-xl border-dashed"
-                onClick={() => cameraInputRef.current?.click()}
-              >
-                <CameraIcon className="size-4" aria-hidden="true" />
-                Take photo
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                className="rounded-xl border-dashed"
-                onClick={() => galleryInputRef.current?.click()}
-              >
-                <ImageIcon className="size-4" aria-hidden="true" />
-                Choose library
-              </Button>
+            <div className="grid grid-cols-3 gap-2">
+              {SOURCE_ITEMS.map(({ key, label, Icon }) => (
+                <Button
+                  key={key}
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  className="rounded-xl border-dashed px-2 text-xs sm:px-3 sm:text-sm"
+                  onClick={() => pickSource(key)}
+                >
+                  <Icon className="size-4" aria-hidden="true" />
+                  {label}
+                </Button>
+              ))}
             </div>
           ) : null}
         </>

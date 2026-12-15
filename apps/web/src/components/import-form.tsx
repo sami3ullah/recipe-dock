@@ -1,16 +1,16 @@
 import { importLimits } from "@recipe-dock/domain/import-limits"
 import { Button } from "@recipe-dock/ui/components/button"
-import { FileTextIcon, ImageIcon } from "@recipe-dock/ui/components/icons"
 import { cn } from "@recipe-dock/ui/lib/utils"
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react"
+import { useEffect, useId, useState } from "react"
 
 import { consumeSharedTarget } from "../lib/share-target.ts"
 import { ImportPhotosPanel } from "./import-photos-panel.tsx"
+import { type ImportTab, ImportTabList } from "./import-tab-list.tsx"
 import { ImportTextPanel } from "./import-text-panel.tsx"
 import { useImportPhotos } from "./use-import-photos.ts"
 import { useImportSubmit } from "./use-import-submit.ts"
 
-export type ImportTab = "photos" | "text"
+export type { ImportTab }
 
 export interface ImportFormProps {
   readonly initialTab?: ImportTab | undefined
@@ -22,104 +22,47 @@ export interface ImportFormProps {
   readonly onBusyChange?: ((busy: boolean) => void) | undefined
 }
 
-const ImportTabList = ({
-  tab,
-  photoCount,
-  photosTabId,
-  textTabId,
-  photosPanelId,
-  textPanelId,
-  onSelect,
+const ImportFormActions = ({
+  layout,
+  busy,
+  canImport,
+  onImport,
+  onCancel,
 }: {
-  readonly tab: ImportTab
-  readonly photoCount: number
-  readonly photosTabId: string
-  readonly textTabId: string
-  readonly photosPanelId: string
-  readonly textPanelId: string
-  readonly onSelect: (next: ImportTab) => void
-}) => {
-  const photosTabRef = useRef<HTMLButtonElement>(null)
-  const textTabRef = useRef<HTMLButtonElement>(null)
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    let next: ImportTab | null = null
-    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-      next = tab === "photos" ? "text" : "photos"
-    } else if (event.key === "Home") {
-      next = "photos"
-    } else if (event.key === "End") {
-      next = "text"
-    }
-    if (next === null) return
-    event.preventDefault()
-    onSelect(next)
-    ;(next === "photos" ? photosTabRef : textTabRef).current?.focus()
-  }
-
-  return (
-    <div
-      className="grid grid-cols-2 gap-1 rounded-xl border bg-sunken p-1"
-      role="tablist"
-      aria-label="Import source"
+  readonly layout: "sheet" | "page"
+  readonly busy: boolean
+  readonly canImport: boolean
+  readonly onImport: () => void
+  readonly onCancel?: (() => void) | undefined
+}) => (
+  <div className={cn("flex items-center gap-3", layout === "sheet" && "pt-1")}>
+    <Button
+      type="button"
+      size="lg"
+      className={cn("h-12 rounded-full px-6 text-base", layout === "sheet" && "w-full")}
+      disabled={busy || !canImport}
+      aria-busy={busy || undefined}
+      onClick={onImport}
     >
-      <button
-        ref={photosTabRef}
-        id={photosTabId}
+      Import recipe
+    </Button>
+    {layout === "page" && onCancel !== undefined ? (
+      <Button
         type="button"
-        role="tab"
-        aria-selected={tab === "photos"}
-        aria-controls={photosPanelId}
-        tabIndex={tab === "photos" ? 0 : -1}
-        onClick={() => onSelect("photos")}
-        onKeyDown={handleKeyDown}
-        className={cn(
-          "flex h-9 items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-          tab === "photos"
-            ? "border border-border bg-card text-foreground shadow-xs"
-            : "text-muted-foreground hover:text-foreground",
-        )}
+        variant="ghost"
+        size="lg"
+        className="h-12 rounded-full"
+        disabled={busy}
+        onClick={onCancel}
       >
-        <ImageIcon className="size-4" aria-hidden="true" />
-        <span>Photos</span>
-        <span
-          className={cn(
-            "rounded-full px-1.5 py-0.5 text-[11px] leading-none tabular-nums",
-            photoCount > 0
-              ? "bg-blush text-brand-text dark:bg-accent"
-              : "bg-muted text-muted-foreground",
-          )}
-        >
-          {photoCount}/{importLimits.maxPhotos}
-        </span>
-      </button>
-
-      <button
-        ref={textTabRef}
-        id={textTabId}
-        type="button"
-        role="tab"
-        aria-selected={tab === "text"}
-        aria-controls={textPanelId}
-        tabIndex={tab === "text" ? 0 : -1}
-        onClick={() => onSelect("text")}
-        onKeyDown={handleKeyDown}
-        className={cn(
-          "flex h-9 items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-          tab === "text"
-            ? "border border-border bg-card text-foreground shadow-xs"
-            : "text-muted-foreground hover:text-foreground",
-        )}
-      >
-        <FileTextIcon className="size-4" aria-hidden="true" />
-        <span>Paste text</span>
-      </button>
-    </div>
-  )
-}
+        Cancel
+      </Button>
+    ) : null}
+  </div>
+)
 
 /**
- * Unified 2-tab Import flow ("Photos" | "Paste text").
+ * Unified 2-tab Import flow ("Photos & PDF" | "Paste text").
  */
 export const ImportForm = ({
   initialTab = "photos",
@@ -135,12 +78,18 @@ export const ImportForm = ({
   const [text, setText] = useState(initialText)
   const [problem, setProblem] = useState<string | null>(null)
 
-  const { photos, addIncomingFiles, removePhoto, movePhoto } = useImportPhotos(setProblem)
+  const { photos, readingPdf, addIncomingFiles, removePhoto, movePhoto } =
+    useImportPhotos(setProblem)
   const { busy, statusNote, submitText, submitPhotos } = useImportSubmit({
     onProblem: setProblem,
     onSubmitted,
-    onBusyChange,
   })
+  const isBusy = busy || readingPdf
+  const activeStatusNote = statusNote ?? (readingPdf ? "Reading PDF pages..." : null)
+
+  useEffect(() => {
+    onBusyChange?.(isBusy)
+  }, [isBusy, onBusyChange])
 
   useEffect(() => {
     if (!consumeShareTarget) return undefined
@@ -202,7 +151,7 @@ export const ImportForm = ({
           id={photosPanelId}
           labelledBy={photosTabId}
           photos={photos}
-          busy={busy}
+          busy={isBusy}
           onAddFiles={addIncomingFiles}
           onMovePhoto={movePhoto}
           onRemovePhoto={removePhoto}
@@ -215,36 +164,19 @@ export const ImportForm = ({
         </p>
       ) : null}
 
-      {statusNote !== null ? (
+      {activeStatusNote !== null ? (
         <p className="text-sm text-muted-foreground" aria-live="polite">
-          {statusNote}
+          {activeStatusNote}
         </p>
       ) : null}
 
-      <div className={cn("flex items-center gap-3", layout === "sheet" && "pt-1")}>
-        <Button
-          type="button"
-          size="lg"
-          className={cn("h-12 rounded-full px-6 text-base", layout === "sheet" && "w-full")}
-          disabled={busy || !canImport}
-          aria-busy={busy || undefined}
-          onClick={() => void (isTextTab ? submitText(text) : submitPhotos(photos))}
-        >
-          Import recipe
-        </Button>
-        {layout === "page" && onCancel !== undefined ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="lg"
-            className="h-12 rounded-full"
-            disabled={busy}
-            onClick={onCancel}
-          >
-            Cancel
-          </Button>
-        ) : null}
-      </div>
+      <ImportFormActions
+        layout={layout}
+        busy={isBusy}
+        canImport={canImport}
+        onImport={() => void (isTextTab ? submitText(text) : submitPhotos(photos))}
+        onCancel={onCancel}
+      />
     </div>
   )
 }

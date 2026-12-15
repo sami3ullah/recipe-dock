@@ -26,6 +26,11 @@
     "typescript/no-unsafe-class-instance-assignment": "off",
     // React 19's automatic JSX runtime needs no React in scope.
     "react/react-in-jsx-scope": "off",
+    "max-lines": ["error", { "max": 300, "skipBlankLines": true, "skipComments": true }],
+    "max-lines-per-function": [
+      "warn",
+      { "max": 120, "skipBlankLines": true, "skipComments": true }
+    ],
     "no-restricted-imports": [
       "error",
       {
@@ -135,7 +140,81 @@
     },
     {
       "files": ["**/test/**", "**/e2e/**", "**/*.test.ts"],
-      "rules": { "typescript/no-floating-promises": "off" }
+      "rules": {
+        "typescript/no-floating-promises": "off",
+        "max-lines": "off",
+        "max-lines-per-function": "off"
+      }
+    },
+    {
+      // Temporary tracked allowlist for legacy files exceeding 300 lines prior
+      // to introducing max-lines (#55). Remove entries as files are decomposed;
+      // never add new files here.
+      "files": [
+        "apps/web/src/components/cook-mode/cook-mode.tsx",
+        "apps/web/src/components/engagement/comments.tsx",
+        "apps/web/src/components/notifications.tsx",
+        "apps/web/src/components/recipe-editor/ingredients-screen.tsx",
+        "apps/web/src/components/recipe-editor/marked-spot.tsx",
+        "apps/web/src/components/recipe-editor/recipe-editor.tsx",
+        "apps/web/src/components/recipe-editor/review-screen.tsx",
+        "apps/web/src/components/recipe-editor/steps-screen.tsx",
+        "apps/web/src/components/recipe-search.tsx",
+        "apps/web/src/lib/api.ts",
+        "apps/web/src/lib/timer-state.ts",
+        "apps/web/src/routes/_app/groups_.$groupId.tsx",
+        "apps/web/src/routes/_app/moderation.tsx",
+        "apps/web/src/routes/_app/recipes_.$recipeId.tsx",
+        "packages/domain/src/groups.ts",
+        "packages/domain/src/import-mapping.ts",
+        "packages/domain/src/imports.ts",
+        "packages/domain/src/index.ts",
+        "packages/domain/src/moderation.ts",
+        "packages/domain/src/notifications.ts",
+        "packages/domain/src/ports.ts",
+        "packages/domain/src/recipes.ts",
+        "packages/server/src/api.ts",
+        "packages/server/src/handlers.ts",
+        "packages/server/src/imports/ai-reader-workers.ts",
+        "packages/server/src/recipes/recipe-store-d1.ts"
+      ],
+      "rules": { "max-lines": "off" }
+    },
+    {
+      // Temporary tracked allowlist for legacy functions exceeding 120 lines
+      // prior to introducing max-lines-per-function (#55). Remove entries as
+      // functions are split; never add new files here.
+      "files": [
+        "apps/web/src/components/cook-mode/basket-sheet.tsx",
+        "apps/web/src/components/cook-mode/cook-mode.tsx",
+        "apps/web/src/components/cook-mode/timer-button.tsx",
+        "apps/web/src/components/engagement/comments.tsx",
+        "apps/web/src/components/import-cards.tsx",
+        "apps/web/src/components/notifications.tsx",
+        "apps/web/src/components/recipe-editor/marked-spot.tsx",
+        "apps/web/src/components/recipe-editor/original-panel.tsx",
+        "apps/web/src/components/recipe-editor/recipe-editor.tsx",
+        "apps/web/src/components/recipe-editor/review-screen.tsx",
+        "apps/web/src/components/recipe-editor/steps-screen.tsx",
+        "apps/web/src/components/recipe-menu.tsx",
+        "apps/web/src/components/recipe-search.tsx",
+        "apps/web/src/components/report-sheet.tsx",
+        "apps/web/src/components/suspended-screen.tsx",
+        "apps/web/src/routes/_app/groups_.$groupId.tsx",
+        "apps/web/src/routes/_app/moderation.tsx",
+        "apps/web/src/routes/_app/recipes_.$recipeId.tsx",
+        "apps/web/src/routes/privacy.tsx",
+        "packages/domain/src/import-mapping.ts",
+        "packages/domain/src/imports.ts",
+        "packages/server/src/engagement/engagement-store-d1.ts",
+        "packages/server/src/imports/ai-reader-workers.ts",
+        "packages/server/src/imports/import-store-d1.ts",
+        "packages/server/src/members/member-store-d1.ts",
+        "packages/server/src/notifications/notification-store-d1.ts",
+        "packages/server/src/recipes/recipe-store-d1.ts",
+        "packages/server/src/worker.ts"
+      ],
+      "rules": { "max-lines-per-function": "off" }
     },
     {
       // End-to-end journeys are sequential steps by nature.

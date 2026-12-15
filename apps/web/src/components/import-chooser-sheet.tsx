@@ -5,6 +5,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@recipe-dock/ui/components/sheet"
+import { useState } from "react"
 
 import { ImportForm } from "./import-form.tsx"
 
@@ -18,22 +19,42 @@ export const ImportChooserSheet = ({
 }: {
   readonly open: boolean
   readonly onClose: () => void
-}) => (
-  <Sheet open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
-    <SheetContent
-      side="bottom"
-      className="mx-auto max-h-[90dvh] max-w-lg overflow-y-auto rounded-t-3xl px-5 pb-[max(env(safe-area-inset-bottom),1.5rem)]"
+}) => {
+  const [busy, setBusy] = useState(false)
+
+  const handleClose = () => {
+    setBusy(false)
+    onClose()
+  }
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && !busy) handleClose()
+      }}
     >
-      <SheetHeader className="px-0 pb-2 text-left">
-        <SheetTitle className="font-serif text-2xl">Import a recipe</SheetTitle>
-        <SheetDescription>
-          Runs in the background and arrives as an English Draft on My Recipes, with your Original
-          kept beside it.
-        </SheetDescription>
-      </SheetHeader>
-      <div className="pt-2">
-        <ImportForm layout="sheet" onCancel={onClose} onSubmitted={onClose} />
-      </div>
-    </SheetContent>
-  </Sheet>
-)
+      <SheetContent
+        side="bottom"
+        showCloseButton={!busy}
+        className="mx-auto max-h-[90dvh] max-w-lg overflow-y-auto rounded-t-3xl px-5 pb-[max(env(safe-area-inset-bottom),1.5rem)]"
+      >
+        <SheetHeader className="px-0 pb-2 text-left">
+          <SheetTitle className="font-serif text-2xl">Import a recipe</SheetTitle>
+          <SheetDescription>
+            Runs in the background and arrives as an English Draft on My Recipes, with your Original
+            kept beside it.
+          </SheetDescription>
+        </SheetHeader>
+        <div className="pt-2">
+          <ImportForm
+            layout="sheet"
+            onCancel={handleClose}
+            onSubmitted={handleClose}
+            onBusyChange={setBusy}
+          />
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
+}

@@ -15,14 +15,20 @@ const ONE_PX_PNG = Buffer.from(
 
 test("Import button opens chooser, pastes text into a Draft, and shows Original beside the editor", async ({
   page,
+  isMobile,
 }) => {
   await signInAsNewMember(page.request, "Nani")
   await page.goto("/recipes")
 
-  // Import button opens the unified Import sheet with Photos (Take photo / Choose library) and Paste text tabs.
-  const importButton = page.getByRole("button", { name: "Import" }).filter({ visible: true })
-  await expect(importButton).toBeVisible()
-  await importButton.click()
+  // Open the unified Import sheet via the mobile "+ Add recipe" FAB or desktop sidebar "Import" button.
+  if (isMobile) {
+    await page.getByRole("button", { name: "Add recipe" }).click()
+    await page.getByRole("button", { name: /Import recipe/ }).click()
+  } else {
+    const importButton = page.getByRole("button", { name: "Import" }).filter({ visible: true })
+    await expect(importButton).toBeVisible()
+    await importButton.click()
+  }
 
   const sheet = page.getByRole("dialog", { name: "Import a recipe" })
   await expect(sheet).toBeVisible()

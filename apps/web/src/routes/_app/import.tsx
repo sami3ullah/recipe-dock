@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { PageTitle } from "../../components/app-shell.tsx"
 import { ImportForm, type ImportTab } from "../../components/import-form.tsx"
+import { joinSharedText, parseString } from "../../lib/share-target.ts"
 
 type ImportMode = "camera" | "photos" | "text"
 
@@ -16,19 +17,11 @@ interface ImportSearch {
 const parseMode = (value: unknown): ImportMode | undefined =>
   value === "camera" || value === "photos" || value === "text" ? value : undefined
 
-const parseString = (value: unknown): string | undefined =>
-  typeof value === "string" && value.trim() !== "" ? value : undefined
-
-const sharedTextFromSearch = (search: ImportSearch): string =>
-  [search.title, search.text, search.url]
-    .filter((part): part is string => part !== undefined && part.trim() !== "")
-    .join("\n\n")
-
 const ImportPage = () => {
   const search = Route.useSearch()
   const navigate = useNavigate()
 
-  const initialSharedText = sharedTextFromSearch(search)
+  const initialSharedText = joinSharedText(search)
   const initialTab: ImportTab =
     search.mode === "text" || (search.mode === undefined && initialSharedText !== "")
       ? "text"
@@ -45,6 +38,7 @@ const ImportPage = () => {
       </div>
 
       <ImportForm
+        key={`${initialTab}:${initialSharedText}`}
         initialTab={initialTab}
         initialText={initialSharedText}
         consumeShareTarget={search.shared === "1"}

@@ -130,7 +130,12 @@ test("My Recipes structured filters, Quick Filter bar, Calm Drawer, URL sync, an
 
   // Distinct active unpinned pill appears in Quick Filter bar with Bookmark + Remove
   await expect(quickBar.getByRole("button", { name: "Save Pakistani to Quick Bar" })).toBeVisible()
+  const pinSaved = page.waitForResponse(
+    (res) =>
+      res.url().includes("/api/quick-filters") && res.request().method() === "PUT" && res.ok(),
+  )
   await quickBar.getByRole("button", { name: "Save Pakistani to Quick Bar" }).click()
+  await pinSaved
 
   // After pinning, Pakistani is now a regular pinned chip in Quick Filter bar and persists across reload
   await expect(quickBar.getByRole("button", { name: "Pakistani", exact: true })).toBeVisible()
@@ -142,10 +147,20 @@ test("My Recipes structured filters, Quick Filter bar, Calm Drawer, URL sync, an
   await page.getByRole("button", { name: "Edit bar" }).click()
   const editDialog = page.getByRole("dialog")
   await expect(editDialog.getByRole("button", { name: "Japanese" })).toBeVisible()
+  const japanesePinned = page.waitForResponse(
+    (res) =>
+      res.url().includes("/api/quick-filters") && res.request().method() === "PUT" && res.ok(),
+  )
   await editDialog.getByRole("button", { name: "Japanese" }).click()
+  await japanesePinned
   await expect(editDialog.getByRole("button", { name: "Remove Japanese" })).toBeVisible()
 
+  const resetDone = page.waitForResponse(
+    (res) =>
+      res.url().includes("/api/quick-filters") && res.request().method() === "DELETE" && res.ok(),
+  )
   await editDialog.getByRole("button", { name: "Reset defaults" }).click()
+  await resetDone
   await expect(editDialog.getByRole("button", { name: "Remove Japanese" })).toHaveCount(0)
   await editDialog.getByRole("button", { name: "Close" }).click()
 })

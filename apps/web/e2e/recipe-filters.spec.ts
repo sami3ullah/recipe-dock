@@ -116,8 +116,8 @@ test("My Recipes structured filters, Quick Filter bar, Calm Drawer, URL sync, an
   const dialog = page.getByRole("dialog", { name: "Filters" })
   await expect(dialog).toBeVisible()
 
-  // 0-recipe curated options (e.g. Japanese) are hidden in Filter view
-  await expect(dialog.getByRole("button", { name: "Japanese" })).toHaveCount(0)
+  // Curated default options (e.g. Japanese) are visible in Filter view even with 0 matching recipes
+  await expect(dialog.getByRole("button", { name: "Japanese" })).toBeVisible()
   await expect(dialog.getByRole("button", { name: "Pakistani" })).toBeVisible()
 
   // Select Cuisine = Pakistani -> live filters to 2 recipes, shows Show 2 recipes
@@ -163,4 +163,74 @@ test("My Recipes structured filters, Quick Filter bar, Calm Drawer, URL sync, an
   await resetDone
   await expect(editDialog.getByRole("button", { name: "Remove Japanese" })).toHaveCount(0)
   await editDialog.getByRole("button", { name: "Close" }).click()
+})
+
+test("Filter drawer shows curated defaults on an empty notebook and editor assigns facets", async ({
+  page,
+}) => {
+  const suffix = crypto.randomUUID().slice(0, 6)
+  await signInAsNewMember(page.request, `Amina ${suffix}`)
+
+  // Even with 0 recipes, Filter drawer shows default curated options for each facet group
+  await page.goto("/recipes")
+  await page.getByRole("button", { name: /^Filters/ }).click()
+  const dialog = page.getByRole("dialog", { name: "Filters" })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole("button", { name: "≤ 15 min" })).toBeVisible()
+  await expect(dialog.getByRole("button", { name: "Breakfast" })).toBeVisible()
+  await expect(dialog.getByRole("button", { name: "Pakistani" })).toBeVisible()
+  await dialog.getByRole("button", { name: "Food Category" }).click()
+  await expect(dialog.getByRole("button", { name: "Rice Dishes" })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(dialog).toBeHidden()
+
+  // Create a recipe in the editor and assign Meal Type, Cuisine, and Food Category
+  const title = `Sindhi Pulao ${suffix}`
+  await page.goto("/recipes/new")
+  await expect(page.getByText("Step 1 of 6")).toBeVisible()
+  await page.getByLabel("Recipe name").fill(title)
+  await page.getByRole("button", { name: "Continue" }).click()
+  await expect(page.getByText("Step 2 of 6")).toBeVisible()
+  await page.getByRole("button", { name: "Continue" }).click()
+  await expect(page.getByText("Step 3 of 6")).toBeVisible()
+  await page.getByRole("button", { name: "Continue" }).click()
+  await expect(page.getByText("Step 4 of 6")).toBeVisible()
+  const ingredientInput = page.getByLabel("Add an ingredient")
+  await ingredientInput.fill("2 cups basmati rice")
+  await ingredientInput.press("Enter")
+  await page.getByRole("button", { name: "Continue" }).click()
+  await expect(page.getByText("Step 5 of 6")).toBeVisible()
+  await page.getByLabel("Describe the next step").fill("Simmer the rice with spices until tender.")
+  await page.getByRole("button", { name: "Add step" }).click()
+  await page.getByRole("button", { name: "Continue" }).click()
+  await expect(page.getByText("Last step")).toBeVisible()
+
+  // On Photo and tags screen, pick Meal Type, Cuisine, and Food Category
+  await page.getByRole("button", { name: "Dinner", exact: true }).click()
+  await page.getByRole("button", { name: "Pakistani", exact: true }).click()
+  await page.getByRole("button", { name: "Rice Dishes", exact: true }).click()
+  await expect(page.getByRole("button", { name: "Continue" })).toBeVisible()
+  await page.getByRole("button", { name: "Continue" }).click()
+  await expect(page.getByRole("heading", { name: "Look it over" })).toBeVisible()
+
+  // Review screen displays the selected facets in the Extras card
+  const categories = page.getByRole("main").getByRole("list", { name: "Categories" })
+  await expect(categories.getByText("Pakistani")).toBeVisible()
+  await expect(categories.getByText("Dinner")).toBeVisible()
+  await expect(categories.getByText("Rice Dishes")).toBeVisible()
+
+  // Publish and verify filtering on My Recipes finds the recipe
+  await page.getByRole("button", { name: "Publish privately" }).click()
+  await expect(page).toHaveURL(/\/recipes\/[^/]+$/)
+
+  await page.goto("/recipes")
+  await page.getByRole("button", { name: /^Filters/ }).click()
+  const filterDialog = page.getByRole("dialog", { name: "Filters" })
+  await filterDialog.getByRole("button", { name: "Pakistani", exact: true }).click()
+  await filterDialog.getByRole("button", { name: "Dinner", exact: true }).click()
+  await filterDialog.getByRole("button", { name: "Food Category" }).click()
+  await filterDialog.getByRole("button", { name: "Rice Dishes", exact: true }).click()
+  await expect(filterDialog.getByRole("button", { name: "Show 1 recipe" })).toBeVisible()
+  await filterDialog.getByRole("button", { name: "Show 1 recipe" }).click()
+  await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible()
 })

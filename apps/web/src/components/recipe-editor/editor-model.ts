@@ -158,9 +158,13 @@ export const emptyContent = (): EditorContent => ({
   coverPhotoId: null,
 })
 
-/** The Photo and tags screen is optional: it is done once it has either. */
-const hasExtras = ({ coverPhotoId, tags }: EditorContent) =>
-  coverPhotoId !== null || tags.length > 0
+/** The Photo and tags screen is optional: it is done once it has a photo, facet, or tag. */
+const hasExtras = ({ coverPhotoId, mealTypes, cuisines, foodCategories, tags }: EditorContent) =>
+  coverPhotoId !== null ||
+  mealTypes.length > 0 ||
+  cuisines.length > 0 ||
+  foodCategories.length > 0 ||
+  tags.length > 0
 
 /** Whether a question screen is done, for the desktop rail's ticks. */
 export const screenDone = (screen: Screen, content: EditorContent): boolean =>

@@ -48,6 +48,7 @@ import {
 } from "./editor-model.ts"
 import { RecipeMenu } from "../recipe-menu.tsx"
 import { clearEditorDraft, loadEditorDraft, saveEditorDraft } from "./draft-storage.ts"
+import { FacetBadges } from "./facet-pickers.tsx"
 import { IngredientsScreen, type LinkTitles } from "./ingredients-screen.tsx"
 import { CheckFirstWalk, MarkedSpotBadge } from "./marked-spot.tsx"
 import { OriginalPanel } from "./original-panel.tsx"
@@ -219,6 +220,11 @@ const Preview = ({
         )}
         {meta.length === 0 ? null : <p>{meta.join(" · ")}</p>}
       </div>
+      <FacetBadges
+        cuisines={content.cuisines}
+        mealTypes={content.mealTypes}
+        foodCategories={content.foodCategories}
+      />
       <TagList tags={content.tags} />
       {content.ingredients.length === 0 ? null : <IngredientsSection content={content} />}
       <RecipeTipsSection content={content} />

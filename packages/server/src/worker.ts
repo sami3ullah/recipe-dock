@@ -47,6 +47,18 @@ export type Ports = (env: Env) => Layer.Layer<AuthSession | AiReader>
 
 type WebHandler = (request: Request) => Promise<Response>
 
+/**
+ * Keep Cloudflare's outer CDN from caching `/recipes/:id` in front of the
+ * Worker; the Worker manages edge caching via `caches.default` so
+ * `purgeTeaser` takes effect immediately and signed-in cookies are never crossed.
+ */
+const withEdgeBypass = (response: Response) => {
+  const headers = new Headers(response.headers)
+  headers.set("cdn-cache-control", "no-store")
+  headers.set("vary", "Cookie")
+  return new Response(response.body, { status: response.status, headers })
+}
+
 /** API responses are never cached, unless the endpoint says otherwise (Cover Photos). */
 const noStore = (response: Response) => {
   if (response.headers.has("cache-control")) return response
@@ -129,7 +141,7 @@ export const makeWorker = (ports: Ports) => {
         request.method === "GET" || request.method === "HEAD" ? publicRecipeId(pathname) : null
       if (recipeId !== null) {
         const cached = await getCachedTeaser(recipeId)
-        if (cached !== undefined) return cached
+        if (cached !== undefined) return withEdgeBypass(cached)
         const result = await Effect.runPromise(
           viewTeaser(recipeId).pipe(
             Effect.map((teaser) => ({ kind: "teaser" as const, teaser })),
@@ -149,7 +161,7 @@ export const makeWorker = (ports: Ports) => {
             },
           })
           ctx.waitUntil(putCachedTeaser(recipeId, res.clone()))
-          return res
+          return withEdgeBypass(res)
         }
         if (result.kind === "gone") {
           return new Response(renderGoneHtml(recipeId), {

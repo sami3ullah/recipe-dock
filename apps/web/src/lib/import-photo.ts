@@ -29,9 +29,20 @@ const resizeForImport = async (file: File): Promise<Blob> => {
   }
 }
 
-/** Resizes, uploads to R2, and confirms one Import photo; returns its PhotoId. */
-export const uploadOriginalPhoto = async (file: File): Promise<string> => {
-  const blob = await resizeForImport(file)
+/**
+ * Resizes (unless `preEncoded` and already within limits), uploads to R2, and
+ * confirms one Import photo; returns its PhotoId.
+ */
+export const uploadOriginalPhoto = async (
+  file: File,
+  options?: { readonly preEncoded?: boolean | undefined },
+): Promise<string> => {
+  const canSkipResize =
+    options?.preEncoded === true &&
+    file.type === importPhotoType &&
+    file.size > 0 &&
+    file.size <= importLimits.photoMaxBytes
+  const blob: Blob = canSkipResize ? file : await resizeForImport(file)
   const { photoId, upload } = await api.imports.requestOriginalPhotoUpload({
     payload: { contentType: importPhotoType, size: blob.size },
   })

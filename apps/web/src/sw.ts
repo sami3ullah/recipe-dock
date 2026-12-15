@@ -76,9 +76,11 @@ registerRoute(
       const files = await Promise.all(
         rawFiles.map(async (file, index) => {
           const key = `/__share-target/file-${index}`
-          const type = file.type || "image/jpeg"
+          const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")
+          const type = file.type || (isPdf ? "application/pdf" : "image/jpeg")
+          const name = file.name || (isPdf ? `recipe-${index + 1}.pdf` : `photo-${index + 1}.jpg`)
           await cache.put(key, new Response(file, { headers: { "content-type": type } }))
-          return { key, name: file.name || `photo-${index + 1}.jpg`, type }
+          return { key, name, type }
         }),
       )
 

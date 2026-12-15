@@ -36,7 +36,12 @@ const applyThemeColorMeta = (resolved: "light" | "dark" | null) => {
   meta.name = "theme-color"
   meta.content = color
   meta.setAttribute(OVERRIDE_META_ATTR, "true")
-  document.head.append(meta)
+  const firstThemeColor = document.head.querySelector('meta[name="theme-color"]')
+  if (firstThemeColor !== null) {
+    firstThemeColor.before(meta)
+  } else {
+    document.head.prepend(meta)
+  }
 }
 
 /** Keeps the browser status bar color in sync with explicit light/dark choices. */

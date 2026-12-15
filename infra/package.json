@@ -1,0 +1,21 @@
+{
+  "name": "@recipe-dock/infra",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "ALCHEMY_STAGE=local alchemy dev",
+    "deploy:dev": "ALCHEMY_STAGE=dev alchemy deploy --yes",
+    "deploy:prod": "ALCHEMY_STAGE=prod alchemy deploy --yes",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@cloudflare/workers-types": "catalog:",
+    "@effect/platform-node": "4.2.1",
+    "@recipe-dock/server": "workspace:*",
+    "@types/node": "24.19.4",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "catalog:",
+    "typescript": "catalog:"
+  }
+}

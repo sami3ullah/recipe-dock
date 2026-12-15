@@ -1,0 +1,1 @@
+CREATE INDEX `recipe_public_feed_idx` ON `recipe` (`state`,`visibility`,`deleted_at`,`first_public_at`,`id`);

@@ -1,0 +1,510 @@
+@layer ui-sdk;
+@import "@ui-sdk/core/layer.css";
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource/dm-serif-display/latin-400.css";
+@import "@fontsource-variable/figtree/wght.css";
+/* Wordmark only. */
+@import "@fontsource/bricolage-grotesque/latin-800.css";
+/* Landing page handwritten notes only; preloaded there alone. */
+@import "@fontsource/caveat/latin-700.css";
+
+@source "../";
+
+/* Gate every hover: utility behind true fine-pointer hover so touch taps never stick. */
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
+/* Dark = explicit Dark, or System while the device is dark. */
+@custom-variant dark {
+  &:where([data-color-scheme="dark"], [data-color-scheme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where([data-color-scheme="system"], [data-color-scheme="system"] *) {
+      @slot;
+    }
+  }
+}
+
+/* Hearth palette */
+:root {
+  color-scheme: light;
+  --background: #fbf7f1;
+  --foreground: #2a221c;
+  --card: #ffffff;
+  --card-foreground: #2a221c;
+  --popover: #ffffff;
+  --popover-foreground: #2a221c;
+  --primary: #c2491d;
+  --primary-foreground: #ffffff;
+  --secondary: #f3ece3;
+  --secondary-foreground: #2a221c;
+  --muted: #f3ece3;
+  /* Darkened from #85766A so body text passes WCAG AA on cream, white and sunken. */
+  --muted-foreground: #6f6156;
+  --accent: #fbe7d9;
+  --accent-foreground: #2a221c;
+  --destructive: #c9372c;
+  --border: #ece3d8;
+  --input: #dccfc0;
+  --ring: #c2491d;
+  --radius: 0.75rem;
+  --brand-text: #b5431a;
+  --ember: #e8833a;
+  --blush: #fbe7d9;
+  --sunken: #f3ece3;
+  --line-strong: #dccfc0;
+  /* Technique drawings: Terracotta on light, Ember on dark. */
+  --draw: #c2491d;
+  /* Warnings: amber, never the error red. */
+  --warning: #9a5a0c;
+  --warning-soft: #fcf1dc;
+
+  @variant dark {
+    color-scheme: dark;
+    --background: #17120f;
+    --foreground: #fbf3ea;
+    --card: #231b16;
+    --card-foreground: #fbf3ea;
+    --popover: #231b16;
+    --popover-foreground: #fbf3ea;
+    --primary: #ee9152;
+    --primary-foreground: #17120f;
+    --secondary: #231b16;
+    --secondary-foreground: #fbf3ea;
+    --muted: #231b16;
+    --muted-foreground: #b3a393;
+    --accent: #2e231c;
+    --accent-foreground: #fbf3ea;
+    --destructive: #e5534b;
+    --border: #33281f;
+    --input: #3d3027;
+    --ring: #ee9152;
+    --brand-text: #ee9152;
+    --sunken: #231b16;
+    --draw: #e8833a;
+    --warning: #f0b45e;
+    --warning-soft: #33261a;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand-text: var(--brand-text);
+  --color-ember: var(--ember);
+  --color-blush: var(--blush);
+  --color-sunken: var(--sunken);
+  --color-line-strong: var(--line-strong);
+  --color-draw: var(--draw);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "DM Serif Display", ui-serif, Georgia, serif;
+  --font-wordmark: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-hand: "Caveat", "Segoe Print", cursive;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
+  }
+  body {
+    @apply bg-background font-sans text-foreground;
+    overscroll-behavior: none;
+  }
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+  button,
+  [role="button"] {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  @media (pointer: coarse) {
+    input,
+    textarea,
+    select {
+      font-size: 16px;
+    }
+  }
+}
+
+/*
+ * Technique drawings (<Drawing>): single-weight round line, a soft tint fill
+ * on closed shapes and a gentle loop. Still under reduced motion or
+ * [data-still].
+ */
+@layer components {
+  svg.rd-drawing {
+    overflow: visible;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: var(--d-w, 2.2);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .rd-drawing .b {
+    fill: color-mix(in srgb, currentColor 16%, transparent);
+  }
+  .rd-drawing .soft {
+    opacity: 0.45;
+  }
+  .rd-drawing .fillw {
+    fill: currentColor;
+    stroke: none;
+  }
+  .rd-drawing .d2 {
+    animation-delay: -0.9s !important;
+  }
+  .rd-drawing .d3 {
+    animation-delay: -1.8s !important;
+  }
+  .rd-drawing .steam {
+    stroke-dasharray: 60;
+    animation: rd-steam 2.8s ease-in-out infinite;
+  }
+  .rd-drawing .fl {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    opacity: 0.7;
+    animation: rd-flick 2.4s ease-in-out infinite alternate;
+  }
+  .rd-drawing .sizzle {
+    transform-box: fill-box;
+    animation: rd-sizzle 1.2s ease-out infinite;
+  }
+  .rd-drawing .chop {
+    transform-box: view-box;
+    transform-origin: 168px 50px;
+    animation: rd-chop 0.9s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+  }
+  .rd-drawing .piece {
+    transform-box: fill-box;
+    animation: rd-slide 1.8s ease-out infinite;
+  }
+  .rd-drawing .whisk {
+    transform-box: view-box;
+    transform-origin: 104px 30px;
+    animation: rd-whisk 1.4s ease-in-out infinite;
+  }
+  .rd-drawing .swirl {
+    stroke-dasharray: 30 200;
+    animation: rd-swirl 1.6s linear infinite;
+  }
+  .rd-drawing .heat {
+    animation: rd-heat 1.8s ease-in-out infinite;
+  }
+  .rd-drawing .ovglow {
+    animation: rd-ovglow 2.4s ease-in-out infinite;
+  }
+  .rd-drawing .drop {
+    transform-box: fill-box;
+    animation: rd-drop 1.6s ease-in infinite;
+  }
+  .rd-drawing .drip {
+    transform-box: fill-box;
+    animation: rd-drip 1.3s ease-in infinite;
+  }
+  .rd-drawing .glass {
+    transform-box: view-box;
+    transform-origin: 100px 75px;
+    animation: rd-flip 5s ease-in-out infinite;
+  }
+  .rd-drawing .sand {
+    stroke-dasharray: 4 6;
+    animation: rd-sand 0.6s linear infinite;
+  }
+  .rd-drawing .snow {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: rd-spin 6s linear infinite;
+  }
+  .rd-drawing .roll {
+    transform-box: view-box;
+    animation: rd-roll 2.4s ease-in-out infinite;
+  }
+  .rd-drawing .grain {
+    stroke-dasharray: 4 8;
+    animation: rd-grain 2.4s ease-in-out infinite;
+  }
+  .rd-drawing .spread {
+    transform-box: view-box;
+    transform-origin: 100px 130px;
+    animation: rd-spread 2.4s ease-in-out infinite;
+  }
+  .rd-drawing .shake {
+    transform-box: view-box;
+    transform-origin: 100px 130px;
+    animation: rd-shake 0.25s linear infinite;
+  }
+  .rd-drawing .stream {
+    stroke-dasharray: 8 8;
+    animation: rd-flow 0.5s linear infinite;
+  }
+  .rd-drawing .rub {
+    transform-box: view-box;
+    animation: rd-rub 1s ease-in-out infinite;
+  }
+  .rd-drawing .twinkle {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: rd-twinkle 2s ease-in-out infinite;
+  }
+  .rd-drawing .bob {
+    transform-box: view-box;
+    animation: rd-bob 2.6s ease-in-out infinite;
+  }
+
+  .rd-drawing[data-still] * {
+    animation: none !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rd-drawing * {
+      animation: none !important;
+    }
+  }
+}
+
+@keyframes rd-steam {
+  0% {
+    stroke-dashoffset: 60;
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -60;
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+@keyframes rd-flick {
+  to {
+    transform: scaleY(0.85);
+  }
+}
+@keyframes rd-sizzle {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--sx, 0), -22px);
+    opacity: 0;
+  }
+}
+@keyframes rd-chop {
+  0%,
+  100% {
+    transform: rotate(-14deg);
+  }
+  45%,
+  55% {
+    transform: rotate(0);
+  }
+}
+@keyframes rd-slide {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-46px);
+    opacity: 0;
+  }
+}
+@keyframes rd-whisk {
+  0%,
+  100% {
+    transform: rotate(-16deg);
+  }
+  50% {
+    transform: rotate(16deg);
+  }
+}
+@keyframes rd-swirl {
+  to {
+    stroke-dashoffset: -230;
+  }
+}
+@keyframes rd-heat {
+  0% {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+}
+@keyframes rd-ovglow {
+  0%,
+  100% {
+    opacity: 0.12;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes rd-drop {
+  0% {
+    transform: translateY(-50px);
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+}
+@keyframes rd-drip {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(26px);
+    opacity: 0;
+  }
+}
+@keyframes rd-flip {
+  0%,
+  80% {
+    transform: rotate(0);
+  }
+  95%,
+  100% {
+    transform: rotate(180deg);
+  }
+}
+@keyframes rd-sand {
+  to {
+    stroke-dashoffset: -10;
+  }
+}
+@keyframes rd-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes rd-roll {
+  0%,
+  100% {
+    transform: translateX(-26px);
+  }
+  50% {
+    transform: translateX(26px);
+  }
+}
+@keyframes rd-grain {
+  0%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dashoffset: 36;
+  }
+}
+@keyframes rd-spread {
+  0%,
+  50%,
+  100% {
+    transform: scale(1.07, 0.9);
+  }
+  25%,
+  75% {
+    transform: scale(1, 1);
+  }
+}
+@keyframes rd-shake {
+  0%,
+  100% {
+    transform: rotate(-0.8deg);
+  }
+  50% {
+    transform: rotate(0.8deg);
+  }
+}
+@keyframes rd-flow {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+@keyframes rd-rub {
+  0%,
+  100% {
+    transform: translateY(-14px);
+  }
+  50% {
+    transform: translateY(14px);
+  }
+}
+@keyframes rd-twinkle {
+  0%,
+  100% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes rd-bob {
+  50% {
+    transform: translateY(-4px);
+  }
+}

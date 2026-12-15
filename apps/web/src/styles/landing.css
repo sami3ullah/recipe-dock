@@ -1,0 +1,151 @@
+/* Landing page (A6 Scrapbook, #28 and #30): the parts Tailwind utilities would make unreadable. */
+@layer components {
+  .lp-doodles {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    color: var(--draw);
+  }
+  .lp-doodle {
+    position: absolute;
+    width: calc(var(--w) * 0.8);
+    opacity: 0.42;
+    transform: translate(-50%, -50%) rotate(var(--r, 0deg));
+  }
+  @variant dark {
+    .lp-doodle {
+      opacity: 0.34;
+    }
+  }
+  @variant md {
+    .lp-doodle {
+      width: var(--w);
+      opacity: 0.38;
+    }
+    @variant dark {
+      .lp-doodle {
+        opacity: 0.3;
+      }
+    }
+  }
+
+  .lp-paper {
+    width: 210px;
+    transform: rotate(-3deg);
+    border-radius: 6px;
+    padding: 14px 18px 18px;
+    background: #fffdf6 repeating-linear-gradient(#fffdf6 0 25px, #d9e3ee 25px 26px);
+    box-shadow: 0 10px 24px #2a221c26;
+    color: #29406b;
+    font-family: var(--font-hand);
+    font-size: 19px;
+    line-height: 26px;
+  }
+
+  .lp-card {
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 16px;
+    background: var(--card);
+    box-shadow:
+      0 1px 2px #2a221c14,
+      0 8px 24px #2a221c12;
+    font-size: 13.5px;
+  }
+  .lp-dot {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .lp-dot::before {
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--primary);
+    transform: translateY(-2px);
+  }
+
+  /* Phone: the stops stacked with down arrows. Desktop: a 2 x 2 loop, across, down, back. */
+  .lp-book {
+    display: grid;
+    gap: 8px;
+    padding: 48px 28px 24px;
+    background: var(--sunken);
+  }
+  .lp-stop {
+    display: grid;
+    justify-items: center;
+    gap: 16px;
+    padding-bottom: 8px;
+  }
+  .lp-stop:nth-of-type(odd) .lp-art {
+    transform: rotate(-2.5deg);
+  }
+  .lp-stop:nth-of-type(even) .lp-art {
+    transform: rotate(2deg);
+  }
+  .lp-arrow {
+    width: 60px;
+    height: 56px;
+    justify-self: center;
+    color: var(--brand-text);
+  }
+  .lp-arrow[data-dir="right"],
+  .lp-arrow[data-dir="left"],
+  .lp-arrow[data-dir="turn"] {
+    display: none;
+  }
+  @variant md {
+    .lp-book {
+      grid-template-columns: 1fr 90px 1fr;
+      grid-template-areas: "p1 a1 p2" "x2 x2 a2" "p4 a3 p3";
+      align-items: center;
+      gap: 4px 0;
+      margin: 24px 56px 0;
+      padding: 40px 72px 24px;
+      border-radius: 28px;
+    }
+    .lp-stop {
+      padding: 0;
+    }
+    .lp-stop:nth-of-type(1) {
+      grid-area: p1;
+    }
+    .lp-stop:nth-of-type(2) {
+      grid-area: p2;
+    }
+    .lp-stop:nth-of-type(3) {
+      grid-area: p3;
+    }
+    .lp-stop:nth-of-type(4) {
+      grid-area: p4;
+    }
+    .lp-stop .lp-art > * {
+      zoom: 0.82;
+    }
+    .lp-arrow[data-dir="down"] {
+      display: none;
+    }
+    .lp-arrow[data-dir="right"] {
+      display: block;
+      grid-area: a1;
+    }
+    .lp-arrow[data-dir="turn"] {
+      display: block;
+      grid-area: a2;
+    }
+    .lp-arrow[data-dir="left"] {
+      display: block;
+      grid-area: a3;
+    }
+  }
+  @media (max-width: 400px) {
+    .lp-stop .lp-art > * {
+      zoom: 0.86;
+    }
+  }
+}

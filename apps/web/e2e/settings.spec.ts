@@ -48,12 +48,13 @@ test("Settings links to the Privacy Policy, Terms and Legal notice", async ({ pa
   await signInAsNewMember(page.request, "Aisha Khan")
   await page.goto("/settings")
 
-  await expect(page.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute(
+  const main = page.getByRole("main")
+  await expect(main.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute(
     "href",
     "/privacy",
   )
-  await expect(page.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms")
-  await expect(page.getByRole("link", { name: "Legal notice" })).toHaveAttribute(
+  await expect(main.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms")
+  await expect(main.getByRole("link", { name: "Legal notice" })).toHaveAttribute(
     "href",
     "/legal-notice",
   )

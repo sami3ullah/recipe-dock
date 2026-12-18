@@ -4,7 +4,6 @@ import {
   CompassIcon,
   HeartIcon,
   PenLineIcon,
-  Trash2Icon,
   UploadIcon,
   UsersIcon,
   WifiOffIcon,
@@ -21,6 +20,7 @@ import { ImportChooserSheet } from "./import-chooser-sheet.tsx"
 import { MemberAvatar } from "./member-avatar.tsx"
 import { MobileAddRecipeFab } from "./mobile-add-recipe-fab.tsx"
 import { NotificationBell, NotificationsProvider } from "./notifications.tsx"
+import { SiteFooter } from "./site-footer.tsx"
 import { showToast, UndoToaster } from "./undo-toast.tsx"
 
 /** The four tabs, in the order the spec gives them. My Recipes is home. */
@@ -179,28 +179,13 @@ export const AppShell = ({ children }: { readonly children: ReactNode }) => {
           </div>
         </header>
 
-        <main
-          className={cn(
-            "mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 pt-4 md:px-6 md:pt-8 md:pb-14 lg:px-10",
-            isRecipeDetail ? "pb-28" : "pb-40",
-          )}
-        >
+        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 pt-4 pb-8 md:px-6 md:pt-8 md:pb-12 lg:px-10">
           {children}
         </main>
 
-        {/* Desktop & Tablet subtle footer keeping Recently deleted reachable */}
-        <footer className="hidden border-t border-border/70 md:block">
-          <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-6 py-4 text-xs text-muted-foreground lg:px-10">
-            <span>Recipe Dock</span>
-            <Link
-              to="/recently-deleted"
-              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[status=active]:font-medium data-[status=active]:text-brand-text"
-            >
-              <Trash2Icon className="size-3.5" aria-hidden="true" />
-              Recently deleted
-            </Link>
-          </div>
-        </footer>
+        <SiteFooter
+          className={cn("md:pb-10", isRecipeDetail ? "pb-28" : showMobileFab ? "pb-40" : "pb-24")}
+        />
 
         {showMobileFab ? <MobileAddRecipeFab onSelectImport={() => setImportOpen(true)} /> : null}
 

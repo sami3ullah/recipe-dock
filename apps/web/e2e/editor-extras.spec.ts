@@ -209,11 +209,18 @@ test("on desktop the rail jumps between screens but stops at the first problem",
   test.skip(isPhone(page), "the rail and live preview are desktop only")
   await signInAsNewMember(page.request, "Aisha Khan")
   await page.goto("/recipes/new")
+  const rail = page.getByRole("navigation", { name: "Recipe screens" })
+  // Yield (stage 2) and Time (stage 3) stay unticked until visited, even with default values.
+  await expect(rail.getByRole("button", { name: /Yield/ })).not.toContainText("done")
+  await expect(rail.getByRole("button", { name: /Time/ })).not.toContainText("done")
+  await expect(page.getByRole("contentinfo")).toContainText("No ads. No tracking cookies.")
+
   await page.getByLabel("Recipe name").fill("Nani's biryani")
   await page.getByRole("button", { name: "Continue" }).click()
   await expect(page.getByText("Step 2 of 6")).toBeVisible()
+  await expect(rail.getByRole("button", { name: /Yield/ })).toContainText("done")
+  await expect(rail.getByRole("button", { name: /Time/ })).not.toContainText("done")
 
-  const rail = page.getByRole("navigation", { name: "Recipe screens" })
   const preview = page.getByRole("complementary", { name: "Preview" })
   await expect(preview).toContainText("Nani's biryani")
 

@@ -4,6 +4,7 @@ import { Button } from "@recipe-dock/ui/components/button"
 import { Drawing } from "@recipe-dock/ui/components/drawing"
 import {
   CheckIcon,
+  ChevronLeftIcon,
   ChevronRightIcon,
   LightbulbIcon,
   Link2Icon,
@@ -458,11 +459,14 @@ export const CookMode = ({
         </button>
       </header>
 
-      {/* Main area: centred Step stage + narrow desktop "In this Step" rail */}
+      {/* Main area: centred Step stage + narrow desktop "In this Step" rail (only when step has ingredients) */}
       <div
         className={cn(
           "relative flex min-h-0 flex-1",
-          !isIntro && !isFinish && "lg:grid lg:grid-cols-[minmax(0,1fr)_20rem]",
+          !isIntro &&
+            !isFinish &&
+            stepIngredients.length > 0 &&
+            "lg:grid lg:grid-cols-[minmax(0,1fr)_20rem]",
         )}
       >
         <main
@@ -549,84 +553,122 @@ export const CookMode = ({
             </div>
           ) : null}
 
+          {/* Tablet & desktop side navigation arrows */}
+          {!isFinish ? (
+            <>
+              <button
+                type="button"
+                aria-label="Go to previous step"
+                data-testid="cook-nav-prev"
+                disabled={isIntro}
+                onClick={goPrev}
+                className="pointer-events-auto absolute top-1/2 left-5 z-30 hidden size-12 -translate-y-1/2 items-center justify-center rounded-full border border-border/80 bg-card/85 text-foreground shadow-sm backdrop-blur-sm transition-[transform,background-color,border-color,opacity] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-line-strong hover:bg-card focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.95] disabled:pointer-events-none disabled:opacity-0 motion-reduce:transition-none motion-reduce:active:scale-100 md:flex"
+              >
+                <ChevronLeftIcon className="size-6" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label={
+                  isIntro
+                    ? "Begin cooking"
+                    : stepIndex === totalSteps
+                      ? "Finish cooking"
+                      : "Go to next step"
+                }
+                data-testid="cook-nav-next"
+                onClick={goNext}
+                className={cn(
+                  "pointer-events-auto absolute top-1/2 right-5 z-30 hidden size-12 -translate-y-1/2 items-center justify-center rounded-full border shadow-sm backdrop-blur-sm transition-[transform,background-color,border-color,opacity] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.95] motion-reduce:transition-none motion-reduce:active:scale-100 md:flex",
+                  isIntro
+                    ? "border-primary bg-primary text-primary-foreground hover:opacity-90"
+                    : "border-border/80 bg-card/85 text-foreground hover:border-line-strong hover:bg-card",
+                )}
+              >
+                <ChevronRightIcon className="size-6" aria-hidden="true" />
+              </button>
+            </>
+          ) : null}
+
           {/* Intro card */}
           {isIntro ? (
-            <div className="pointer-events-none relative z-20 mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center gap-5 overflow-y-auto px-6 py-8 text-center">
-              <Drawing technique={technique} className="h-24 w-auto text-draw" />
-              <div className="flex flex-col gap-1.5">
-                <p className="text-sm font-semibold tracking-wide text-primary uppercase">
-                  Let&apos;s cook
-                </p>
-                <h1 className="font-serif text-3xl sm:text-4xl">
-                  {recipe.title.trim() === "" ? "Untitled recipe" : recipe.title}
-                </h1>
-                <p className="text-sm text-muted-foreground">
-                  {stepCountLabel}
-                  {timeLabel === "" ? "" : ` · ${timeLabel}`}
-                </p>
+            <div className="pointer-events-none relative z-20 mx-auto flex w-full max-w-2xl flex-1 flex-col items-center px-6 py-8 text-center md:px-20">
+              <div className="my-auto flex w-full flex-col items-center gap-6">
+                <Drawing technique={technique} className="h-28 w-auto text-draw sm:h-32" />
+                <div className="flex flex-col gap-2">
+                  <p className="text-xs font-semibold tracking-[0.14em] text-primary uppercase sm:text-sm">
+                    Let&apos;s cook
+                  </p>
+                  <h1 className="font-serif text-4xl leading-[1.1] sm:text-5xl md:text-[3.25rem]">
+                    {recipe.title.trim() === "" ? "Untitled recipe" : recipe.title}
+                  </h1>
+                  <p className="text-base text-muted-foreground">
+                    {stepCountLabel}
+                    {timeLabel === "" ? "" : ` · ${timeLabel}`}
+                  </p>
+                </div>
+
+                {recipe.yield === null ? null : (
+                  <div className="pointer-events-auto flex flex-col items-center gap-2">
+                    <YieldStepper
+                      baseYield={recipe.yield}
+                      scaledCount={cookState.scaledYield}
+                      onChange={(next) => setScaledYield(recipe.id, next)}
+                      className="justify-center"
+                    />
+                    {scale === null ? null : (
+                      <p
+                        data-testid="cook-scaled-note"
+                        className="max-w-sm text-xs text-muted-foreground"
+                      >
+                        Scaled to {yieldText({ count: scale.scaled, noun: recipe.yield.noun })}.
+                        Amounts in the basket are scaled; numbers written in the Steps are not.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {content.ingredients.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => openBasket("all")}
+                    className="pointer-events-auto flex items-center gap-3 rounded-full border border-border bg-card px-5 py-3 text-base font-medium text-card-foreground shadow-xs transition-[transform,background-color] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
+                  >
+                    <ReadyRing ready={readyCount} total={content.ingredients.length} />
+                    <span>
+                      {readyCount} of {content.ingredients.length} Ingredients ready
+                    </span>
+                    <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+                  </button>
+                ) : null}
+
+                {recipeTips.length > 0 ? (
+                  <section
+                    aria-labelledby="before-you-start"
+                    className="mt-1 flex w-full max-w-md flex-col gap-2 text-left"
+                  >
+                    <h2
+                      id="before-you-start"
+                      className="text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                    >
+                      Before you start
+                    </h2>
+                    <TipNotes tips={recipeTips} label="Before you start" />
+                  </section>
+                ) : null}
               </div>
 
-              {recipe.yield === null ? null : (
-                <div className="pointer-events-auto flex flex-col items-center gap-2">
-                  <YieldStepper
-                    baseYield={recipe.yield}
-                    scaledCount={cookState.scaledYield}
-                    onChange={(next) => setScaledYield(recipe.id, next)}
-                    className="justify-center"
-                  />
-                  {scale === null ? null : (
-                    <p
-                      data-testid="cook-scaled-note"
-                      className="max-w-sm text-xs text-muted-foreground"
-                    >
-                      Scaled to {yieldText({ count: scale.scaled, noun: recipe.yield.noun })}.
-                      Amounts in the basket are scaled; numbers written in the Steps are not.
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {content.ingredients.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => openBasket("all")}
-                  className="pointer-events-auto flex items-center gap-3 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-medium text-card-foreground shadow-xs transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-                >
-                  <ReadyRing ready={readyCount} total={content.ingredients.length} />
-                  <span>
-                    {readyCount} of {content.ingredients.length} Ingredients ready
-                  </span>
-                  <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-                </button>
-              ) : null}
-
-              {recipeTips.length > 0 ? (
-                <section
-                  aria-labelledby="before-you-start"
-                  className="mt-1 flex w-full max-w-md flex-col gap-2 text-left"
-                >
-                  <h2
-                    id="before-you-start"
-                    className="text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-                  >
-                    Before you start
-                  </h2>
-                  <TipNotes tips={recipeTips} label="Before you start" />
-                </section>
-              ) : null}
-
-              <p className="mt-auto pt-4 text-xs text-muted-foreground">
-                Tap below or press Space to begin
+              <p className="shrink-0 pt-6 text-xs text-muted-foreground">
+                Tap below, use arrows, or press Space to begin
               </p>
             </div>
           ) : null}
 
           {/* Active Step */}
           {currentStep !== undefined ? (
-            <div className="pointer-events-none relative z-20 mx-auto flex w-full max-w-2xl flex-1 flex-col justify-between px-6 py-6 sm:px-10 sm:py-10">
-              <div className="my-auto flex flex-col gap-5">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm font-semibold tracking-wide text-primary uppercase">
+            <div className="pointer-events-none relative z-20 mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-between px-6 py-6 text-center sm:px-10 sm:py-10 md:px-20">
+              <div className="my-auto flex w-full flex-col items-center gap-5">
+                <div className="flex items-center justify-center gap-3">
+                  <p className="text-xs font-semibold tracking-[0.14em] text-primary uppercase sm:text-sm">
                     Step {stepIndex}
                   </p>
                   {stepAdvice.length > 0 ? (
@@ -656,14 +698,17 @@ export const CookMode = ({
 
                 <p
                   data-testid="cook-step-text"
-                  className="font-serif text-2xl leading-snug sm:text-3xl md:text-4xl md:leading-snug"
+                  className="max-w-xl font-serif text-2xl leading-snug sm:text-3xl md:text-4xl md:leading-[1.2] lg:text-[2.65rem]"
                 >
                   {currentStep.text}
                 </p>
 
                 {/* Step Warnings inline in amber */}
                 {stepWarnings.length > 0 ? (
-                  <ul aria-label="Step warnings" className="flex flex-col gap-2">
+                  <ul
+                    aria-label="Step warnings"
+                    className="flex w-full max-w-lg flex-col gap-2 text-left"
+                  >
                     {stepWarnings.map((warning) => (
                       <li
                         key={warning.id}
@@ -683,7 +728,7 @@ export const CookMode = ({
                 {adviceOpen && stepAdvice.length > 0 ? (
                   <section
                     aria-label="Step advice"
-                    className="pointer-events-auto flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 text-sm text-card-foreground shadow-lg"
+                    className="pointer-events-auto flex w-full max-w-lg flex-col gap-2 rounded-2xl border border-border bg-card p-4 text-left text-sm text-card-foreground shadow-lg"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
@@ -711,12 +756,12 @@ export const CookMode = ({
                 {stepIngredients.length > 0 ? (
                   <div
                     aria-label="In this Step"
-                    className="pointer-events-auto hidden flex-col gap-2 pt-2 md:flex lg:hidden"
+                    className="pointer-events-auto hidden flex-col items-center gap-2 pt-2 md:flex lg:hidden"
                   >
                     {scaledLine === null ? null : (
                       <p className="text-xs text-muted-foreground">{scaledLine}</p>
                     )}
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap justify-center gap-2">
                       {stepIngredients.map((ingredient) => {
                         const checked = tickedSet.has(ingredient.id)
                         return (
@@ -747,7 +792,11 @@ export const CookMode = ({
                               {checked ? <CheckIcon className="size-2.5 stroke-[3]" /> : null}
                             </span>
                             <span>
-                              <IngredientLabel ingredient={ingredient} scale={scale} />
+                              <IngredientLabel
+                                ingredient={ingredient}
+                                scale={scale}
+                                muted={checked}
+                              />
                             </span>
                           </label>
                         )
@@ -761,7 +810,7 @@ export const CookMode = ({
               {nextStep !== undefined ? (
                 <div
                   data-testid="cook-next-peek"
-                  className="mt-6 border-t border-border/50 pt-4 text-left"
+                  className="mt-6 w-full max-w-lg border-t border-border/50 pt-4 text-center"
                 >
                   <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                     Then
@@ -771,9 +820,9 @@ export const CookMode = ({
                   </p>
                 </div>
               ) : (
-                <div className="mt-6 border-t border-border/50 pt-4 text-left">
+                <div className="mt-6 w-full max-w-lg border-t border-border/50 pt-4 text-center">
                   <p className="text-xs font-medium text-muted-foreground">
-                    Last Step · tap below to finish
+                    Last Step · tap below or click next to finish
                   </p>
                 </div>
               )}
@@ -816,8 +865,8 @@ export const CookMode = ({
           ) : null}
         </main>
 
-        {/* Desktop: narrow "In this Step" Ingredient rail */}
-        {!isIntro && !isFinish ? (
+        {/* Desktop: narrow "In this Step" Ingredient rail — hidden when this Step has no ingredients */}
+        {!isIntro && !isFinish && stepIngredients.length > 0 ? (
           <aside
             aria-label="In this Step"
             className="hidden border-l border-border/60 bg-card/50 p-5 lg:flex lg:flex-col lg:gap-4 lg:overflow-y-auto"
@@ -839,53 +888,49 @@ export const CookMode = ({
                 <p className="text-xs text-muted-foreground">{scaledLine}</p>
               )}
             </div>
-            {stepIngredients.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No Ingredients tagged for this Step.</p>
-            ) : (
-              <ul className="flex flex-col divide-y divide-border/60">
-                {stepIngredients.map((ingredient) => {
-                  const checked = tickedSet.has(ingredient.id)
-                  const link = linkedRecipes.find(({ id }) => id === ingredient.linkedRecipeId)
-                  return (
-                    <li key={ingredient.id} className="flex flex-col gap-1.5 py-2.5 first:pt-0">
-                      <label className="relative flex cursor-pointer items-start gap-2.5 rounded-lg text-left text-sm has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleIngredientTick(recipe.id, ingredient.id)}
-                          className="absolute inset-0 cursor-pointer opacity-0"
-                        />
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            "mt-0.5 flex size-4.5 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-                            checked
-                              ? "rd-tick-checked border-primary bg-primary text-primary-foreground"
-                              : "border-line-strong",
-                          )}
-                        >
-                          {checked ? <CheckIcon className="size-2.5 stroke-[3]" /> : null}
-                        </span>
-                        <span className={cn(checked && "text-muted-foreground line-through")}>
-                          <IngredientLabel ingredient={ingredient} scale={scale} />
-                        </span>
-                      </label>
-                      {link === undefined ? null : (
-                        <button
-                          type="button"
-                          aria-label={`How to make ${ingredient.name}`}
-                          onClick={() => howToMake.open(link)}
-                          className="ml-7 flex items-center gap-1 self-start text-xs font-semibold text-brand-text underline-offset-4 hover:underline"
-                        >
-                          <Link2Icon className="size-3" aria-hidden="true" />
-                          How to make
-                        </button>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
+            <ul className="flex flex-col divide-y divide-border/60">
+              {stepIngredients.map((ingredient) => {
+                const checked = tickedSet.has(ingredient.id)
+                const link = linkedRecipes.find(({ id }) => id === ingredient.linkedRecipeId)
+                return (
+                  <li key={ingredient.id} className="flex flex-col gap-1.5 py-2.5 first:pt-0">
+                    <label className="relative flex cursor-pointer items-start gap-2.5 rounded-lg text-left text-sm has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleIngredientTick(recipe.id, ingredient.id)}
+                        className="absolute inset-0 cursor-pointer opacity-0"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "mt-0.5 flex size-4.5 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+                          checked
+                            ? "rd-tick-checked border-primary bg-primary text-primary-foreground"
+                            : "border-line-strong",
+                        )}
+                      >
+                        {checked ? <CheckIcon className="size-2.5 stroke-[3]" /> : null}
+                      </span>
+                      <span className={cn(checked && "text-muted-foreground line-through")}>
+                        <IngredientLabel ingredient={ingredient} scale={scale} muted={checked} />
+                      </span>
+                    </label>
+                    {link === undefined ? null : (
+                      <button
+                        type="button"
+                        aria-label={`How to make ${ingredient.name}`}
+                        onClick={() => howToMake.open(link)}
+                        className="ml-7 flex items-center gap-1 self-start text-xs font-semibold text-brand-text underline-offset-4 hover:underline"
+                      >
+                        <Link2Icon className="size-3" aria-hidden="true" />
+                        How to make
+                      </button>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
           </aside>
         ) : null}
       </div>

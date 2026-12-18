@@ -61,13 +61,14 @@ export const GroupDetail = Schema.Struct({
 })
 export type GroupDetail = typeof GroupDetail.Type
 
-/** A Group as a row on the Groups tab. */
+/** A Group card on the Groups tab. */
 export const GroupSummary = Schema.Struct({
   id: GroupId,
   name: Schema.String,
   description: Schema.String,
   adminId: MemberId,
   memberCount: Schema.Int,
+  recipeCount: Schema.Int,
 })
 export type GroupSummary = typeof GroupSummary.Type
 

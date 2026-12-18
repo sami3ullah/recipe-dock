@@ -65,6 +65,7 @@ const draftAtSteps = async (page: Page) => {
 
 test("Steps link their Ingredients, split, reorder and carry Tips to the Overview", async ({
   page,
+  isMobile,
 }) => {
   await draftAtSteps(page)
   const composer = page.getByLabel("Describe the next step")
@@ -124,14 +125,20 @@ test("Steps link their Ingredients, split, reorder and carry Tips to the Overvie
   await page.getByRole("button", { name: "Skip for now" }).click()
   await page.getByRole("button", { name: "Publish privately" }).click()
 
-  // The Overview: Recipe Tips between Ingredients and Steps; Step Tips under their Step.
+  // The Overview: Recipe Tips visible; Step Tips under their Step (behind Method tab on mobile).
   await expect(page.getByRole("heading", { level: 1, name: "Chicken karahi" })).toBeVisible()
   await expect(page.getByTestId("cover-placeholder")).toBeVisible()
   await expect(page.getByRole("list", { name: "Recipe tips" }).getByRole("listitem")).toHaveText([
     "Use a heavy karahi.",
   ])
-  const headings = page.getByRole("heading", { level: 2 })
-  await expect(headings).toHaveText(["Ingredients", "Tips", "Steps", "Comments"])
+  if (isMobile) {
+    await expect(page.getByRole("heading", { level: 2, name: "Ingredients" })).toBeVisible()
+    await page.getByRole("tab", { name: /^Method/ }).click()
+    await expect(page.getByRole("heading", { level: 2, name: "Steps" })).toBeVisible()
+  } else {
+    const headings = page.getByRole("heading", { level: 2 })
+    await expect(headings).toHaveText(["Tips", "Steps", "Comments", "Ingredients"])
+  }
   await expect(page.getByRole("list", { name: "Tips for step 2" })).toHaveText(
     /The oil spits, stand back\./,
   )
@@ -149,6 +156,10 @@ test("a Cover Photo and Tags are added on the Photo and tags screen", async ({ p
   })
   await expect(page.getByRole("img", { name: "Cover photo" }).first()).toBeVisible()
   await expect(page.getByRole("button", { name: "Continue" })).toBeVisible()
+
+  await page.getByRole("button", { name: "Dinner", exact: true }).click()
+  await page.getByRole("button", { name: "Pakistani", exact: true }).click()
+  await page.getByRole("button", { name: "Main Course", exact: true }).click()
 
   await page.getByRole("button", { name: "spicy" }).click()
   await page.getByRole("button", { name: "New tag" }).click()
@@ -170,11 +181,17 @@ test("a Cover Photo and Tags are added on the Photo and tags screen", async ({ p
     typeof body.recipe !== "object" ||
     body.recipe === null ||
     !("tags" in body.recipe) ||
+    !("mealTypes" in body.recipe) ||
+    !("cuisines" in body.recipe) ||
+    !("foodCategories" in body.recipe) ||
     !("coverPhotoId" in body.recipe) ||
     typeof body.recipe.coverPhotoId !== "string"
   ) {
     throw new Error(`unexpected recipe response: ${JSON.stringify(body)}`)
   }
+  expect(body.recipe.mealTypes).toEqual(["Dinner"])
+  expect(body.recipe.cuisines).toEqual(["Pakistani"])
+  expect(body.recipe.foodCategories).toEqual(["Main Course"])
   expect(body.recipe.tags).toEqual(["spicy", "eid special"])
   const cover = await page.request.get(`/api/recipes/${id}/cover/${body.recipe.coverPhotoId}/small`)
   expect(cover.ok()).toBe(true)
@@ -192,11 +209,18 @@ test("on desktop the rail jumps between screens but stops at the first problem",
   test.skip(isPhone(page), "the rail and live preview are desktop only")
   await signInAsNewMember(page.request, "Aisha Khan")
   await page.goto("/recipes/new")
+  const rail = page.getByRole("navigation", { name: "Recipe screens" })
+  // Yield (stage 2) and Time (stage 3) stay unticked until visited, even with default values.
+  await expect(rail.getByRole("button", { name: /Yield/ })).not.toContainText("done")
+  await expect(rail.getByRole("button", { name: /Time/ })).not.toContainText("done")
+  await expect(page.getByRole("contentinfo")).toContainText("No ads. No tracking cookies.")
+
   await page.getByLabel("Recipe name").fill("Nani's biryani")
   await page.getByRole("button", { name: "Continue" }).click()
   await expect(page.getByText("Step 2 of 6")).toBeVisible()
+  await expect(rail.getByRole("button", { name: /Yield/ })).toContainText("done")
+  await expect(rail.getByRole("button", { name: /Time/ })).not.toContainText("done")
 
-  const rail = page.getByRole("navigation", { name: "Recipe screens" })
   const preview = page.getByRole("complementary", { name: "Preview" })
   await expect(preview).toContainText("Nani's biryani")
 

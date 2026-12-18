@@ -1,56 +1,35 @@
 import type { SQL } from "drizzle-orm"
-import { and, eq, exists, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
+import { and, eq, exists, inArray, isNotNull, or, sql } from "drizzle-orm"
 import type { Context } from "effect"
 
-import type { FacetGroup, FilterState, MemberId, TimeThreshold } from "@recipe-dock/domain"
+import type {
+  FacetGroup,
+  FilterState,
+  MemberId,
+  RecipeFilterScope,
+  TimeThreshold,
+} from "@recipe-dock/domain"
 
 import type { Db } from "../db/db.ts"
 import {
-  groupMember,
-  groupRecipe,
   recipe as table,
   recipeCuisine,
   recipeFoodCategory,
   recipeMealType,
   recipeTag,
 } from "../db/schema.ts"
+import {
+  buildAccessibleCondition,
+  buildScopeCondition,
+  buildVisibleToMemberCondition,
+} from "./recipe-filter-scopes.ts"
+
+export { buildAccessibleCondition, buildScopeCondition, buildVisibleToMemberCondition }
 
 export type DrizzleDb = Context.Service.Shape<typeof Db>
 
 const escapeLike = (input: string): string =>
   input.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_")
-
-/** True when the Recipe's owner is neither suspended nor pending Account Deletion. */
-const ownerNotSuspended = sql`NOT EXISTS (
-  SELECT 1 FROM member_profile mp_susp
-  WHERE mp_susp.member_id = ${table.ownerId}
-    AND (mp_susp.suspended_at IS NOT NULL OR mp_susp.deletion_scheduled_at IS NOT NULL)
-)`
-
-/**
- * Accessible scope: every non-Deleted Recipe the Member owns (Drafts included)
- * plus every Published, non-Deleted, non-Moderator-hidden Recipe from an active
- * owner shared to at least one Group the Member belongs to.
- */
-export const buildAccessibleCondition = (db: DrizzleDb, memberId: MemberId): SQL =>
-  and(
-    isNull(table.deletedAt),
-    or(
-      eq(table.ownerId, memberId),
-      and(
-        eq(table.state, "published"),
-        isNull(table.moderatorHiddenAt),
-        ownerNotSuspended,
-        exists(
-          db
-            .select({ one: sql`1` })
-            .from(groupRecipe)
-            .innerJoin(groupMember, eq(groupMember.groupId, groupRecipe.groupId))
-            .where(and(eq(groupRecipe.recipeId, table.id), eq(groupMember.memberId, memberId))),
-        ),
-      ),
-    ),
-  )!
 
 /**
  * Effective total minutes: `prep + cook` when either is set, falling back to
@@ -141,8 +120,9 @@ export const buildFilterWhere = (
   memberId: MemberId,
   filters: FilterState,
   ignoreGroup?: FacetGroup,
+  scope: RecipeFilterScope = { kind: "accessible" },
 ): SQL => {
-  const conditions: SQL[] = [buildAccessibleCondition(db, memberId)]
+  const conditions: SQL[] = [buildScopeCondition(db, memberId, scope)]
 
   const searchCond = buildSearchCondition(db, filters.search)
   if (searchCond) conditions.push(searchCond)

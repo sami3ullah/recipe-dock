@@ -89,7 +89,7 @@ test("a Member writes a Recipe one question at a time and publishes it", async (
   // The Recipe Overview
   await expect(page.getByRole("heading", { level: 1, name: "Chicken karahi" })).toBeVisible()
   await expect(page.getByText("Friday nights at Nani's.")).toBeVisible()
-  await expect(page.getByText("4 servings")).toBeVisible()
+  await expect(page.getByTestId("yield-stepper-value")).toHaveText("4 servings")
   await expect(page.getByText("45 min", { exact: true })).toBeVisible()
   await expect(page.getByRole("link", { name: "Aisha Khan" })).toBeVisible()
   const ingredients = page.getByRole("list", { name: "Ingredients" })
@@ -98,6 +98,9 @@ test("a Member writes a Recipe one question at a time and publishes it", async (
     "salt to taste",
     /3 tomatoes\s*chopped/,
   ])
+  if (isMobile) {
+    await page.getByRole("tab", { name: /^Method/ }).click()
+  }
   await expect(page.getByRole("list", { name: "Steps" }).getByRole("listitem")).toHaveText([
     /Brown the chicken in hot oil\./,
     /Add the tomatoes and cook them down\./,

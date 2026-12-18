@@ -1,9 +1,11 @@
 import { CheckIcon, Link2Icon } from "@recipe-dock/ui/components/icons"
 import { cn } from "@recipe-dock/ui/lib/utils"
+import type { ReactNode } from "react"
 
 import { editorContentOf, type LinkedRecipe, type Recipe } from "../lib/api.ts"
 import type { YieldScale } from "../lib/recipe-text.ts"
 import { IngredientLabel } from "./ingredient-label.tsx"
+import { RecipeStepsSection } from "./recipe-detail/recipe-steps-section.tsx"
 import { TipNotes } from "./recipe-view.tsx"
 
 type Ingredient = Recipe["ingredients"][number]
@@ -29,14 +31,15 @@ const IngredientRow = ({
   readonly onToggle: ((ingredientId: string) => void) | undefined
   readonly onHowToMake: HowToMake
 }) => {
+  const isChecked = checked === true
   const label = (
     <span className="flex flex-col text-left">
-      <span className={cn(checked === true && "text-muted-foreground line-through")}>
-        <IngredientLabel ingredient={ingredient} scale={scale} />
+      <span className={cn("text-foreground", isChecked && "text-muted-foreground line-through")}>
+        <IngredientLabel ingredient={ingredient} scale={scale} muted={isChecked} />
         {ingredient.optional ? <span className="text-muted-foreground"> (optional)</span> : null}
       </span>
       {ingredient.note === "" ? null : (
-        <small className="text-sm text-muted-foreground">{ingredient.note}</small>
+        <small className="text-sm italic text-muted-foreground">{ingredient.note}</small>
       )}
     </span>
   )
@@ -99,7 +102,7 @@ const IngredientList = ({
   readonly onToggleTick: ((ingredientId: string) => void) | undefined
   readonly onHowToMake: HowToMake
 }) => (
-  <ul aria-label={label} className="flex flex-col divide-y">
+  <ul aria-label={label} className="flex flex-col divide-y divide-border/75">
     {ingredients.map((ingredient) => (
       <IngredientRow
         key={ingredient.id}
@@ -114,11 +117,103 @@ const IngredientList = ({
   </ul>
 )
 
+/** Interactive Ingredients section, composable inside the sticky Heirloom card or mobile tab. */
+export const RecipeIngredientsSection = ({
+  recipe,
+  links,
+  onHowToMake,
+  scale = null,
+  scaledLine = null,
+  ticked,
+  onToggleTick,
+  headingLevel = 2,
+  headerAddon,
+}: {
+  readonly recipe: Recipe
+  readonly links: ReadonlyArray<LinkedRecipe>
+  readonly onHowToMake: HowToMake
+  readonly scale?: YieldScale | null
+  readonly scaledLine?: string | null
+  readonly ticked?: ReadonlySet<string> | undefined
+  readonly onToggleTick?: ((ingredientId: string) => void) | undefined
+  readonly headingLevel?: 2 | 3
+  readonly headerAddon?: ReactNode
+}) => {
+  const Heading = headingLevel === 2 ? "h2" : "h3"
+  const SubHeading = headingLevel === 2 ? "h3" : "h4"
+  const content = editorContentOf(recipe)
+  if (content.ingredients.length === 0) return null
+
+  const loose = content.ingredients.filter(({ sectionId }) => sectionId === null)
+  const readyCount =
+    ticked === undefined ? null : content.ingredients.filter(({ id }) => ticked.has(id)).length
+
+  const list = (label: string, ingredients: ReadonlyArray<Ingredient>) => (
+    <IngredientList
+      label={label}
+      ingredients={ingredients}
+      links={links}
+      scale={scale}
+      ticked={ticked}
+      onToggleTick={onToggleTick}
+      onHowToMake={onHowToMake}
+    />
+  )
+
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <Heading className="font-serif text-2xl">Ingredients</Heading>
+        {readyCount === null ? null : (
+          <span className="text-xs font-medium text-muted-foreground tabular-nums">
+            {readyCount} of {content.ingredients.length} ready
+          </span>
+        )}
+      </div>
+      {headerAddon}
+      {scaledLine === null ? null : (
+        <p data-testid="scaled-for-line" className="text-sm text-muted-foreground">
+          {scaledLine}
+        </p>
+      )}
+      {loose.length === 0 ? null : list("Ingredients", loose)}
+      {content.ingredientSections.map((section) => {
+        const inSection = content.ingredients.filter(({ sectionId }) => sectionId === section.id)
+        return inSection.length === 0 ? null : (
+          <div key={section.id} className="flex flex-col gap-1 pt-2">
+            <SubHeading className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              {section.name}
+            </SubHeading>
+            {list(section.name, inSection)}
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
+/** Recipe-wide Warnings (amber) and Tips callouts. */
+export const RecipeTipsBlock = ({
+  recipe,
+  headingLevel = 2,
+}: {
+  readonly recipe: Recipe
+  readonly headingLevel?: 2 | 3
+}) => {
+  const Heading = headingLevel === 2 ? "h2" : "h3"
+  const content = editorContentOf(recipe)
+  if (!content.tips.some(({ text }) => text.trim() !== "")) return null
+  return (
+    <section className="flex flex-col gap-2.5">
+      <Heading className="font-serif text-2xl">Tips</Heading>
+      <TipNotes tips={content.tips} label="Recipe tips" />
+    </section>
+  )
+}
+
 /**
- * A Recipe's Ingredients (loose ones first, then each Ingredient Section
- * under its heading), Tips and Steps, as the Recipe Overview and the Linked
- * Recipe sheet show them. When `ticked` and `onToggleTick` are given,
- * Ingredients render as an interactive checklist with animated ticks.
+ * Full Recipe body (Ingredients, Tips, Steps) used by the Linked Recipe sheet
+ * and any compact single-column viewer.
  */
 export const RecipeBody = ({
   recipe,
@@ -138,87 +233,19 @@ export const RecipeBody = ({
   readonly ticked?: ReadonlySet<string>
   readonly onToggleTick?: (ingredientId: string) => void
   readonly headingLevel?: 2 | 3
-}) => {
-  const Heading = headingLevel === 2 ? "h2" : "h3"
-  const SubHeading = headingLevel === 2 ? "h3" : "h4"
-  const content = editorContentOf(recipe)
-  const loose = content.ingredients.filter(({ sectionId }) => sectionId === null)
-  const readyCount =
-    ticked === undefined ? null : content.ingredients.filter(({ id }) => ticked.has(id)).length
-
-  const list = (label: string, ingredients: ReadonlyArray<Ingredient>) => (
-    <IngredientList
-      label={label}
-      ingredients={ingredients}
+}) => (
+  <>
+    <RecipeIngredientsSection
+      recipe={recipe}
       links={links}
+      onHowToMake={onHowToMake}
       scale={scale}
+      scaledLine={scaledLine}
       ticked={ticked}
       onToggleTick={onToggleTick}
-      onHowToMake={onHowToMake}
+      headingLevel={headingLevel}
     />
-  )
-  return (
-    <>
-      {content.ingredients.length === 0 ? null : (
-        <section className="flex flex-col gap-2">
-          <div className="flex items-baseline justify-between gap-3">
-            <Heading className="font-serif text-2xl">Ingredients</Heading>
-            {readyCount === null ? null : (
-              <span className="text-sm text-muted-foreground">
-                {readyCount} of {content.ingredients.length} ready
-              </span>
-            )}
-          </div>
-          {scaledLine === null ? null : (
-            <p data-testid="scaled-for-line" className="text-sm text-muted-foreground">
-              {scaledLine}
-            </p>
-          )}
-          {loose.length === 0 ? null : list("Ingredients", loose)}
-          {content.ingredientSections.map((section) => {
-            const inSection = content.ingredients.filter(
-              ({ sectionId }) => sectionId === section.id,
-            )
-            return inSection.length === 0 ? null : (
-              <div key={section.id} className="flex flex-col gap-1 pt-2">
-                <SubHeading className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-                  {section.name}
-                </SubHeading>
-                {list(section.name, inSection)}
-              </div>
-            )
-          })}
-        </section>
-      )}
-
-      {content.tips.some(({ text }) => text.trim() !== "") ? (
-        <section className="flex flex-col gap-2">
-          <Heading className="font-serif text-2xl">Tips</Heading>
-          <TipNotes tips={content.tips} label="Recipe tips" />
-        </section>
-      ) : null}
-
-      {content.steps.length === 0 ? null : (
-        <section className="flex flex-col gap-3">
-          <Heading className="font-serif text-2xl">Steps</Heading>
-          <ol aria-label="Steps" className="flex flex-col gap-4">
-            {content.steps.map((step, i) => (
-              <li key={step.id} className="flex gap-3">
-                <span
-                  aria-hidden="true"
-                  className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
-                >
-                  {i + 1}
-                </span>
-                <div className="flex min-w-0 flex-1 flex-col gap-2">
-                  <p className="font-serif text-lg leading-snug">{step.text}</p>
-                  <TipNotes tips={step.tips} label={`Tips for step ${i + 1}`} />
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-    </>
-  )
-}
+    <RecipeTipsBlock recipe={recipe} headingLevel={headingLevel} />
+    <RecipeStepsSection recipe={recipe} headingLevel={headingLevel} />
+  </>
+)

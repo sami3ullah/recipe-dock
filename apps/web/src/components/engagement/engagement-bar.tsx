@@ -79,10 +79,12 @@ export const EngagementBar = ({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {isOwner ? (
-        data.likeCount === 0 ? (
-          <span className="text-sm text-muted-foreground">No likes yet</span>
-        ) : (
-          <Button variant="ghost" className="h-10 gap-2 px-3" onClick={() => setShowLikers(true)}>
+        data.likeCount === 0 ? null : (
+          <Button
+            variant="ghost"
+            className="h-9 gap-1.5 rounded-full px-3 text-muted-foreground hover:text-foreground"
+            onClick={() => setShowLikers(true)}
+          >
             <ThumbsUpIcon className="size-4" aria-hidden="true" />
             {likesText(data.likeCount)}
           </Button>
@@ -91,7 +93,7 @@ export const EngagementBar = ({
         <Button
           variant="outline"
           className={cn(
-            "h-10 gap-2 px-4",
+            "h-9 gap-1.5 rounded-full px-3.5",
             data.liked && "border-primary text-primary",
             !online && "opacity-50",
           )}
@@ -114,7 +116,7 @@ export const EngagementBar = ({
       <Button
         variant="outline"
         className={cn(
-          "h-10 gap-2 px-4",
+          "h-9 gap-1.5 rounded-full px-3.5",
           data.favorited && "border-primary text-primary",
           !online && "opacity-50",
         )}

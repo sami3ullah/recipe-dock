@@ -166,13 +166,21 @@ const hasExtras = ({ coverPhotoId, mealTypes, cuisines, foodCategories, tags }: 
   foodCategories.length > 0 ||
   tags.length > 0
 
+/** Stages with pre-filled defaults that should only show a tick once visited. */
+const visitRequiredScreens: ReadonlySet<Screen> = new Set<Screen>(["yield", "time"])
+
 /** Whether a question screen is done, for the desktop rail's ticks. */
-export const screenDone = (screen: Screen, content: EditorContent): boolean =>
-  screen === "review"
-    ? false
-    : screen === "photo"
-      ? hasExtras(content)
-      : screenProblem(screen, content) === null
+export const screenDone = (
+  screen: Screen,
+  content: EditorContent,
+  visited?: ReadonlySet<Screen>,
+): boolean => {
+  if (screen === "review") return false
+  if (visited !== undefined && visitRequiredScreens.has(screen) && !visited.has(screen)) {
+    return false
+  }
+  return screen === "photo" ? hasExtras(content) : screenProblem(screen, content) === null
+}
 
 /**
  * Where jumping to `target` stops: the first earlier screen with a problem,

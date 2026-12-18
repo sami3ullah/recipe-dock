@@ -10,6 +10,7 @@ import type {
   MemberAccountState,
   NotificationStore,
   PhotoStore,
+  RecipeFilterScope,
   RecipeStore,
   TeaserCache,
 } from "@recipe-dock/domain"
@@ -26,6 +27,8 @@ import {
   deleteGroup,
   deleteRecipe,
   deleteRecipeForever,
+  GroupId,
+  GroupNotAvailable,
   groupRecipes,
   joinGroup,
   leaveGroup,
@@ -33,6 +36,8 @@ import {
   linksToShare,
   listFilteredRecipes,
   makeAdmin,
+  MemberId,
+  MemberNotFound,
   memberRecipes,
   MemberStore,
   myGroups,
@@ -222,6 +227,25 @@ const parsePositiveInt = (
   return Math.min(parsed, max)
 }
 
+const parseScope = (
+  searchParams: URLSearchParams,
+): Effect.Effect<RecipeFilterScope, GroupNotAvailable | MemberNotFound> => {
+  const scope = searchParams.get("scope")
+  if (scope === "favorites") return Effect.succeed({ kind: "favorites" })
+  if (scope === "public") return Effect.succeed({ kind: "public" })
+  if (scope === "group") {
+    const groupId = searchParams.get("groupId")?.trim()
+    if (!groupId) return Effect.fail(new GroupNotAvailable())
+    return Effect.succeed({ kind: "group", groupId: GroupId.make(groupId) })
+  }
+  if (scope === "member") {
+    const memberId = searchParams.get("memberId")?.trim()
+    if (!memberId) return Effect.fail(new MemberNotFound({ id: MemberId.make("") }))
+    return Effect.succeed({ kind: "member", memberId: MemberId.make(memberId) })
+  }
+  return Effect.succeed({ kind: "accessible" })
+}
+
 const RecipesHandlers = HttpApiBuilder.group(
   Api,
   "recipes",
@@ -237,7 +261,10 @@ const RecipesHandlers = HttpApiBuilder.group(
           const page = parsePositiveInt(searchParams.get("page"), 1, 1000)
           const pageSize = parsePositiveInt(searchParams.get("pageSize"), 24, 100)
           return yield* asMember((member) =>
-            listFilteredRecipes(member, filters, { page, pageSize }),
+            Effect.gen(function* () {
+              const scope = yield* parseScope(searchParams)
+              return yield* listFilteredRecipes(member, filters, { page, pageSize }, scope)
+            }),
           )
         }),
       )

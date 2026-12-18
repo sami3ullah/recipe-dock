@@ -159,8 +159,8 @@ export type RevealOrigin = { readonly x: number; readonly y: number }
 
 let pendingRevealOrigin: RevealOrigin | null = null
 
-/** Records where the user tapped to enter Cook Mode for the circle reveal. */
-export const setCookRevealOrigin = (origin: RevealOrigin): void => {
+/** Records where the user tapped to enter Cook Mode for the circle reveal (null skips animation). */
+export const setCookRevealOrigin = (origin: RevealOrigin | null): void => {
   pendingRevealOrigin = origin
 }
 

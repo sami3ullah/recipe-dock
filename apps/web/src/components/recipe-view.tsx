@@ -85,7 +85,7 @@ const IngredientList = ({
           {ingredient.optional ? <span className="text-muted-foreground"> (optional)</span> : null}
         </span>
         {ingredient.note === "" ? null : (
-          <small className="text-sm text-muted-foreground">{ingredient.note}</small>
+          <small className="text-sm italic text-muted-foreground">{ingredient.note}</small>
         )}
       </li>
     ))}
@@ -169,17 +169,17 @@ export const StepsSection = ({ content }: { readonly content: EditorContent }) =
     <h2 id="steps-heading" className="font-serif text-2xl">
       Steps
     </h2>
-    <ol aria-label="Steps" className="flex flex-col gap-4">
+    <ol aria-label="Steps" className="flex flex-col gap-5">
       {content.steps.map((step, i) => (
-        <li key={step.id} className="flex gap-3">
+        <li key={step.id} className="flex items-start gap-3">
           <span
             aria-hidden="true"
-            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
+            className="w-8 shrink-0 pt-0.5 font-serif text-2xl leading-none text-muted-foreground/75 tabular-nums"
           >
             {i + 1}
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <p className="font-serif text-lg leading-snug">{step.text}</p>
+            <p className="font-serif text-lg leading-relaxed">{step.text}</p>
             <TipNotes tips={step.tips} label={`Tips for step ${i + 1}`} />
           </div>
         </li>
@@ -188,6 +188,31 @@ export const StepsSection = ({ content }: { readonly content: EditorContent }) =
   </section>
 )
 
+/** Curated Meal Types, Cuisines, and Food Categories as subtle chips. */
+export const FacetList = ({
+  mealTypes,
+  cuisines,
+  foodCategories,
+}: {
+  readonly mealTypes: ReadonlyArray<string>
+  readonly cuisines: ReadonlyArray<string>
+  readonly foodCategories: ReadonlyArray<string>
+}) => {
+  const facets = [...cuisines, ...mealTypes, ...foodCategories]
+  return facets.length === 0 ? null : (
+    <ul aria-label="Categories" className="flex flex-wrap gap-1.5">
+      {facets.map((facet) => (
+        <li
+          key={facet}
+          className="rounded-full border border-border/80 bg-sunken/70 px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
+        >
+          {facet}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /** Tags as small chips. */
 export const TagList = ({ tags }: { readonly tags: ReadonlyArray<string> }) =>
   tags.length === 0 ? null : (
@@ -195,9 +220,9 @@ export const TagList = ({ tags }: { readonly tags: ReadonlyArray<string> }) =>
       {tags.map((tag) => (
         <li
           key={tag}
-          className="rounded-full bg-sunken px-2.5 py-0.5 text-sm text-muted-foreground"
+          className="rounded-full bg-sunken/60 px-2.5 py-0.5 text-xs text-muted-foreground"
         >
-          {tag}
+          #{tag}
         </li>
       ))}
     </ul>

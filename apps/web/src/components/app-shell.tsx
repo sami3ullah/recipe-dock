@@ -4,7 +4,6 @@ import {
   CompassIcon,
   HeartIcon,
   PenLineIcon,
-  Trash2Icon,
   UploadIcon,
   UsersIcon,
   WifiOffIcon,
@@ -21,6 +20,7 @@ import { ImportChooserSheet } from "./import-chooser-sheet.tsx"
 import { MemberAvatar } from "./member-avatar.tsx"
 import { MobileAddRecipeFab } from "./mobile-add-recipe-fab.tsx"
 import { NotificationBell, NotificationsProvider } from "./notifications.tsx"
+import { SiteFooter } from "./site-footer.tsx"
 import { showToast, UndoToaster } from "./undo-toast.tsx"
 
 /** The four tabs, in the order the spec gives them. My Recipes is home. */
@@ -31,20 +31,22 @@ const tabs = [
   { to: "/explore", label: "Explore", Icon: CompassIcon },
 ] as const
 
+const isRecipeDetailPath = (pathname: string) => {
+  const normalized = pathname.replace(/\/+$/, "")
+  return /^\/recipes\/[^/]+$/.test(normalized) && normalized !== "/recipes/new"
+}
+
 /** Settings lives behind the Member's avatar. */
-const SettingsLink = ({ withName = false }: { readonly withName?: boolean }) => {
+const SettingsLink = () => {
   const { data: me } = useQuery(meQuery)
   if (me === undefined) return null
   return (
     <Link
       to="/settings"
       aria-label="Settings"
-      className="flex items-center gap-3 rounded-full p-1 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 data-[status=active]:bg-muted"
+      className="flex items-center rounded-full p-0.5 transition-[transform,background-color] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 data-[status=active]:ring-2 data-[status=active]:ring-primary/50"
     >
       <MemberAvatar member={me} size="lg" />
-      {withName ? (
-        <span className="truncate pr-3 text-sm font-medium">{me.displayName}</span>
-      ) : null}
     </Link>
   )
 }
@@ -60,48 +62,42 @@ const OfflinePill = () => {
   )
 }
 
-const WriteRecipeLink = ({ className }: { readonly className?: string }) => {
+const MastheadWriteLink = () => {
   const online = useOnline()
   const baseClass = cn(
-    buttonVariants({ size: "lg" }),
-    "h-11 gap-2 rounded-full px-5 text-base",
+    buttonVariants({ size: "default" }),
+    "h-9 gap-1.5 rounded-full px-4 text-sm font-medium",
     !online && "opacity-50",
-    className,
   )
   if (!online) {
     return (
       <button
         type="button"
+        aria-label="Write a recipe"
         aria-disabled="true"
         className={baseClass}
         onClick={() => showToast(OFFLINE_WRITE_MESSAGE)}
       >
-        <PenLineIcon className="size-5" />
-        Write a recipe
+        <PenLineIcon className="size-4" aria-hidden="true" />
+        Write
       </button>
     )
   }
   return (
-    <Link to="/recipes/new" className={baseClass}>
-      <PenLineIcon className="size-5" />
-      Write a recipe
+    <Link to="/recipes/new" aria-label="Write a recipe" className={baseClass}>
+      <PenLineIcon className="size-4" aria-hidden="true" />
+      Write
     </Link>
   )
 }
 
-const ImportButton = ({
-  className,
-  onClick,
-}: {
-  readonly className?: string
-  readonly onClick: () => void
-}) => {
+const MastheadImportButton = ({ onClick }: { readonly onClick: () => void }) => {
   const online = useOnline()
   return (
     <Button
       type="button"
       variant="outline"
-      size="lg"
+      size="default"
       aria-disabled={!online || undefined}
       onClick={() => {
         if (!online) {
@@ -111,73 +107,69 @@ const ImportButton = ({
         onClick()
       }}
       className={cn(
-        "h-11 gap-2 rounded-full bg-card px-5 text-base",
+        "h-9 gap-1.5 rounded-full bg-card/85 px-3.5 text-sm font-medium",
         !online && "opacity-50",
-        className,
       )}
     >
-      <UploadIcon className="size-5" aria-hidden="true" />
+      <UploadIcon className="size-4" aria-hidden="true" />
       Import
     </Button>
   )
 }
 
 /**
- * The signed-in frame: a sidebar on desktop (md and up), and on phone a top
- * bar with the avatar, four bottom tabs and a single "+ Add recipe" FAB.
- * Pages render inside `children` and start with their own `<h1>`.
+ * Signed-in editorial shell: sticky frosted top masthead on tablet/desktop
+ * (md+) with centered navigation and compact actions; sticky frosted top bar,
+ * frosted bottom tab bar, and "+ Add recipe" FAB on phone (< md).
  */
 export const AppShell = ({ children }: { readonly children: ReactNode }) => {
   const [importOpen, setImportOpen] = useState(false)
   const pathname = useLocation({ select: (location) => location.pathname })
-  const showMobileFab = pathname !== "/import"
+  const isRecipeDetail = isRecipeDetailPath(pathname)
+  const showMobileFab = pathname !== "/import" && !isRecipeDetail
 
   return (
     <NotificationsProvider>
-      <div className="min-h-dvh md:grid md:grid-cols-[248px_minmax(0,1fr)]">
-        <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r bg-card px-4 py-5 md:flex">
-          <div className="flex items-center justify-between gap-2">
-            <Link to="/recipes" className="px-2 py-1" aria-label="Recipe Dock, My Recipes">
+      <div className="flex min-h-dvh flex-col">
+        {/* Desktop & Tablet Editorial Masthead */}
+        <header className="sticky top-0 z-30 hidden border-b border-border/80 bg-background/85 backdrop-blur-md md:block">
+          <div className="mx-auto flex h-[60px] w-full max-w-6xl items-center justify-between gap-4 px-6 lg:px-10">
+            <Link
+              to="/recipes"
+              aria-label="Recipe Dock, My Recipes"
+              className="shrink-0 rounded-md py-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
               <Logo />
             </Link>
-            <div className="flex items-center gap-1">
+
+            <nav aria-label="Main" className="flex h-full items-center">
+              <ul className="flex h-full items-center gap-0.5 lg:gap-2">
+                {tabs.map(({ to, label }) => (
+                  <li key={to} className="h-full">
+                    <Link
+                      to={to}
+                      className="relative flex h-full items-center px-2.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors duration-150 outline-none after:pointer-events-none after:absolute after:inset-x-2 after:bottom-0 after:h-[2px] after:rounded-full after:bg-primary after:opacity-0 after:transition-opacity after:duration-150 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[status=active]:font-semibold data-[status=active]:text-foreground data-[status=active]:after:opacity-100 lg:px-3"
+                    >
+                      {label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <MastheadImportButton onClick={() => setImportOpen(true)} />
+              <MastheadWriteLink />
               <OfflinePill />
               <NotificationBell />
+              <SettingsLink />
             </div>
           </div>
-          <div className="flex flex-col gap-2">
-            <WriteRecipeLink />
-            <ImportButton onClick={() => setImportOpen(true)} />
-          </div>
-          <nav aria-label="Main">
-            <ul className="flex flex-col gap-1">
-              {tabs.map(({ to, label, Icon }) => (
-                <li key={to}>
-                  <Link
-                    to={to}
-                    className="flex h-11 items-center gap-3 rounded-xl px-3 font-medium text-muted-foreground hover:bg-muted hover:text-foreground data-[status=active]:bg-blush data-[status=active]:text-brand-text dark:data-[status=active]:bg-accent"
-                  >
-                    <Icon className="size-5" aria-hidden="true" />
-                    {label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <div className="mt-auto flex flex-col gap-3">
-            <Link
-              to="/recently-deleted"
-              className="flex h-11 items-center gap-3 rounded-xl px-3 font-medium text-muted-foreground hover:bg-muted hover:text-foreground data-[status=active]:bg-blush data-[status=active]:text-brand-text dark:data-[status=active]:bg-accent"
-            >
-              <Trash2Icon className="size-5" aria-hidden="true" />
-              Recently deleted
-            </Link>
-            <SettingsLink withName />
-          </div>
-        </aside>
+        </header>
 
-        <div className="flex min-h-dvh flex-col">
-          <header className="flex items-center justify-between px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-2 md:hidden">
+        {/* Mobile Frosted Top Bar */}
+        <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-md md:hidden">
+          <div className="flex h-14 items-center justify-between px-4">
             <Link to="/recipes" aria-label="Recipe Dock, My Recipes">
               <Logo />
             </Link>
@@ -186,24 +178,30 @@ export const AppShell = ({ children }: { readonly children: ReactNode }) => {
               <NotificationBell />
               <SettingsLink />
             </div>
-          </header>
+          </div>
+        </header>
 
-          <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 pt-4 pb-44 md:max-w-5xl md:px-10 md:pt-10 md:pb-16">
-            {children}
-          </main>
+        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 pt-4 pb-8 md:px-6 md:pt-8 md:pb-12 lg:px-10">
+          {children}
+        </main>
 
-          {showMobileFab ? <MobileAddRecipeFab onSelectImport={() => setImportOpen(true)} /> : null}
+        <SiteFooter
+          className={cn("md:pb-10", isRecipeDetail ? "pb-28" : showMobileFab ? "pb-40" : "pb-24")}
+        />
 
+        {showMobileFab ? <MobileAddRecipeFab onSelectImport={() => setImportOpen(true)} /> : null}
+
+        {!isRecipeDetail ? (
           <nav
             aria-label="Main"
-            className="fixed inset-x-0 bottom-0 z-10 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+            className="fixed inset-x-0 bottom-0 z-20 border-t border-border/80 bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
           >
             <ul className="flex">
               {tabs.map(({ to, label, Icon }) => (
                 <li key={to} className="flex-1">
                   <Link
                     to={to}
-                    className="flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground data-[status=active]:font-bold data-[status=active]:text-brand-text"
+                    className="flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground transition-[transform,color] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 data-[status=active]:font-bold data-[status=active]:text-brand-text"
                   >
                     <Icon className="size-5" aria-hidden="true" />
                     {label}
@@ -212,7 +210,8 @@ export const AppShell = ({ children }: { readonly children: ReactNode }) => {
               ))}
             </ul>
           </nav>
-        </div>
+        ) : null}
+
         <ImportChooserSheet open={importOpen} onClose={() => setImportOpen(false)} />
         <UndoToaster />
       </div>
@@ -221,6 +220,12 @@ export const AppShell = ({ children }: { readonly children: ReactNode }) => {
 }
 
 /** A page's title row. Every signed-in page starts with one. */
-export const PageTitle = ({ children }: { readonly children: ReactNode }) => (
-  <h1 className="font-serif text-3xl md:text-4xl">{children}</h1>
+export const PageTitle = ({
+  children,
+  className,
+}: {
+  readonly children: ReactNode
+  readonly className?: string
+}) => (
+  <h1 className={cn("font-serif text-3xl tracking-tight md:text-4xl", className)}>{children}</h1>
 )

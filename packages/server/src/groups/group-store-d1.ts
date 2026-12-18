@@ -1,11 +1,12 @@
-import { and, asc, count, desc, eq, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
 import type { GroupId, MemberId } from "@recipe-dock/domain"
 import { Group, GroupStore, GroupSummary, Membership } from "@recipe-dock/domain"
 
 import { Db } from "../db/db.ts"
-import { groupMember, groups } from "../db/schema.ts"
+import { groupMember, groupRecipe, groups, recipe } from "../db/schema.ts"
+import { ownerNotSuspended } from "../recipes/recipe-filter-scopes.ts"
 
 const decodeGroup = Schema.decodeUnknownSync(Group)
 const decodeSummary = Schema.decodeUnknownSync(GroupSummary)
@@ -21,6 +22,26 @@ const addMemberSql = `insert into group_member (group_id, member_id, joined_at)
     and (select count(*) from group_member where group_id = ?) < ?
     and (select count(*) from group_member where member_id = ?) < ?
   returning member_id`
+
+const buildGroupCounts = (db: Effect.Success<typeof Db>) => ({
+  memberCount: db
+    .select({ value: count() })
+    .from(groupMember)
+    .where(eq(groupMember.groupId, groups.id)),
+  recipeCount: db
+    .select({ value: count() })
+    .from(groupRecipe)
+    .innerJoin(recipe, eq(recipe.id, groupRecipe.recipeId))
+    .where(
+      and(
+        eq(groupRecipe.groupId, groups.id),
+        isNull(recipe.deletedAt),
+        eq(recipe.state, "published"),
+        isNull(recipe.moderatorHiddenAt),
+        ownerNotSuspended,
+      ),
+    ),
+})
 
 export const GroupStoreD1 = Layer.effect(
   GroupStore,
@@ -40,10 +61,7 @@ export const GroupStoreD1 = Layer.effect(
           ),
         )
 
-    const memberCount = db
-      .select({ value: count() })
-      .from(groupMember)
-      .where(eq(groupMember.groupId, groups.id))
+    const { memberCount, recipeCount } = buildGroupCounts(db)
 
     return GroupStore.of({
       insert: (group, admin) =>
@@ -131,6 +149,7 @@ export const GroupStoreD1 = Layer.effect(
             description: groups.description,
             adminId: groups.adminId,
             memberCount: sql<number>`(${memberCount})`,
+            recipeCount: sql<number>`(${recipeCount})`,
           })
           .from(groupMember)
           .innerJoin(groups, eq(groups.id, groupMember.groupId))

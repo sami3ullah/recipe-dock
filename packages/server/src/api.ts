@@ -149,6 +149,7 @@ export class SystemGroup extends HttpApiGroup.make("system").add(
 ) {}
 
 export const MemberNotFoundError = MemberNotFound.pipe(HttpApiSchema.status(404))
+export const GroupNotAvailableError = GroupNotAvailable.pipe(HttpApiSchema.status(404))
 export const DeleteConfirmationMismatchError = DeleteConfirmationMismatch.pipe(
   HttpApiSchema.status(422),
 )
@@ -207,6 +208,11 @@ export class RecipesGroup extends HttpApiGroup.make("recipes")
   .add(
     HttpApiEndpoint.get("list", "/recipes", {
       query: {
+        scope: Schema.optional(
+          Schema.Literals(["accessible", "favorites", "public", "group", "member"]),
+        ),
+        groupId: Schema.optional(GroupId),
+        memberId: Schema.optional(MemberId),
         q: Schema.optional(Schema.String),
         maxTime: Schema.optional(Schema.String),
         time: Schema.optional(Schema.String),
@@ -218,6 +224,7 @@ export class RecipesGroup extends HttpApiGroup.make("recipes")
         pageSize: Schema.optional(Schema.String),
       },
       success: FilteredRecipesResponseSchema,
+      error: [GroupNotAvailableError, MemberNotFoundError],
     }),
   )
   .add(
@@ -379,7 +386,6 @@ export class PhotosGroup extends HttpApiGroup.make("photos")
   )
   .middleware(Authentication) {}
 
-export const GroupNotAvailableError = GroupNotAvailable.pipe(HttpApiSchema.status(404))
 export const NotGroupAdminError = NotGroupAdmin.pipe(HttpApiSchema.status(403))
 export const GroupLimitReachedError = GroupLimitReached.pipe(HttpApiSchema.status(409))
 export const InviteNotValidError = InviteNotValid.pipe(HttpApiSchema.status(404))

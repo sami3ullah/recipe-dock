@@ -47,6 +47,7 @@ import {
   screens,
 } from "./editor-model.ts"
 import { RecipeMenu } from "../recipe-menu.tsx"
+import { SiteFooter } from "../site-footer.tsx"
 import { clearEditorDraft, loadEditorDraft, saveEditorDraft } from "./draft-storage.ts"
 import { FacetBadges } from "./facet-pickers.tsx"
 import { IngredientsScreen, type LinkTitles } from "./ingredients-screen.tsx"
@@ -154,15 +155,17 @@ const sameGroups = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
 const Rail = ({
   screen,
   content,
+  visited,
   onJump,
 }: {
   readonly screen: Screen
   readonly content: EditorContent
+  readonly visited: ReadonlySet<Screen>
   readonly onJump: (to: Screen) => void
 }) => (
   <nav aria-label="Recipe screens" className="sticky top-20 flex flex-col gap-1 self-start">
     {screens.map((s, i) => {
-      const done = screenDone(s, content)
+      const done = screenDone(s, content, visited)
       return (
         <button
           key={s}
@@ -233,8 +236,18 @@ const Preview = ({
   )
 }
 
-/**
- * The one-question-per-screen Recipe editor: Name, Yield, Time,
+const initialVisitedScreens = (
+  detail: RecipeDetail | null,
+  screen: Screen,
+): ReadonlySet<Screen> => {
+  if (detail?.recipe.state === "published") return new Set<Screen>(screens)
+  if (detail !== null && (detail.recipe.importId ?? null) === null && screen === "review") {
+    return new Set<Screen>(screens)
+  }
+  return new Set<Screen>([screen])
+}
+
+/** The one-question-per-screen Recipe editor: Name, Yield, Time,
  * Ingredients, Steps, Photo and tags, then review. Continue is never greyed
  * out; a problem shows in red under its field only after Continue. The
  * Draft is saved on every Continue, Back, jump and Close, against the
@@ -303,6 +316,12 @@ export const RecipeEditor = ({
     () => detail?.recipe.originalId ?? null,
   )
   const [sideTab, setSideTab] = useState<"original" | "preview">("original")
+  const [visitedScreens, setVisitedScreens] = useState<ReadonlySet<Screen>>(() =>
+    initialVisitedScreens(detail, screen),
+  )
+  if (!visitedScreens.has(screen)) {
+    setVisitedScreens((prev) => (prev.has(screen) ? prev : new Set([...prev, screen])))
+  }
   const { data: myGroups } = useQuery(myGroupsQuery)
   const published = base?.state === "published"
 
@@ -328,6 +347,7 @@ export const RecipeEditor = ({
 
   const go = (to: Screen, id = base?.id, shown: Problem | null = null) => {
     setProblem(shown)
+    setVisitedScreens((prev) => (prev.has(to) ? prev : new Set([...prev, to])))
     if (id === undefined) return
     void navigate({
       to: "/recipes/$recipeId/edit",
@@ -713,7 +733,14 @@ export const RecipeEditor = ({
       </header>
 
       <div className="mx-auto flex w-full flex-1 lg:grid lg:max-w-[1360px] lg:grid-cols-[200px_minmax(0,640px)_minmax(0,1fr)] lg:gap-10 lg:px-8">
-        {desktop ? <Rail screen={screen} content={content} onJump={(to) => void jump(to)} /> : null}
+        {desktop ? (
+          <Rail
+            screen={screen}
+            content={content}
+            visited={visitedScreens}
+            onJump={(to) => void jump(to)}
+          />
+        ) : null}
 
         {/* One column for the form, its composer and its buttons: one left and one right edge. */}
         <div className="mx-auto flex w-full max-w-[640px] flex-col px-5 lg:px-0">
@@ -830,7 +857,7 @@ export const RecipeEditor = ({
           </main>
 
           {checkMode !== null ? null : (
-            <footer className="sticky bottom-0 z-20 bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+            <div className="sticky bottom-0 z-20 bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
               <div className="flex items-center gap-3 py-3">
                 {desktop ||
                 screenBefore(screen) === null ||
@@ -854,7 +881,7 @@ export const RecipeEditor = ({
                   {primaryLabel}
                 </Button>
               </div>
-            </footer>
+            </div>
           )}
         </div>
 
@@ -907,6 +934,7 @@ export const RecipeEditor = ({
           </div>
         ) : null}
       </div>
+      <SiteFooter />
       {toShare === null ? null : (
         <ShareItTooSheet
           links={toShare.links}

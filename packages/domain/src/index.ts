@@ -496,4 +496,5 @@ export {
   UpdateQuickFiltersRequest,
   type FilteredRecipesResponse,
   type QuickFiltersResponse,
+  type RecipeFilterScope,
 } from "./quick-filters.ts"

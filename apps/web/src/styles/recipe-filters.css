@@ -32,17 +32,23 @@ html {
 
 .rf-search-input {
   width: 100%;
-  height: 44px;
+  height: 42px;
   padding: 0 38px 0 40px;
-  border-radius: 14px;
+  border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--card);
   color: var(--foreground);
   font-size: 14px;
   outline: none;
   transition:
-    border-color 150ms ease-out,
-    background-color 150ms ease-out;
+    border-color 150ms var(--ease-out),
+    background-color 150ms var(--ease-out);
+}
+
+@media (pointer: coarse) {
+  .rf-search-input {
+    font-size: 16px;
+  }
 }
 
 .rf-search-input::placeholder {
@@ -71,10 +77,10 @@ html {
 }
 
 .rf-filter-btn {
-  height: 44px;
-  padding: 0 15px;
-  border-radius: 14px;
-  border: 1px solid var(--line-strong);
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
   background: var(--card);
   color: var(--foreground);
   font-size: 13.5px;
@@ -85,6 +91,21 @@ html {
   gap: 8px;
   flex-shrink: 0;
   cursor: pointer;
+  transition:
+    transform 140ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out);
+}
+
+.rf-filter-btn:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .rf-filter-btn:hover {
+    border-color: var(--line-strong);
+  }
 }
 
 .rf-filter-btn[data-open="true"],
@@ -151,6 +172,15 @@ html {
   gap: 6px;
   flex-shrink: 0;
   cursor: pointer;
+  transition:
+    transform 140ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out);
+}
+
+.rf-chip:active {
+  transform: scale(0.97);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -336,6 +366,15 @@ html {
   align-items: center;
   gap: 6px;
   cursor: pointer;
+  transition:
+    transform 140ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out);
+}
+
+.rf-option-pill:active {
+  transform: scale(0.97);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -561,6 +600,13 @@ html {
   justify-content: center;
   gap: 6px;
   cursor: pointer;
+  transition:
+    transform 140ms var(--ease-out),
+    opacity 150ms var(--ease-out);
+}
+
+.rf-btn-primary:active {
+  transform: scale(0.97);
 }
 
 .rf-btn-secondary {
@@ -577,6 +623,14 @@ html {
   justify-content: center;
   gap: 6px;
   cursor: pointer;
+  transition:
+    transform 140ms var(--ease-out),
+    color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out);
+}
+
+.rf-btn-secondary:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .rf-btn-secondary:disabled {
@@ -690,8 +744,20 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .rf-sheet-backdrop,
   .rf-mobile-sheet,
-  .rf-drawer-panel {
+  .rf-drawer-panel,
+  .rf-filter-btn,
+  .rf-chip,
+  .rf-option-pill,
+  .rf-btn-primary,
+  .rf-btn-secondary {
     animation: none;
     transition: none;
+  }
+  .rf-filter-btn:active,
+  .rf-chip:active,
+  .rf-option-pill:active,
+  .rf-btn-primary:active,
+  .rf-btn-secondary:active {
+    transform: none;
   }
 }

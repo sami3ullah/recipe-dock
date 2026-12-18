@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, test } from "@playwright/test"
 
-import { isPhone, signInAsNewMember } from "./support.ts"
+import { signInAsNewMember } from "./support.ts"
 
 /** Creates and publishes a 3-Step Recipe with Tips, Warnings and tagged Ingredients. */
 const createCookableRecipe = async (request: APIRequestContext, title: string) => {
@@ -94,6 +94,7 @@ const createCookableRecipe = async (request: APIRequestContext, title: string) =
 
 test("Cook Mode journey: checklist, tutorial, tap zones, keys, basket, tips and finish", async ({
   page,
+  isMobile,
 }) => {
   await signInAsNewMember(page.request, "Sana Tariq")
   const title = `Karahi ${crypto.randomUUID().slice(0, 8)}`
@@ -107,12 +108,8 @@ test("Cook Mode journey: checklist, tutorial, tap zones, keys, basket, tips and 
   await page.getByRole("checkbox", { name: /red onions/ }).check()
   await expect(page.getByText("1 of 3 ready")).toBeVisible()
 
-  // Start Cook Mode from the phone sticky card or desktop Start button.
-  if (isPhone(page)) {
-    await page.getByRole("button", { name: /Ready to cook\?/ }).click()
-  } else {
-    await page.getByRole("button", { name: "Start cooking" }).click()
-  }
+  // Start Cook Mode from the Cook Bar (mobile) or header CTA (desktop).
+  await page.getByRole("button", { name: "Start cooking" }).click()
 
   const cookRoot = page.getByTestId("cook-mode")
   await expect(cookRoot).toBeVisible()
@@ -144,9 +141,15 @@ test("Cook Mode journey: checklist, tutorial, tap zones, keys, basket, tips and 
   await page.getByRole("button", { name: "Switch to dark Cook Mode" }).click()
   await expect(cookRoot).toHaveAttribute("data-color-scheme", "dark")
 
-  // Tap lower 60% advances to Step 1.
+  // Tap lower 60% advances to Step 1 (desktop also has side nav arrows + "In this Step" rail when ingredients exist).
+  if (!isMobile) {
+    await expect(page.getByTestId("cook-nav-next")).toBeVisible()
+  }
   await page.getByTestId("tap-zone-next").click()
   await expect(page.getByTestId("cook-progress-label")).toHaveText("1 / 3")
+  if (!isMobile) {
+    await expect(page.getByRole("complementary", { name: "In this Step" })).toBeVisible()
+  }
   await expect(page.getByTestId("cook-step-text")).toHaveText(
     "Chop the red onions finely and warm the oil.",
   )
@@ -213,10 +216,13 @@ test("Cook Mode journey: checklist, tutorial, tap zones, keys, basket, tips and 
   await expect(page.getByTestId("cook-progress-label")).toHaveText("2 / 3")
   await expect(page.getByRole("dialog", { name: "Cook Mode tutorial" })).toBeHidden()
 
-  // PageDown -> Step 3 ("Serve" -> plate), tap upper 40% -> Step 2, PageDown -> Step 3, Space -> Finish.
+  // PageDown -> Step 3 ("Serve" -> plate, 0 ingredients -> desktop rail hides), tap upper 40% -> Step 2, PageDown -> Step 3, Space -> Finish.
   await page.keyboard.press("PageDown")
   await expect(page.getByTestId("cook-progress-label")).toHaveText("3 / 3")
   await expect(cookRoot.locator('[data-technique="plate"]')).toBeVisible()
+  if (!isMobile) {
+    await expect(page.getByRole("complementary", { name: "In this Step" })).toHaveCount(0)
+  }
   await page.getByTestId("tap-zone-prev").click()
   await expect(page.getByTestId("cook-progress-label")).toHaveText("2 / 3")
   await page.keyboard.press("PageDown")
@@ -232,9 +238,5 @@ test("Cook Mode journey: checklist, tutorial, tap zones, keys, basket, tips and 
 
   // Back on Overview, progress was reset so it offers a fresh start again.
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible()
-  if (isPhone(page)) {
-    await expect(page.getByRole("button", { name: /Ready to cook\?/ })).toBeVisible()
-  } else {
-    await expect(page.getByRole("button", { name: "Start cooking" })).toBeVisible()
-  }
+  await expect(page.getByRole("button", { name: "Start cooking" })).toBeVisible()
 })

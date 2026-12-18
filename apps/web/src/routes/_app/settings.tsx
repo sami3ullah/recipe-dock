@@ -8,6 +8,7 @@ import {
   FieldLegend,
   FieldSet,
 } from "@recipe-dock/ui/components/field"
+import { Trash2Icon } from "@recipe-dock/ui/components/icons"
 import { Input } from "@recipe-dock/ui/components/input"
 import { NativeSelect, NativeSelectOption } from "@recipe-dock/ui/components/native-select"
 import { RadioGroup, RadioGroupItem } from "@recipe-dock/ui/components/radio-group"
@@ -20,7 +21,13 @@ import { PageTitle } from "../../components/app-shell.tsx"
 import { DataExportCard } from "../../components/data-export-card.tsx"
 import { SettingsInstallRow } from "../../components/install-prompt.tsx"
 import { MemberAvatar } from "../../components/member-avatar.tsx"
-import { api, isRefused, meQuery, moderationStatusQuery } from "../../lib/api.ts"
+import {
+  api,
+  isRefused,
+  meQuery,
+  moderationStatusQuery,
+  recentlyDeletedQuery,
+} from "../../lib/api.ts"
 import { countryOptions, isCountryCode } from "../../lib/countries.ts"
 import { signOut } from "../../lib/sign-out.ts"
 
@@ -187,6 +194,8 @@ const Settings = () => {
   const queryClient = useQueryClient()
   const [signingOut, setSigningOut] = useState(false)
   const { data: modStatus } = useQuery(moderationStatusQuery)
+  const { data: recentlyDeleted } = useQuery(recentlyDeletedQuery)
+  const deletedCount = recentlyDeleted?.recipes.length ?? 0
   return (
     <>
       <PageTitle>Settings</PageTitle>
@@ -211,6 +220,26 @@ const Settings = () => {
       <SettingsInstallRow />
       <Section title="Your data">
         <DataExportCard />
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+          <div className="flex flex-col gap-0.5">
+            <p className="text-sm font-medium">Recently deleted</p>
+            <p className="text-sm text-muted-foreground">
+              Deleted recipes stay recoverable for 30 days before permanent removal.
+            </p>
+          </div>
+          <Link
+            to="/recently-deleted"
+            className={buttonVariants({ variant: "outline", size: "lg" })}
+          >
+            <Trash2Icon className="size-4" aria-hidden="true" />
+            Recently deleted
+            {deletedCount > 0 ? (
+              <span className="rounded-full bg-sunken px-1.5 py-0.5 text-xs tabular-nums">
+                {deletedCount}
+              </span>
+            ) : null}
+          </Link>
+        </div>
       </Section>
       <Section title="About">
         <nav

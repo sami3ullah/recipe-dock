@@ -1,3 +1,4 @@
+import { cn } from "@recipe-dock/ui/lib/utils"
 import { Link } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 
@@ -8,14 +9,16 @@ import type { ReactNode } from "react"
 export const MemberLink = ({
   memberId,
   children,
+  className,
 }: {
   readonly memberId: string
   readonly children: ReactNode
+  readonly className?: string
 }) => (
   <Link
     to="/members/$memberId"
     params={{ memberId }}
-    className="font-medium underline-offset-4 hover:underline"
+    className={cn("font-medium underline-offset-4 hover:underline", className)}
   >
     {children}
   </Link>

@@ -2,11 +2,14 @@
  * Effect Schemas and use cases for structured recipe filtering and per-Member
  * customizable Quick Filters.
  */
-import { Effect } from "effect"
+import { Effect, Option } from "effect"
 import * as Schema from "effect/Schema"
 
+import { viewMemberProfile } from "./account.ts"
+import { Country } from "./country.ts"
+import { GroupNotAvailable, type GroupId } from "./group.ts"
 import type { MemberId } from "./member.ts"
-import { QuickFilterStore, RecipeStore } from "./ports.ts"
+import { GroupStore, QuickFilterStore, RecipeStore } from "./ports.ts"
 import { PhotoId, RecipeId, RecipeState, Tag, TotalTime, Visibility, Yield } from "./recipe.ts"
 import {
   CUISINES,
@@ -62,6 +65,8 @@ export const AvailableFacetOptionsSchema = Schema.Struct({
 export const FilteredRecipeSummary = Schema.Struct({
   id: RecipeId,
   ownerId: Schema.String,
+  authorName: Schema.String,
+  authorCountry: Schema.NullOr(Country),
   title: Schema.String,
   description: Schema.String,
   yield: Schema.NullOr(Yield),
@@ -80,6 +85,13 @@ export const FilteredRecipeSummary = Schema.Struct({
   updatedAt: Schema.Int,
 })
 export type FilteredRecipeSummary = typeof FilteredRecipeSummary.Type
+
+export type RecipeFilterScope =
+  | { readonly kind: "accessible" }
+  | { readonly kind: "favorites" }
+  | { readonly kind: "public" }
+  | { readonly kind: "group"; readonly groupId: GroupId }
+  | { readonly kind: "member"; readonly memberId: MemberId }
 
 export const FilteredRecipesResponseSchema = Schema.Struct({
   items: Schema.Array(FilteredRecipeSummary),
@@ -111,11 +123,21 @@ export const resetMyQuickFilters = Effect.fn("resetMyQuickFilters")(function* (m
   return yield* (yield* QuickFilterStore).reset(member)
 })
 
-/** Lists accessible Recipes (authored + shared) matching structured filters + pagination. */
+/** Lists Recipes in the given scope matching structured filters + pagination. */
 export const listFilteredRecipes = Effect.fn("listFilteredRecipes")(function* (
   member: MemberId,
   filters: FilterState,
   pagination: { readonly page: number; readonly pageSize: number },
+  scope: RecipeFilterScope = { kind: "accessible" },
 ) {
-  return yield* (yield* RecipeStore).listAccessibleFiltered(member, filters, pagination)
+  if (scope.kind === "group") {
+    const groups = yield* GroupStore
+    const group = yield* groups.find(scope.groupId)
+    if (Option.isNone(group)) return yield* new GroupNotAvailable()
+    const members = yield* groups.members(scope.groupId)
+    if (!members.some(({ memberId }) => memberId === member)) return yield* new GroupNotAvailable()
+  } else if (scope.kind === "member") {
+    yield* viewMemberProfile(scope.memberId)
+  }
+  return yield* (yield* RecipeStore).listAccessibleFiltered(member, filters, pagination, scope)
 })

@@ -1,4 +1,4 @@
-import { count, desc, eq } from "drizzle-orm"
+import { count, eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
 import {
@@ -16,6 +16,7 @@ import {
   type FilteredRecipesResponse,
   type FilterState,
   type MemberId,
+  type RecipeFilterScope,
 } from "@recipe-dock/domain"
 
 import {
@@ -28,19 +29,26 @@ import {
   user,
 } from "../db/schema.ts"
 import {
-  buildAccessibleCondition,
   buildFilterWhere,
+  buildScopeCondition,
+  buildVisibleToMemberCondition,
   type DrizzleDb,
 } from "./recipe-filter-conditions.ts"
+import { buildScopeOrderBy } from "./recipe-filter-scopes.ts"
 
 const decodeFilteredSummary = Schema.decodeUnknownSync(FilteredRecipeSummary)
 
 const toStringArray = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []
 
-const loadFacetOptions = (db: DrizzleDb, memberId: MemberId, filters: FilterState) =>
+const loadFacetOptions = (
+  db: DrizzleDb,
+  memberId: MemberId,
+  filters: FilterState,
+  scope: RecipeFilterScope,
+) =>
   Effect.gen(function* () {
-    const accessibleWhere = buildAccessibleCondition(db, memberId)
+    const scopeWhere = buildScopeCondition(db, memberId, scope)
     const [
       timeCandidateRows,
       availMealRows,
@@ -57,33 +65,33 @@ const loadFacetOptions = (db: DrizzleDb, memberId: MemberId, filters: FilterStat
             totalTime: table.totalTimeMinutes,
           })
           .from(table)
-          .where(buildFilterWhere(db, memberId, filters, "time")),
+          .where(buildFilterWhere(db, memberId, filters, "time", scope)),
         db
           .selectDistinct({ value: recipeMealType.mealType })
           .from(recipeMealType)
           .innerJoin(table, eq(recipeMealType.recipeId, table.id))
-          .where(buildFilterWhere(db, memberId, filters, "mealType")),
+          .where(buildFilterWhere(db, memberId, filters, "mealType", scope)),
         db
           .selectDistinct({ value: recipeCuisine.cuisine })
           .from(recipeCuisine)
           .innerJoin(table, eq(recipeCuisine.recipeId, table.id))
-          .where(buildFilterWhere(db, memberId, filters, "cuisine")),
+          .where(buildFilterWhere(db, memberId, filters, "cuisine", scope)),
         db
           .selectDistinct({ value: recipeFoodCategory.foodCategory })
           .from(recipeFoodCategory)
           .innerJoin(table, eq(recipeFoodCategory.recipeId, table.id))
-          .where(buildFilterWhere(db, memberId, filters, "foodCategory")),
+          .where(buildFilterWhere(db, memberId, filters, "foodCategory", scope)),
         db
           .select({ value: recipeTag.tag, cnt: count() })
           .from(recipeTag)
           .innerJoin(table, eq(recipeTag.recipeId, table.id))
-          .where(buildFilterWhere(db, memberId, filters, "tag"))
+          .where(buildFilterWhere(db, memberId, filters, "tag", scope))
           .groupBy(recipeTag.tag),
         db
           .select({ value: recipeTag.tag, cnt: count() })
           .from(recipeTag)
           .innerJoin(table, eq(recipeTag.recipeId, table.id))
-          .where(accessibleWhere)
+          .where(scopeWhere)
           .groupBy(recipeTag.tag),
       ],
       { concurrency: "unbounded" },
@@ -137,17 +145,19 @@ export const listAccessibleFilteredQuery = (
   memberId: MemberId,
   filters: FilterState,
   pagination: { readonly page: number; readonly pageSize: number },
+  scope: RecipeFilterScope = { kind: "accessible" },
 ): Effect.Effect<FilteredRecipesResponse> =>
   Effect.gen(function* () {
     const { page, pageSize } = pagination
     const offset = (page - 1) * pageSize
-    const accessibleWhere = buildAccessibleCondition(db, memberId)
-    const filteredWhere = buildFilterWhere(db, memberId, filters)
+    const scopeWhere = buildScopeCondition(db, memberId, scope)
+    const filteredWhere = buildFilterWhere(db, memberId, filters, undefined, scope)
+    const orderBy = buildScopeOrderBy(memberId, scope)
 
     const [[totalAccessibleRow], [totalRow], pageRows, { availableOptions, accessibleTags }] =
       yield* Effect.all(
         [
-          db.select({ total: count() }).from(table).where(accessibleWhere).pipe(Effect.orDie),
+          db.select({ total: count() }).from(table).where(scopeWhere).pipe(Effect.orDie),
           db.select({ total: count() }).from(table).where(filteredWhere).pipe(Effect.orDie),
           db
             .select({
@@ -155,6 +165,7 @@ export const listAccessibleFilteredQuery = (
               ownerId: table.ownerId,
               ownerName: user.name,
               ownerDisplayName: memberProfile.displayName,
+              ownerCountry: memberProfile.country,
               title: table.title,
               description: table.description,
               yieldCount: table.yieldCount,
@@ -175,19 +186,22 @@ export const listAccessibleFilteredQuery = (
             .innerJoin(user, eq(table.ownerId, user.id))
             .leftJoin(memberProfile, eq(table.ownerId, memberProfile.memberId))
             .where(filteredWhere)
-            .orderBy(desc(table.updatedAt), desc(table.id))
+            .orderBy(...orderBy)
             .limit(pageSize)
             .offset(offset)
             .pipe(Effect.orDie),
-          loadFacetOptions(db, memberId, filters),
+          loadFacetOptions(db, memberId, filters, scope),
         ],
         { concurrency: "unbounded" },
       )
 
-    const items = pageRows.map((row) =>
-      decodeFilteredSummary({
+    const items = pageRows.map((row) => {
+      const authorName = row.ownerDisplayName ?? row.ownerName
+      return decodeFilteredSummary({
         id: row.id,
         ownerId: row.ownerId,
+        authorName,
+        authorCountry: row.ownerCountry,
         title: row.title,
         description: row.description,
         yield:
@@ -205,10 +219,10 @@ export const listAccessibleFilteredQuery = (
         coverPhotoId: row.coverPhotoId,
         state: row.state,
         visibility: row.visibility,
-        sharedBy: row.ownerId === memberId ? null : (row.ownerDisplayName ?? row.ownerName),
+        sharedBy: row.ownerId === memberId ? null : authorName,
         updatedAt: row.updatedAt,
-      }),
-    )
+      })
+    })
 
     const totalAccessible = totalAccessibleRow?.total ?? 0
     const total = totalRow?.total ?? 0
@@ -234,7 +248,7 @@ export const getAccessibleTagSet = (
     .selectDistinct({ tag: recipeTag.tag })
     .from(recipeTag)
     .innerJoin(table, eq(recipeTag.recipeId, table.id))
-    .where(buildAccessibleCondition(db, memberId))
+    .where(buildVisibleToMemberCondition(db, memberId))
     .pipe(
       Effect.orDie,
       Effect.map((rows) => new Set(rows.map((r) => r.tag))),

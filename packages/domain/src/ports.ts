@@ -22,7 +22,11 @@ import type {
   RecipeImport,
 } from "./import.ts"
 import type { Notification, NotificationId, NotificationKind } from "./notification.ts"
-import type { FilteredRecipesResponse, QuickFiltersResponse } from "./quick-filters.ts"
+import type {
+  FilteredRecipesResponse,
+  QuickFiltersResponse,
+  RecipeFilterScope,
+} from "./quick-filters.ts"
 import type { Recipe, RecipeId, RecipePage, RecipeSummary, Sharing, Tag } from "./recipe.ts"
 import type { FilterState, QuickFilterInput } from "./recipe-filters.ts"
 import type { TotalTimeRange } from "./recipe-total-time.ts"
@@ -241,6 +245,7 @@ export class RecipeStore extends Context.Service<
       member: MemberId,
       filters: FilterState,
       pagination: { readonly page: number; readonly pageSize: number },
+      scope?: RecipeFilterScope,
     ) => Effect.Effect<FilteredRecipesResponse>
   }
 >()("recipe-dock/RecipeStore") {}

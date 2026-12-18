@@ -88,8 +88,15 @@ test("a family shares a Recipe through a Group", async ({ page }) => {
   await page.getByRole("button", { name: "Publish to groups" }).click()
   await expect(page.getByRole("heading", { level: 1, name: "Chicken karahi" })).toBeVisible()
 
+  // Bilal sees the Group card on /groups with description, member count, and shared recipe count.
+  await bilal.goto("/groups")
+  const groupCard = bilal.getByRole("link", { name: /Khan family/ })
+  await expect(groupCard).toContainText("Sunday lunches")
+  await expect(groupCard).toContainText("2 members")
+  await expect(groupCard).toContainText("1 recipe")
+  await groupCard.click()
+
   // Bilal finds it on the Group Page and opens it.
-  await bilal.reload()
   const shared = bilal.getByRole("list", { name: "Shared recipes" })
   await shared.getByRole("link", { name: "Chicken karahi" }).click()
   await expect(bilal.getByRole("heading", { level: 1, name: "Chicken karahi" })).toBeVisible()

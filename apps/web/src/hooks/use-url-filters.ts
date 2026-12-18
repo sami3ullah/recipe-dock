@@ -3,6 +3,7 @@ import {
   serializeFiltersToSearchParams,
 } from "@recipe-dock/domain/filter-url"
 import { EMPTY_FILTERS, type FilterState } from "@recipe-dock/domain/recipe-filters"
+import { useRouter } from "@tanstack/react-router"
 import { useCallback, useEffect, useRef, useState } from "react"
 
 function readPageFromSearch(search: string): number {
@@ -20,6 +21,7 @@ function buildUrl(filters: FilterState, page: number): string {
 }
 
 export function useUrlFilters() {
+  const router = useRouter()
   const [filters, setFiltersState] = useState<FilterState>(() =>
     typeof window === "undefined"
       ? EMPTY_FILTERS
@@ -32,15 +34,19 @@ export function useUrlFilters() {
 
   useEffect(() => {
     if (typeof window === "undefined") return undefined
-    const onPopState = () => {
+    const syncFromWindow = () => {
       const nextFilters = parseFiltersFromSearchParams(window.location.search)
       filtersRef.current = nextFilters
       setFiltersState(nextFilters)
       setPageState(readPageFromSearch(window.location.search))
     }
-    window.addEventListener("popstate", onPopState)
-    return () => window.removeEventListener("popstate", onPopState)
-  }, [])
+    window.addEventListener("popstate", syncFromWindow)
+    const unsubscribe = router.subscribe("onResolved", syncFromWindow)
+    return () => {
+      window.removeEventListener("popstate", syncFromWindow)
+      unsubscribe()
+    }
+  }, [router])
 
   const updateFilters = useCallback(
     (

@@ -83,11 +83,11 @@ const CommentForm = ({
     send.mutate()
   }
   return (
-    <form onSubmit={submit} className="flex items-start gap-3">
+    <form onSubmit={submit} className="flex items-start gap-3.5">
       {showAvatar && me !== undefined ? (
         <MemberAvatar member={me} size="default" className="mt-1 shrink-0" />
       ) : null}
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
         <label htmlFor={id} className="sr-only">
           {label}
         </label>
@@ -98,7 +98,7 @@ const CommentForm = ({
           aria-invalid={tooLong}
           readOnly={!online}
           className={cn(
-            "min-h-[84px] rounded-2xl border-border bg-card/80 px-4 py-3 text-sm",
+            "min-h-[96px] rounded-2xl border-border bg-card/80 px-4 py-3.5 text-sm leading-relaxed",
             !online && "opacity-50",
           )}
           onClick={() => {
@@ -106,7 +106,7 @@ const CommentForm = ({
           }}
           onChange={(event) => setText(event.target.value)}
         />
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <span
             className={cn(
               "text-xs tabular-nums",
@@ -174,14 +174,14 @@ const CommentItem = ({
 
   if (comment.deleted || comment.author === null || comment.text === null) {
     return (
-      <div id={`comment-${comment.id}`} className="flex scroll-mt-20 items-start gap-3">
+      <div id={`comment-${comment.id}`} className="flex scroll-mt-20 items-start gap-3.5">
         <span
           aria-hidden="true"
           className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-sunken text-muted-foreground"
         >
           <UserIcon className="size-4" />
         </span>
-        <div className="flex flex-col gap-1 pt-1">
+        <div className="flex flex-col gap-1.5 pt-1">
           <p className="text-sm text-muted-foreground italic">Comment deleted</p>
           {comment.hiddenReason === null ? null : (
             <p className="text-sm text-warning">Hidden by a Moderator: {comment.hiddenReason}</p>
@@ -193,10 +193,10 @@ const CommentItem = ({
   const { author, text } = comment
 
   return (
-    <article id={`comment-${comment.id}`} className="flex scroll-mt-20 items-start gap-3">
+    <article id={`comment-${comment.id}`} className="flex scroll-mt-20 items-start gap-3.5">
       <MemberAvatar member={author} size="default" className="mt-0.5 shrink-0" />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
           <MemberLink memberId={author.id} className="text-sm font-semibold text-foreground">
             {author.displayName}
           </MemberLink>
@@ -206,7 +206,7 @@ const CommentItem = ({
           </span>
         </div>
         {mode === "edit" ? (
-          <div className="pt-1">
+          <div className="pt-1.5">
             <CommentForm
               label="Edit your comment"
               submitLabel="Save"
@@ -223,12 +223,12 @@ const CommentItem = ({
             />
           </div>
         ) : (
-          <div className="text-[15px] leading-relaxed text-foreground/90">
+          <div className="pt-0.5 text-[15px] leading-relaxed text-foreground/90">
             <CommentBody text={text} />
           </div>
         )}
         {mode === "confirmDelete" ? (
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2.5 pt-1.5">
             <span className="text-xs text-muted-foreground">Delete this comment?</span>
             <Button
               variant="destructive"
@@ -249,7 +249,7 @@ const CommentItem = ({
             </Button>
           </div>
         ) : mode === "read" ? (
-          <div className="-ml-2 flex flex-wrap items-center gap-0.5 pt-0.5">
+          <div className="-ml-2 flex flex-wrap items-center gap-1 pt-1">
             {onReply === undefined ? null : (
               <Button
                 variant="ghost"
@@ -320,7 +320,7 @@ const TopLevelComment = ({
   const refresh = useRefreshThread(recipeId)
   const [replying, setReplying] = useState(false)
   return (
-    <li className="flex flex-col gap-3">
+    <li className="flex flex-col gap-4">
       <CommentItem
         recipeId={recipeId}
         comment={comment}
@@ -328,9 +328,9 @@ const TopLevelComment = ({
         {...(comment.deleted ? {} : { onReply: () => setReplying(true) })}
       />
       {comment.replies.length === 0 && !replying ? null : (
-        <div className="ml-4 flex flex-col gap-3 border-l border-border/80 pl-5">
+        <div className="ml-4 flex flex-col gap-4 border-l border-border/80 pl-6">
           {comment.replies.length === 0 ? null : (
-            <ul aria-label="Replies" className="flex flex-col gap-3.5">
+            <ul aria-label="Replies" className="flex flex-col gap-5">
               {comment.replies.map((reply) => (
                 <li key={reply.id}>
                   <CommentItem recipeId={recipeId} comment={reply} onReport={onReport} />
@@ -375,9 +375,9 @@ export const Comments = ({ recipeId }: { readonly recipeId: string }) => {
   return (
     <section
       aria-labelledby="comments-heading"
-      className="flex flex-col gap-5 border-t border-border/80 pt-6"
+      className="mt-2 flex flex-col gap-7 border-t border-border/80 pt-8 pb-4"
     >
-      <div className="flex items-baseline gap-2">
+      <div className="flex items-baseline gap-2.5">
         <h2 id="comments-heading" className="font-serif text-2xl">
           Comments
         </h2>
@@ -389,7 +389,7 @@ export const Comments = ({ recipeId }: { readonly recipeId: string }) => {
         <p className="text-muted-foreground">The comments didn&apos;t load. Please try again.</p>
       ) : null}
       {data === undefined || data.length === 0 ? null : (
-        <ul aria-label="Comments" className="flex flex-col gap-5">
+        <ul aria-label="Comments" className="flex flex-col gap-7">
           {data.map((comment) => (
             <TopLevelComment
               key={comment.id}
@@ -403,15 +403,20 @@ export const Comments = ({ recipeId }: { readonly recipeId: string }) => {
       {data?.length === 0 ? (
         <p className="text-sm text-muted-foreground">No comments yet. Say what you thought.</p>
       ) : null}
-      <CommentForm
-        label="Add a comment"
-        submitLabel="Post"
-        showAvatar
-        onSubmit={async (text) => {
-          await api.engagement.comment({ params: { recipeId }, payload: { text, parentId: null } })
-          await refresh()
-        }}
-      />
+      <div className="pt-2">
+        <CommentForm
+          label="Add a comment"
+          submitLabel="Post"
+          showAvatar
+          onSubmit={async (text) => {
+            await api.engagement.comment({
+              params: { recipeId },
+              payload: { text, parentId: null },
+            })
+            await refresh()
+          }}
+        />
+      </div>
       <ReportSheet target={reportTarget} onClose={() => setReportTarget(null)} />
     </section>
   )

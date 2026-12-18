@@ -15,6 +15,7 @@ import type { MouseEvent } from "react"
 import type { Recipe } from "../../lib/api.ts"
 import { OFFLINE_WRITE_MESSAGE, useOnline } from "../../lib/online.ts"
 import { remainingMsOf, type ActiveTimer } from "../../lib/timer-state.ts"
+import { EngagementBar } from "../engagement/engagement-bar.tsx"
 import { showToast } from "../undo-toast.tsx"
 
 /** Active timer pill displayed on Recipe Overview while timers are running or paused. */
@@ -53,26 +54,18 @@ export const OverviewTimerPill = ({
   </button>
 )
 
-/** Primary cook actions (desktop/tablet) plus Edit, Copy share link, and Report. */
-export const RecipeActionRow = ({
+/** Quiet top-bar utility links: Edit, Copy share link, and Report. */
+export const RecipeUtilityActions = ({
   recipe,
   isOwner,
-  canCook,
-  resumeStep,
-  showCookActions,
   copiedLink,
   onCopyShareLink,
-  onStartCookMode,
   onReport,
 }: {
   readonly recipe: Recipe
   readonly isOwner: boolean
-  readonly canCook: boolean
-  readonly resumeStep: number
-  readonly showCookActions: boolean
   readonly copiedLink: boolean
   readonly onCopyShareLink: () => void
-  readonly onStartCookMode: (event: MouseEvent<HTMLElement>, restart?: boolean) => void
   readonly onReport: () => void
 }) => {
   const online = useOnline()
@@ -84,9 +77,91 @@ export const RecipeActionRow = ({
     recipe.moderatorHiddenAt === null
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {showCookActions && canCook ? (
-        <>
+    <div className="flex flex-wrap items-center gap-1">
+      {isOwner ? (
+        online ? (
+          <Link
+            to="/recipes/$recipeId/edit"
+            params={{ recipeId: recipe.id }}
+            search={{ screen: recipe.state === "draft" ? "review" : "name" }}
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "sm" }),
+              "h-8 gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <PenLineIcon className="size-3.5" aria-hidden="true" />
+            {editLabel}
+          </Link>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-disabled="true"
+            className="h-8 gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground opacity-50"
+            onClick={() => showToast(OFFLINE_WRITE_MESSAGE)}
+          >
+            <PenLineIcon className="size-3.5" aria-hidden="true" />
+            {editLabel}
+          </Button>
+        )
+      ) : null}
+
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="h-8 gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground hover:text-foreground"
+        onClick={onCopyShareLink}
+      >
+        <Link2Icon className="size-3.5" aria-hidden="true" />
+        {copiedLink ? "Link copied" : "Copy share link"}
+      </Button>
+
+      {canReport ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-disabled={!online || undefined}
+          className={cn(
+            "h-8 gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground hover:text-foreground",
+            !online && "opacity-50",
+          )}
+          onClick={() => (online ? onReport() : showToast(OFFLINE_WRITE_MESSAGE))}
+        >
+          <FlagIcon className="size-3.5" aria-hidden="true" />
+          Report
+        </Button>
+      ) : null}
+    </div>
+  )
+}
+
+/** Single calm Heirloom action bar: primary Cook CTA + optional Start over + Like/Favorite. */
+export const RecipePrimaryActions = ({
+  recipe,
+  isOwner,
+  canCook,
+  resumeStep,
+  showCookActions,
+  onStartCookMode,
+}: {
+  readonly recipe: Recipe
+  readonly isOwner: boolean
+  readonly canCook: boolean
+  readonly resumeStep: number
+  readonly showCookActions: boolean
+  readonly onStartCookMode: (event: MouseEvent<HTMLElement>, restart?: boolean) => void
+}) => {
+  const hasCook = showCookActions && canCook
+  const hasEngagement = recipe.state === "published"
+  if (!hasCook && !hasEngagement) return null
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      {hasCook ? (
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             size="lg"
@@ -99,71 +174,19 @@ export const RecipeActionRow = ({
           {resumeStep > 0 ? (
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="lg"
               onClick={(e) => onStartCookMode(e, true)}
-              className="h-10 gap-1.5 rounded-full px-4"
+              className="h-10 gap-1.5 rounded-full px-3 text-muted-foreground hover:text-foreground"
             >
               <RotateCcwIcon className="size-4" aria-hidden="true" />
               Start over
             </Button>
           ) : null}
-        </>
+        </div>
       ) : null}
-      {isOwner ? (
-        online ? (
-          <Link
-            to="/recipes/$recipeId/edit"
-            params={{ recipeId: recipe.id }}
-            search={{ screen: recipe.state === "draft" ? "review" : "name" }}
-            className={cn(
-              buttonVariants({ variant: "outline", size: "lg" }),
-              "h-10 gap-2 rounded-full px-4",
-            )}
-          >
-            <PenLineIcon className="size-4" aria-hidden="true" />
-            {editLabel}
-          </Link>
-        ) : (
-          <Button
-            type="button"
-            variant="outline"
-            size="lg"
-            aria-disabled="true"
-            className="h-10 gap-2 rounded-full px-4 opacity-50"
-            onClick={() => showToast(OFFLINE_WRITE_MESSAGE)}
-          >
-            <PenLineIcon className="size-4" aria-hidden="true" />
-            {editLabel}
-          </Button>
-        )
-      ) : null}
-      <Button
-        type="button"
-        variant="outline"
-        size="lg"
-        className="h-10 gap-2 rounded-full px-4"
-        onClick={onCopyShareLink}
-      >
-        <Link2Icon className="size-4" aria-hidden="true" />
-        {copiedLink ? "Link copied" : "Copy share link"}
-      </Button>
-      {canReport ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="lg"
-          aria-disabled={!online || undefined}
-          className={cn(
-            "h-10 gap-2 rounded-full px-3 text-muted-foreground",
-            !online && "opacity-50",
-          )}
-          onClick={() => (online ? onReport() : showToast(OFFLINE_WRITE_MESSAGE))}
-        >
-          <FlagIcon className="size-4" aria-hidden="true" />
-          Report
-        </Button>
-      ) : null}
+
+      {hasEngagement ? <EngagementBar recipeId={recipe.id} isOwner={isOwner} /> : null}
     </div>
   )
 }

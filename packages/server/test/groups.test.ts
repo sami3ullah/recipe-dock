@@ -145,6 +145,7 @@ describe("Joining through the invite link", () => {
         description: "Sunday lunches",
         adminId: aisha,
         memberCount: 2,
+        recipeCount: 0,
       },
     ])
   })

@@ -204,7 +204,7 @@ export const FacetList = ({
       {facets.map((facet) => (
         <li
           key={facet}
-          className="rounded-full border bg-sunken px-2.5 py-0.5 text-sm font-medium text-foreground/80"
+          className="rounded-full border border-border/80 bg-sunken/70 px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
         >
           {facet}
         </li>
@@ -220,9 +220,9 @@ export const TagList = ({ tags }: { readonly tags: ReadonlyArray<string> }) =>
       {tags.map((tag) => (
         <li
           key={tag}
-          className="rounded-full bg-sunken px-2.5 py-0.5 text-sm text-muted-foreground"
+          className="rounded-full bg-sunken/60 px-2.5 py-0.5 text-xs text-muted-foreground"
         >
-          {tag}
+          #{tag}
         </li>
       ))}
     </ul>

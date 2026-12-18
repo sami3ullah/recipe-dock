@@ -80,7 +80,7 @@ html {
   height: 42px;
   padding: 0 16px;
   border-radius: 999px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--border);
   background: var(--card);
   color: var(--foreground);
   font-size: 13.5px;
@@ -104,7 +104,7 @@ html {
 
 @media (hover: hover) and (pointer: fine) {
   .rf-filter-btn:hover {
-    border-color: var(--foreground);
+    border-color: var(--line-strong);
   }
 }
 

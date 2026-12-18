@@ -1,10 +1,19 @@
+import { env } from "cloudflare:workers"
 import { describe, expect, it } from "vitest"
 
 import type { FilteredRecipesResponse } from "@recipe-dock/domain"
 
 import { createGroup, joined } from "./groups.ts"
 import { setup } from "./harness.ts"
-import { createDraft, publish, publishableRecipe } from "./recipes.ts"
+import { createDraft, json, publish, publishableRecipe } from "./recipes.ts"
+
+const makeModeratorInDb = async (memberId: string) => {
+  await env.DB.prepare(
+    "insert into member_profile (member_id, is_moderator) values (?, 1) on conflict(member_id) do update set is_moderator = 1",
+  )
+    .bind(memberId)
+    .run()
+}
 
 describe("GET /api/recipes?scope=... (scoped structured filters)", () => {
   it("filters favorites, public feed, group, and member scopes with access checks", async () => {
@@ -128,5 +137,66 @@ describe("GET /api/recipes?scope=... (scoped structured filters)", () => {
       as: alice,
     })
     expect(missingMemberRes.status).toBe(404)
+  })
+
+  it("rejects missing or whitespace groupId/memberId instead of falling back to accessible", async () => {
+    const api = setup()
+    const alice = await api.signUpWithGoogle({ name: "Alice" })
+    await createDraft(api, alice, publishableRecipe({ title: "Alice Secret Draft" }))
+
+    const responses = await Promise.all(
+      [
+        "/api/recipes?scope=group",
+        "/api/recipes?scope=group&groupId=%20%20",
+        "/api/recipes?scope=member",
+        "/api/recipes?scope=member&memberId=%20",
+      ].map((url) => api.call(url, { as: alice })),
+    )
+    for (const res of responses) {
+      expect(res.status).toBe(404)
+    }
+  })
+
+  it("returns 404 on scope=member when the member is suspended or pending Account Deletion", async () => {
+    const api = setup()
+    const viewer = await api.signUpWithGoogle({ name: "Viewer" })
+    const suspended = await api.signUpWithGoogle({ name: "Suspended" })
+    const deleting = await api.signUpWithGoogle({ name: "Deleting" })
+    const mod = await api.signUpWithGoogle({ name: "Moderator" })
+    await makeModeratorInDb(mod)
+
+    const pub1 = await createDraft(api, suspended, publishableRecipe({ title: "Suspended Dish" }))
+    expect((await publish(api, suspended, pub1, "public")).status).toBe(200)
+    expect(
+      (
+        await api.call(`/api/moderation/members/${suspended}/suspend`, {
+          as: mod,
+          method: "POST",
+          ...json({ reason: "Abuse" }),
+        })
+      ).status,
+    ).toBe(200)
+
+    const suspendedRes = await api.call(`/api/recipes?scope=member&memberId=${suspended}`, {
+      as: viewer,
+    })
+    expect(suspendedRes.status).toBe(404)
+
+    const pub2 = await createDraft(api, deleting, publishableRecipe({ title: "Deleting Dish" }))
+    expect((await publish(api, deleting, pub2, "public")).status).toBe(200)
+    expect(
+      (
+        await api.call("/api/me/delete-account", {
+          as: deleting,
+          method: "POST",
+          ...json({ confirmation: "delete" }),
+        })
+      ).status,
+    ).toBe(200)
+
+    const deletingRes = await api.call(`/api/recipes?scope=member&memberId=${deleting}`, {
+      as: viewer,
+    })
+    expect(deletingRes.status).toBe(404)
   })
 })

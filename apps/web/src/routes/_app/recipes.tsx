@@ -87,6 +87,7 @@ const MyRecipes = () => {
           totalPages={data.totalPages}
           hasActiveFilters={controller.hasAnyActive}
           hasImportCards={importCards.length > 0}
+          showSharedBy
           onClearAll={controller.handleClearAll}
           onPageChange={controller.setPage}
         />

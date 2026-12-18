@@ -31,8 +31,10 @@ const tabs = [
   { to: "/explore", label: "Explore", Icon: CompassIcon },
 ] as const
 
-const isRecipeDetailPath = (pathname: string) =>
-  /^\/recipes\/[^/]+$/.test(pathname) && pathname !== "/recipes/new"
+const isRecipeDetailPath = (pathname: string) => {
+  const normalized = pathname.replace(/\/+$/, "")
+  return /^\/recipes\/[^/]+$/.test(normalized) && normalized !== "/recipes/new"
+}
 
 /** Settings lives behind the Member's avatar. */
 const SettingsLink = () => {

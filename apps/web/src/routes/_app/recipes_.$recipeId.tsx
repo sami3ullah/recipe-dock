@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { TimerDoneOverlay } from "../../components/cook-mode/timer-done.tsx"
 import { TimerSheet } from "../../components/cook-mode/timer-sheet.tsx"
@@ -23,17 +23,43 @@ import { toggleIngredientTick } from "../../lib/cook-state.ts"
 import { useOnline } from "../../lib/online.ts"
 import { useDesktop } from "../../lib/use-desktop.ts"
 
+const useCopyShareLink = (recipeId: string) => {
+  const [copiedLink, setCopiedLink] = useState(false)
+  const timerRef = useRef<number | null>(null)
+
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current)
+    },
+    [],
+  )
+
+  const copyShareLink = () => {
+    const url = `${window.location.origin}/recipes/${recipeId}`
+    void navigator.clipboard
+      .writeText(url)
+      .then(() => {
+        setCopiedLink(true)
+        if (timerRef.current !== null) window.clearTimeout(timerRef.current)
+        timerRef.current = window.setTimeout(() => setCopiedLink(false), 2500)
+        return true
+      })
+      .catch(() => setCopiedLink(false))
+  }
+
+  return { copiedLink, copyShareLink }
+}
+
 /**
  * Heirloom Recipe Detail: asymmetric 60/40 countertop split on tablet/desktop
  * with a sticky capped-photo Ingredients card, full-bleed photo + WAI-ARIA
  * Ingredients/Method tabs + sticky Cook Bar on mobile, and Enter to start.
  */
-const RecipeOverview = () => {
-  const { recipeId } = Route.useParams()
+const RecipeOverviewContent = ({ recipeId }: { readonly recipeId: string }) => {
   const online = useOnline()
   const isDesktop = useDesktop()
   const { data, error, isPending } = useQuery(recipeQuery(recipeId))
-  const [copiedLink, setCopiedLink] = useState(false)
+  const { copiedLink, copyShareLink } = useCopyShareLink(recipeId)
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null)
   const [timerSheetOpen, setTimerSheetOpen] = useState(false)
 
@@ -46,13 +72,6 @@ const RecipeOverview = () => {
   const { recipe, author, suggestedVisibility, linkedRecipes } = data
   const content = editorContentOf(recipe)
   const isOwner = suggestedVisibility !== null
-  const handleCopyShareLink = () => {
-    const url = `${window.location.origin}/recipes/${recipe.id}`
-    void navigator.clipboard.writeText(url).then(
-      () => setCopiedLink(true),
-      () => setCopiedLink(false),
-    )
-  }
 
   const headerProps = {
     recipe,
@@ -62,7 +81,7 @@ const RecipeOverview = () => {
     resumeStep: overview.resumeStep,
     stepsCount: overview.stepsCount,
     copiedLink,
-    onCopyShareLink: handleCopyShareLink,
+    onCopyShareLink: copyShareLink,
     onStartCookMode: overview.startCookMode,
     onReport: () =>
       setReportTarget({
@@ -152,6 +171,11 @@ const RecipeOverview = () => {
       <ReportSheet target={reportTarget} onClose={() => setReportTarget(null)} />
     </article>
   )
+}
+
+const RecipeOverview = () => {
+  const { recipeId } = Route.useParams()
+  return <RecipeOverviewContent key={recipeId} recipeId={recipeId} />
 }
 
 export const Route = createFileRoute("/_app/recipes_/$recipeId")({

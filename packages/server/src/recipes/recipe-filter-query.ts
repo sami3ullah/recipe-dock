@@ -29,9 +29,9 @@ import {
   user,
 } from "../db/schema.ts"
 import {
-  buildAccessibleCondition,
   buildFilterWhere,
   buildScopeCondition,
+  buildVisibleToMemberCondition,
   type DrizzleDb,
 } from "./recipe-filter-conditions.ts"
 import { buildScopeOrderBy } from "./recipe-filter-scopes.ts"
@@ -248,7 +248,7 @@ export const getAccessibleTagSet = (
     .selectDistinct({ tag: recipeTag.tag })
     .from(recipeTag)
     .innerJoin(table, eq(recipeTag.recipeId, table.id))
-    .where(buildAccessibleCondition(db, memberId))
+    .where(buildVisibleToMemberCondition(db, memberId))
     .pipe(
       Effect.orDie,
       Effect.map((rows) => new Set(rows.map((r) => r.tag))),

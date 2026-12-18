@@ -45,6 +45,7 @@ const Favorites = () => {
           page={data.page}
           totalPages={data.totalPages}
           hasActiveFilters={controller.hasAnyActive}
+          showSharedBy
           onClearAll={controller.handleClearAll}
           onPageChange={controller.setPage}
           listLabel="Favorites"

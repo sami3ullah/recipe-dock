@@ -5,10 +5,11 @@
 import { Effect, Option } from "effect"
 import * as Schema from "effect/Schema"
 
+import { viewMemberProfile } from "./account.ts"
 import { Country } from "./country.ts"
 import { GroupNotAvailable, type GroupId } from "./group.ts"
 import type { MemberId } from "./member.ts"
-import { GroupStore, MemberStore, QuickFilterStore, RecipeStore } from "./ports.ts"
+import { GroupStore, QuickFilterStore, RecipeStore } from "./ports.ts"
 import { PhotoId, RecipeId, RecipeState, Tag, TotalTime, Visibility, Yield } from "./recipe.ts"
 import {
   CUISINES,
@@ -136,7 +137,7 @@ export const listFilteredRecipes = Effect.fn("listFilteredRecipes")(function* (
     const members = yield* groups.members(scope.groupId)
     if (!members.some(({ memberId }) => memberId === member)) return yield* new GroupNotAvailable()
   } else if (scope.kind === "member") {
-    yield* (yield* MemberStore).profile(scope.memberId)
+    yield* viewMemberProfile(scope.memberId)
   }
   return yield* (yield* RecipeStore).listAccessibleFiltered(member, filters, pagination, scope)
 })

@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@recipe-dock/
 import { cn } from "@recipe-dock/ui/lib/utils"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 
 import {
   api,
@@ -236,8 +236,18 @@ const Preview = ({
   )
 }
 
-/**
- * The one-question-per-screen Recipe editor: Name, Yield, Time,
+const initialVisitedScreens = (
+  detail: RecipeDetail | null,
+  screen: Screen,
+): ReadonlySet<Screen> => {
+  if (detail?.recipe.state === "published") return new Set<Screen>(screens)
+  if (detail !== null && (detail.recipe.importId ?? null) === null && screen === "review") {
+    return new Set<Screen>(screens)
+  }
+  return new Set<Screen>([screen])
+}
+
+/** The one-question-per-screen Recipe editor: Name, Yield, Time,
  * Ingredients, Steps, Photo and tags, then review. Continue is never greyed
  * out; a problem shows in red under its field only after Continue. The
  * Draft is saved on every Continue, Back, jump and Close, against the
@@ -306,13 +316,12 @@ export const RecipeEditor = ({
     () => detail?.recipe.originalId ?? null,
   )
   const [sideTab, setSideTab] = useState<"original" | "preview">("original")
-  const [visitedScreens, setVisitedScreens] = useState<ReadonlySet<Screen>>(
-    () => new Set<Screen>(detail?.recipe.state === "published" ? screens : [screen]),
+  const [visitedScreens, setVisitedScreens] = useState<ReadonlySet<Screen>>(() =>
+    initialVisitedScreens(detail, screen),
   )
-  const effectiveVisited = useMemo(
-    () => (visitedScreens.has(screen) ? visitedScreens : new Set([...visitedScreens, screen])),
-    [visitedScreens, screen],
-  )
+  if (!visitedScreens.has(screen)) {
+    setVisitedScreens((prev) => (prev.has(screen) ? prev : new Set([...prev, screen])))
+  }
   const { data: myGroups } = useQuery(myGroupsQuery)
   const published = base?.state === "published"
 
@@ -728,7 +737,7 @@ export const RecipeEditor = ({
           <Rail
             screen={screen}
             content={content}
-            visited={effectiveVisited}
+            visited={visitedScreens}
             onJump={(to) => void jump(to)}
           />
         ) : null}

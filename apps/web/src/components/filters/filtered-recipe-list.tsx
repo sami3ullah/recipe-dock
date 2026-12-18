@@ -19,6 +19,7 @@ export function FilteredRecipeList({
   emptyTechnique = "pan",
   emptyTitle = "Your notebook is empty.",
   emptyBody = "Start with a dish someone taught you.",
+  showSharedBy = false,
   renderRow,
 }: {
   readonly recipes: ReadonlyArray<FilteredRecipeSummary>
@@ -33,6 +34,7 @@ export function FilteredRecipeList({
   readonly emptyTechnique?: Technique
   readonly emptyTitle?: string
   readonly emptyBody?: ReactNode
+  readonly showSharedBy?: boolean
   readonly renderRow?: (recipe: FilteredRecipeSummary) => ReactNode
 }) {
   if (recipes.length === 0) {
@@ -61,7 +63,11 @@ export function FilteredRecipeList({
       <ul aria-label={listLabel} className={listClassName}>
         {recipes.map((recipe) => (
           <li key={recipe.id} className="min-w-0">
-            {renderRow ? renderRow(recipe) : <EditorialRecipeCard recipe={recipe} showVisibility />}
+            {renderRow ? (
+              renderRow(recipe)
+            ) : (
+              <EditorialRecipeCard recipe={recipe} showVisibility showSharedBy={showSharedBy} />
+            )}
           </li>
         ))}
       </ul>

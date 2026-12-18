@@ -99,6 +99,15 @@ export const buildScopeCondition = (
   return buildAccessibleCondition(db, memberId)
 }
 
+/**
+ * Every Recipe visible to `memberId` across all filterable scopes: own
+ * non-Deleted Recipes (Drafts included) plus Published, non-Deleted,
+ * non-Moderator-hidden Recipes from active owners that are Public or shared
+ * to a Group `memberId` belongs to.
+ */
+export const buildVisibleToMemberCondition = (db: DrizzleDb, memberId: MemberId): SQL =>
+  or(buildAccessibleCondition(db, memberId), buildScopeCondition(db, memberId, { kind: "public" }))!
+
 export const buildScopeOrderBy = (memberId: MemberId, scope: RecipeFilterScope): SQL[] => {
   if (scope.kind === "public") {
     return [desc(table.firstPublicAt), desc(table.id)]

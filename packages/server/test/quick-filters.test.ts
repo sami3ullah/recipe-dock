@@ -3,7 +3,14 @@ import { describe, expect, it } from "vitest"
 import { DEFAULT_QUICK_FILTERS, type QuickFiltersResponse } from "@recipe-dock/domain"
 
 import { setup } from "./harness.ts"
-import { createDraft, json, newRecipe } from "./recipes.ts"
+import {
+  createDraft,
+  createPublished,
+  json,
+  newRecipe,
+  publish,
+  publishableRecipe,
+} from "./recipes.ts"
 
 describe("Quick Filters API (/api/quick-filters)", () => {
   it("requires authentication", async () => {
@@ -121,5 +128,45 @@ describe("Quick Filters API (/api/quick-filters)", () => {
       await api.call("/api/quick-filters", { as: alice })
     ).json<QuickFiltersResponse>()
     expect(afterBody.items.map((c) => c.id)).toEqual(["cuisine:Pakistani"])
+  })
+
+  it("retains pinned Tags from visible Public recipes and prunes private or deleted ones", async () => {
+    const api = setup()
+    const alice = await api.signUpWithGoogle({ name: "Alice" })
+    const bob = await api.signUpWithGoogle({ name: "Bob" })
+
+    const bobPublic = await createPublished(
+      api,
+      bob,
+      "public",
+      publishableRecipe({ title: "Street Tacos", tags: ["street-food"] }),
+    )
+    await createPublished(
+      api,
+      bob,
+      "private",
+      publishableRecipe({ title: "Secret Stew", tags: ["secret-only"] }),
+    )
+
+    const putRes = await api.call("/api/quick-filters", {
+      as: alice,
+      method: "PUT",
+      ...json({
+        items: [
+          { group: "tag", value: "street-food" },
+          { group: "tag", value: "secret-only" },
+        ],
+      }),
+    })
+    expect(putRes.status).toBe(200)
+    const savedBody = await putRes.json<QuickFiltersResponse>()
+    expect(savedBody.items.map((c) => c.id)).toEqual(["tag:street-food"])
+
+    // Once Bob makes the public recipe private, Alice's pinned tag auto-cleans
+    expect((await publish(api, bob, bobPublic, "private")).status).toBe(200)
+    const afterPrivate = await (
+      await api.call("/api/quick-filters", { as: alice })
+    ).json<QuickFiltersResponse>()
+    expect(afterPrivate.items).toEqual([])
   })
 })

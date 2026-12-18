@@ -33,9 +33,13 @@ export const MobileRecipeTabs = ({
   readonly ingredientsPanel: ReactNode
   readonly methodPanel: ReactNode
 }) => {
-  const [activeTab, setActiveTab] = useState<TabId>("ingredients")
+  const [activeTab, setActiveTab] = useState<TabId>(() =>
+    ingredientsCount === 0 && stepsCount > 0 ? "method" : "ingredients",
+  )
   const ingredientsRef = useRef<HTMLButtonElement>(null)
   const methodRef = useRef<HTMLButtonElement>(null)
+
+  if (ingredientsCount === 0 && stepsCount === 0) return null
 
   const focusTab = (tab: TabId) => {
     setActiveTab(tab)
@@ -105,7 +109,11 @@ export const MobileRecipeTabs = ({
         hidden={activeTab !== "ingredients"}
         className="flex flex-col gap-6"
       >
-        {ingredientsPanel}
+        {ingredientsCount > 0 ? (
+          ingredientsPanel
+        ) : (
+          <p className="text-sm text-muted-foreground">No ingredients added yet.</p>
+        )}
       </div>
 
       <div
@@ -115,7 +123,11 @@ export const MobileRecipeTabs = ({
         hidden={activeTab !== "method"}
         className="flex flex-col gap-6"
       >
-        {methodPanel}
+        {stepsCount > 0 ? (
+          methodPanel
+        ) : (
+          <p className="text-sm text-muted-foreground">No steps added yet.</p>
+        )}
       </div>
     </div>
   )

@@ -1,4 +1,5 @@
 import { ShieldAlertIcon } from "@recipe-dock/ui/components/icons"
+import { cn } from "@recipe-dock/ui/lib/utils"
 import type { ComponentProps } from "react"
 
 import { legal } from "../../lib/legal.ts"
@@ -45,31 +46,45 @@ export const DesktopIngredientsCard = ({
   readonly coverPhotoId: string | null
   readonly scaledCount: number | null
   readonly ingredientsProps: ComponentProps<typeof RecipeIngredientsSection>
-}) => (
-  <aside className="sticky top-[84px] overflow-hidden rounded-2xl border border-border bg-card">
-    <CoverPhoto
-      recipeId={recipe.id}
-      photoId={coverPhotoId}
-      copy="large"
-      alt="Cover photo"
-      className="aspect-[16/10] max-h-48 w-full overflow-hidden border-b border-border/70 object-cover lg:max-h-60"
-    />
-    <div className="flex max-h-[calc(100dvh-18rem)] flex-col gap-3 overflow-y-auto overscroll-contain p-5">
-      <RecipeIngredientsSection
-        {...ingredientsProps}
-        headerAddon={
-          recipe.yield === null ? null : (
-            <YieldStepper
-              baseYield={recipe.yield}
-              scaledCount={scaledCount}
-              onChange={(next) => setScaledYield(recipe.id, next)}
-            />
-          )
-        }
+}) => {
+  const hasIngredients = recipe.ingredients.length > 0
+  const yieldStepper =
+    recipe.yield === null ? null : (
+      <YieldStepper
+        baseYield={recipe.yield}
+        scaledCount={scaledCount}
+        onChange={(next) => setScaledYield(recipe.id, next)}
       />
-    </div>
-  </aside>
-)
+    )
+  const hasBody = hasIngredients || yieldStepper !== null
+
+  return (
+    <aside className="sticky top-[84px] overflow-hidden rounded-2xl border border-border bg-card">
+      <CoverPhoto
+        recipeId={recipe.id}
+        photoId={coverPhotoId}
+        copy="large"
+        alt="Cover photo"
+        className={cn(
+          "aspect-[16/10] max-h-48 w-full overflow-hidden object-cover lg:max-h-60",
+          hasBody && "border-b border-border/70",
+        )}
+      />
+      {hasBody ? (
+        <div className="flex max-h-[calc(100dvh-18rem)] flex-col gap-3 overflow-y-auto overscroll-contain p-5">
+          {hasIngredients ? (
+            <RecipeIngredientsSection {...ingredientsProps} headerAddon={yieldStepper} />
+          ) : (
+            <>
+              {yieldStepper}
+              <p className="text-sm text-muted-foreground">No ingredients added yet.</p>
+            </>
+          )}
+        </div>
+      ) : null}
+    </aside>
+  )
+}
 
 /** Quiet hairline-separated categories & tags strip below Steps. */
 export const RecipeMetadataStrip = ({

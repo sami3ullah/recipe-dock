@@ -40,12 +40,14 @@ const VisibilityIcon = ({
 export function EditorialRecipeCard({
   recipe,
   showVisibility = false,
+  showSharedBy = false,
   showAuthor = false,
   showAuthorCountry = false,
   action,
 }: {
   readonly recipe: FilteredRecipeSummary
   readonly showVisibility?: boolean
+  readonly showSharedBy?: boolean
   readonly showAuthor?: boolean
   readonly showAuthorCountry?: boolean
   readonly action?: ReactNode
@@ -56,7 +58,7 @@ export function EditorialRecipeCard({
   const timeLabel = formatMinutesLabel(recipe)
   const kickerParts = [
     recipe.cuisines[0] ?? null,
-    recipe.sharedBy ? `Shared by ${recipe.sharedBy}` : null,
+    showSharedBy && recipe.sharedBy ? `Shared by ${recipe.sharedBy}` : null,
   ].filter((part): part is string => part !== null && part !== "")
   const kicker = kickerParts.join(" · ")
 

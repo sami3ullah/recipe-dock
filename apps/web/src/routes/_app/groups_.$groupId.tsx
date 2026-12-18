@@ -189,6 +189,7 @@ const GroupRecipes = ({
     onSuccess: async () => {
       setRemoving(null)
       await queryClient.invalidateQueries({ queryKey: ["groups", "recipes", groupId] })
+      void queryClient.invalidateQueries({ queryKey: ["groups", "mine"] })
       void queryClient.invalidateQueries({ queryKey: ["recipes"] })
     },
   })
@@ -506,8 +507,7 @@ const GroupActions = ({
 }
 
 /** A Group Page: details, invite link, shared Recipes and members. Never indexed. */
-const GroupPage = () => {
-  const { groupId } = Route.useParams()
+const GroupPageContent = ({ groupId }: { readonly groupId: string }) => {
   const queryClient = useQueryClient()
   const { data: me } = useQuery(meQuery)
   const { data: group, error, isPending } = useQuery(groupQuery(groupId))
@@ -548,6 +548,11 @@ const GroupPage = () => {
       <GroupActions group={group} isAdmin={isAdmin} onChanged={show} />
     </>
   )
+}
+
+const GroupPage = () => {
+  const { groupId } = Route.useParams()
+  return <GroupPageContent key={groupId} groupId={groupId} />
 }
 
 export const Route = createFileRoute("/_app/groups_/$groupId")({

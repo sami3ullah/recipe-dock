@@ -18,9 +18,13 @@ import {
   recipeMealType,
   recipeTag,
 } from "../db/schema.ts"
-import { buildAccessibleCondition, buildScopeCondition } from "./recipe-filter-scopes.ts"
+import {
+  buildAccessibleCondition,
+  buildScopeCondition,
+  buildVisibleToMemberCondition,
+} from "./recipe-filter-scopes.ts"
 
-export { buildAccessibleCondition, buildScopeCondition }
+export { buildAccessibleCondition, buildScopeCondition, buildVisibleToMemberCondition }
 
 export type DrizzleDb = Context.Service.Shape<typeof Db>
 

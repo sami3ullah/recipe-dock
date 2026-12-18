@@ -15,8 +15,7 @@ import { countryName } from "../../lib/countries.ts"
  * country, and the Member's Recipes the viewer can see. Signed-in only and
  * never indexed, like everything under the app shell.
  */
-const MemberProfile = () => {
-  const { memberId } = Route.useParams()
+const MemberProfileContent = ({ memberId }: { readonly memberId: string }) => {
   const controller = useRecipeFilters()
   const { data: member, error, isPending } = useQuery(memberProfileQuery(memberId))
   const recipesQuery = useQuery({
@@ -79,6 +78,11 @@ const MemberProfile = () => {
       ) : null}
     </>
   )
+}
+
+const MemberProfile = () => {
+  const { memberId } = Route.useParams()
+  return <MemberProfileContent key={memberId} memberId={memberId} />
 }
 
 export const Route = createFileRoute("/_app/members/$memberId")({

@@ -106,4 +106,11 @@ test("Editorial recipe cards and Heirloom recipe detail interactions across desk
   await step1.click()
   await expect(step1).toHaveAttribute("aria-pressed", "false")
   await expect(step2Item).not.toHaveClass(/opacity-35/)
+
+  // Pressing Enter on Recipe Detail launches Cook Mode with zero reveal animation.
+  await step1.blur()
+  await page.keyboard.press("Enter")
+  const cookMode = page.getByTestId("cook-mode")
+  await expect(cookMode).toBeVisible()
+  await expect(cookMode).not.toHaveClass(/rd-cook-reveal/)
 })

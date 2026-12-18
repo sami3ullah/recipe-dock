@@ -33,7 +33,7 @@ export const OverviewTimerPill = ({
     type="button"
     data-testid="overview-timer-pill"
     onClick={onOpen}
-    className="flex items-center gap-2 self-start rounded-full bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground shadow-xs transition-[transform,opacity] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] hover:opacity-95 focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97]"
+    className="flex items-center gap-2 self-start rounded-full bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground shadow-xs transition-[transform,opacity] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] hover:opacity-95 focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
   >
     <span
       aria-hidden="true"

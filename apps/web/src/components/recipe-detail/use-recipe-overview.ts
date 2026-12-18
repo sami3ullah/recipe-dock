@@ -80,10 +80,10 @@ export const useRecipeOverview = ({
     (event?: MouseEvent<HTMLElement>, restart = false) => {
       if (!canCook) return
       if (restart) setCookStep(recipeId, 0)
-      if (event !== undefined) {
+      if (event !== undefined && event.detail > 0) {
         setCookRevealOrigin({ x: event.clientX, y: event.clientY })
-      } else if (typeof window !== "undefined") {
-        setCookRevealOrigin({ x: window.innerWidth / 2, y: window.innerHeight / 2 })
+      } else {
+        setCookRevealOrigin(null)
       }
       void navigate({ to: "/recipes/$recipeId/cook", params: { recipeId } })
     },

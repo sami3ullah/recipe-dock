@@ -44,19 +44,14 @@ export const RecipeStepsSection = ({
               {i + 1}
             </span>
           )
-          const body = (
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <p className="font-serif text-lg leading-relaxed text-foreground">{step.text}</p>
-              <TipNotes tips={step.tips} label={`Tips for step ${i + 1}`} />
-            </div>
-          )
+          const hasTips = step.tips.some(({ text }) => text.trim() !== "")
 
           return (
             <li
               key={step.id}
               data-focused={isFocused ? "true" : undefined}
               className={cn(
-                "py-3.5 transition-opacity duration-200 ease-out first:pt-1 motion-reduce:transition-none",
+                "flex flex-col gap-2 py-3.5 transition-opacity duration-200 ease-out first:pt-1 motion-reduce:transition-none",
                 isDimmed && "opacity-35",
               )}
             >
@@ -68,14 +63,23 @@ export const RecipeStepsSection = ({
                   className="-mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-xl px-2 py-1 text-left transition-colors duration-150 outline-none hover:bg-sunken/60 focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   {numeral}
-                  {body}
+                  <span className="min-w-0 flex-1 font-serif text-lg leading-relaxed text-foreground">
+                    {step.text}
+                  </span>
                 </button>
               ) : (
                 <div className="flex items-start gap-3">
                   {numeral}
-                  {body}
+                  <p className="min-w-0 flex-1 font-serif text-lg leading-relaxed text-foreground">
+                    {step.text}
+                  </p>
                 </div>
               )}
+              {hasTips ? (
+                <div className="pl-11">
+                  <TipNotes tips={step.tips} label={`Tips for step ${i + 1}`} />
+                </div>
+              ) : null}
             </li>
           )
         })}

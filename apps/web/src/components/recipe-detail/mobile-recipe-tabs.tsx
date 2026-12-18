@@ -11,7 +11,7 @@ const tabOrder: ReadonlyArray<TabId> = ["ingredients", "method"]
 
 const tabClass = (selected: boolean) =>
   cn(
-    "flex h-9 items-center justify-center rounded-full px-3 text-sm font-medium transition-[transform,background-color,color,box-shadow] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100",
+    "flex h-9 items-center justify-center rounded-full px-3 text-sm font-medium transition-[transform,background-color,color] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100",
     selected
       ? "bg-card font-semibold text-foreground shadow-xs"
       : "text-muted-foreground hover:text-foreground",
@@ -61,7 +61,7 @@ export const MobileRecipeTabs = ({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="sticky top-[calc(env(safe-area-inset-top)+3.35rem)] z-20 -mx-4 border-y border-border/80 bg-background/90 px-4 py-2 backdrop-blur-md">
+      <div className="sticky top-[calc(env(safe-area-inset-top)+3.5rem)] z-20 -mx-4 border-y border-border/80 bg-background/90 px-4 py-2 backdrop-blur-md">
         <div
           role="tablist"
           aria-label="Recipe sections"

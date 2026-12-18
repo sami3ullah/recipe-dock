@@ -381,7 +381,10 @@ export const CookMode = ({
       data-color-scheme={cookTheme}
       data-testid="cook-mode"
       style={revealStyle}
-      className="rd-cook-reveal fixed inset-0 flex flex-col overflow-hidden bg-background pb-[env(safe-area-inset-bottom,0px)] text-foreground select-none"
+      className={cn(
+        revealOrigin !== null && "rd-cook-reveal",
+        "fixed inset-0 flex flex-col overflow-hidden bg-background pb-[env(safe-area-inset-bottom,0px)] text-foreground select-none",
+      )}
     >
       {/* Top bar: close, thin progress line, "N / total", light/dark toggle, basket */}
       <header className="relative z-30 flex min-h-14 shrink-0 items-center gap-3 border-b border-border/60 px-3 pt-[env(safe-area-inset-top,0px)] sm:px-5">

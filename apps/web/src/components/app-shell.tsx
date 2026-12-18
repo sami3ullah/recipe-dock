@@ -42,7 +42,7 @@ const SettingsLink = () => {
     <Link
       to="/settings"
       aria-label="Settings"
-      className="flex items-center rounded-full p-0.5 transition-[transform,background-color] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] data-[status=active]:ring-2 data-[status=active]:ring-primary/50"
+      className="flex items-center rounded-full p-0.5 transition-[transform,background-color] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 data-[status=active]:ring-2 data-[status=active]:ring-primary/50"
     >
       <MemberAvatar member={me} size="lg" />
     </Link>
@@ -166,14 +166,16 @@ export const AppShell = ({ children }: { readonly children: ReactNode }) => {
         </header>
 
         {/* Mobile Frosted Top Bar */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border/70 bg-background/85 px-4 pt-[max(env(safe-area-inset-top),0.625rem)] pb-2.5 backdrop-blur-md md:hidden">
-          <Link to="/recipes" aria-label="Recipe Dock, My Recipes">
-            <Logo />
-          </Link>
-          <div className="flex items-center gap-2">
-            <OfflinePill />
-            <NotificationBell />
-            <SettingsLink />
+        <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-md md:hidden">
+          <div className="flex h-14 items-center justify-between px-4">
+            <Link to="/recipes" aria-label="Recipe Dock, My Recipes">
+              <Logo />
+            </Link>
+            <div className="flex items-center gap-2">
+              <OfflinePill />
+              <NotificationBell />
+              <SettingsLink />
+            </div>
           </div>
         </header>
 
@@ -212,7 +214,7 @@ export const AppShell = ({ children }: { readonly children: ReactNode }) => {
                 <li key={to} className="flex-1">
                   <Link
                     to={to}
-                    className="flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground transition-[transform,color] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] data-[status=active]:font-bold data-[status=active]:text-brand-text"
+                    className="flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground transition-[transform,color] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 data-[status=active]:font-bold data-[status=active]:text-brand-text"
                   >
                     <Icon className="size-5" aria-hidden="true" />
                     {label}

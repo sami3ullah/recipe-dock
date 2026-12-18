@@ -74,7 +74,7 @@ export const MobileAddRecipeFab = ({ onSelectImport }: { readonly onSelectImport
           <button
             type="button"
             onClick={handleImport}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-[transform,background-color] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]"
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-[transform,background-color] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
           >
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blush text-brand-text dark:bg-accent">
               <UploadIcon className="size-4" aria-hidden="true" />
@@ -90,7 +90,7 @@ export const MobileAddRecipeFab = ({ onSelectImport }: { readonly onSelectImport
           <button
             type="button"
             onClick={handleWrite}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-[transform,background-color] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]"
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-[transform,background-color] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
           >
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
               <PenLineIcon className="size-4" aria-hidden="true" />

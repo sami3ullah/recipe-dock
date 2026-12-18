@@ -7,16 +7,13 @@ import { TimerDoneOverlay } from "../../components/cook-mode/timer-done.tsx"
 import { TimerSheet } from "../../components/cook-mode/timer-sheet.tsx"
 import { Comments } from "../../components/engagement/comments.tsx"
 import { useLinkedRecipeSheet } from "../../components/linked-recipe-sheet.tsx"
-import {
-  RecipeIngredientsSection,
-  RecipeStepsSection,
-  RecipeTipsBlock,
-} from "../../components/recipe-body.tsx"
+import { RecipeIngredientsSection, RecipeTipsBlock } from "../../components/recipe-body.tsx"
 import {
   MobileCookBar,
   MobileRecipeTabs,
 } from "../../components/recipe-detail/mobile-recipe-tabs.tsx"
 import { RecipeDetailHeader } from "../../components/recipe-detail/recipe-detail-header.tsx"
+import { RecipeStepsSection } from "../../components/recipe-detail/recipe-steps-section.tsx"
 import { useRecipeOverview } from "../../components/recipe-detail/use-recipe-overview.ts"
 import { RecipeNotLoaded } from "../../components/recipe-not-available.tsx"
 import { CoverPhoto } from "../../components/recipe-view.tsx"

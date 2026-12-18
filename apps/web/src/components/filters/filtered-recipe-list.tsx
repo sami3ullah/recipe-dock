@@ -4,9 +4,7 @@ import type { ReactNode } from "react"
 
 import type { FilteredRecipeSummary } from "../../lib/api.ts"
 import { EmptyState } from "../empty-state.tsx"
-import { EditorialRecipeCard, formatMinutesLabel } from "./editorial-recipe-card.tsx"
-
-export { EditorialRecipeCard, formatMinutesLabel }
+import { EditorialRecipeCard } from "./editorial-recipe-card.tsx"
 
 export function FilteredRecipeList({
   recipes,

@@ -8,8 +8,6 @@ import { IngredientLabel } from "./ingredient-label.tsx"
 import { RecipeStepsSection } from "./recipe-detail/recipe-steps-section.tsx"
 import { TipNotes } from "./recipe-view.tsx"
 
-export { RecipeStepsSection }
-
 type Ingredient = Recipe["ingredients"][number]
 
 /** Opens a linked Ingredient's Linked Recipe. */

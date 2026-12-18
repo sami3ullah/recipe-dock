@@ -967,8 +967,8 @@ export const RecipeStoreD1 = Layer.effect(
           )
       },
 
-      listAccessibleFiltered: (memberId, filters, pagination) =>
-        listAccessibleFilteredQuery(db, memberId, filters, pagination),
+      listAccessibleFiltered: (memberId, filters, pagination, scope) =>
+        listAccessibleFilteredQuery(db, memberId, filters, pagination, scope),
     })
   }),
 )

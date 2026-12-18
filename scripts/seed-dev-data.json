@@ -1,0 +1,329 @@
+{
+  "aisha": [
+    {
+      "title": "Nani's Chicken Karahi",
+      "description": "Blistered tomatoes, ginger juliennes, and freshly cracked black pepper in a hot wok.",
+      "yield": { "count": 4, "noun": "servings" },
+      "totalTime": 45,
+      "prepMinutes": 15,
+      "cookMinutes": 30,
+      "mealTypes": ["Dinner"],
+      "cuisines": ["Pakistani"],
+      "foodCategories": ["Main Course"],
+      "tags": ["family-favorite", "spicy", "weeknight"],
+      "visibility": "public",
+      "ingredients": [
+        { "name": "bone-in chicken", "quantity": 800, "unit": "g" },
+        { "name": "ripe tomatoes", "quantity": 4, "note": "halved" },
+        { "name": "fresh ginger", "quantity": 2, "unit": "tbsp", "note": "julienned" },
+        { "name": "green chilies", "quantity": 3, "note": "slit" }
+      ],
+      "steps": [
+        "Sear the chicken over high heat in oil with garlic until lightly golden, about 8 minutes.",
+        "Add halved tomatoes, cover for 6 minutes, peel skins, and mash into a thick masala.",
+        "Toss in crushed black pepper, cumin, ginger, and green chilies; cook 10 minutes until oil separates."
+      ]
+    },
+    {
+      "title": "15-Minute Cacio e Pepe",
+      "description": "Glossy pecorino and toasted black pepper emulsion clinging to al dente tonnarelli.",
+      "yield": { "count": 2, "noun": "servings" },
+      "totalTime": 15,
+      "prepMinutes": 5,
+      "cookMinutes": 10,
+      "mealTypes": ["Lunch", "Dinner"],
+      "cuisines": ["Italian"],
+      "foodCategories": ["Pasta"],
+      "tags": ["quick", "weeknight", "vegetarian"],
+      "visibility": "public",
+      "ingredients": [
+        { "name": "spaghetti or tonnarelli", "quantity": 200, "unit": "g" },
+        { "name": "Pecorino Romano", "quantity": 80, "unit": "g", "note": "finely grated" },
+        { "name": "black peppercorns", "quantity": 1.5, "unit": "tsp", "note": "coarsely cracked" }
+      ],
+      "steps": [
+        "Boil pasta in lightly salted water until 2 minutes shy of al dente; reserve 1 cup pasta water.",
+        "Toast black pepper in a wide skillet for 1 minute, add a ladle of pasta water, and toss in pasta.",
+        "Off the heat, stir in pecorino with splashes of pasta water until glossy."
+      ]
+    },
+    {
+      "title": "Cardamom Masala Chai",
+      "description": "Strong Assam tea simmered with crushed green cardamom, ginger, and whole milk.",
+      "yield": { "count": 2, "noun": "cups" },
+      "totalTime": 15,
+      "prepMinutes": 3,
+      "cookMinutes": 10,
+      "mealTypes": ["Breakfast", "Evening Snacks", "Drinks"],
+      "cuisines": ["Pakistani"],
+      "foodCategories": ["Side Dishes"],
+      "tags": ["cozy", "quick", "morning"],
+      "visibility": "public",
+      "ingredients": [
+        { "name": "water", "quantity": 1, "unit": "cup" },
+        { "name": "whole milk", "quantity": 1, "unit": "cup" },
+        { "name": "loose black tea", "quantity": 2, "unit": "tsp" },
+        { "name": "green cardamom pods", "quantity": 4, "note": "crushed" }
+      ],
+      "steps": [
+        "Simmer water with crushed cardamom and ginger for 3 minutes.",
+        "Add tea leaves and boil 2 minutes, then pour in milk and bring to a gentle rise.",
+        "Strain into warm mugs and sweeten to taste."
+      ]
+    },
+    {
+      "title": "Sunday Sindhi Biryani",
+      "description": "Layered fragrant basmati rice, spiced lamb, golden potatoes, and dried plums.",
+      "yield": { "count": 6, "noun": "servings" },
+      "totalTime": 120,
+      "prepMinutes": 35,
+      "cookMinutes": 75,
+      "mealTypes": ["Dinner"],
+      "cuisines": ["Pakistani"],
+      "foodCategories": ["Rice Dishes", "Main Course"],
+      "tags": ["festive", "family-favorite", "weekend"],
+      "visibility": "group",
+      "groups": ["Family Table"],
+      "ingredients": [
+        { "name": "aged basmati rice", "quantity": 500, "unit": "g", "note": "soaked 30 min" },
+        { "name": "lamb shoulder", "quantity": 750, "unit": "g", "note": "cubed" },
+        { "name": "yukon gold potatoes", "quantity": 3, "note": "halved" },
+        { "name": "yogurt", "quantity": 1, "unit": "cup" }
+      ],
+      "steps": [
+        "Brown sliced onions, sear lamb with whole spices, and simmer with yogurt until tender.",
+        "Parboil soaked basmati rice with bay leaf and salt until 70% cooked.",
+        "Layer rice over the masala with mint and saffron milk; steam on low heat for 25 minutes."
+      ]
+    },
+    {
+      "title": "Flaky Lachha Paratha",
+      "description": "Crisp multi-layered whole-wheat flatbread brushed with ghee.",
+      "yield": { "count": 4, "noun": "parathas" },
+      "totalTime": 30,
+      "prepMinutes": 15,
+      "cookMinutes": 15,
+      "mealTypes": ["Breakfast", "Dinner"],
+      "cuisines": ["Pakistani"],
+      "foodCategories": ["Breads & Parathas"],
+      "tags": ["breakfast", "family-favorite"],
+      "visibility": "group",
+      "groups": ["Family Table", "Weekend Bakers"],
+      "ingredients": [
+        { "name": "whole wheat atta flour", "quantity": 2, "unit": "cup" },
+        { "name": "ghee", "quantity": 3, "unit": "tbsp" },
+        { "name": "warm water", "quantity": 0.75, "unit": "cup" }
+      ],
+      "steps": [
+        "Knead flour, salt, and water into a soft dough and rest 15 minutes.",
+        "Roll thin, brush with ghee, pleat into a fan, coil into a spiral, and roll again.",
+        "Cook on a hot tawa with ghee until crisp and golden on both sides."
+      ]
+    },
+    {
+      "title": "Midnight Garlic Chili Noodles",
+      "description": "Chewy noodles tossed in sizzling chili-garlic oil, dark soy, and scallions.",
+      "yield": { "count": 2, "noun": "bowls" },
+      "totalTime": 15,
+      "prepMinutes": 5,
+      "cookMinutes": 8,
+      "mealTypes": ["Lunch", "Evening Snacks"],
+      "cuisines": ["Chinese", "Fusion"],
+      "foodCategories": ["Snacks & Fast Food"],
+      "tags": ["quick", "spicy", "late-night"],
+      "visibility": "private",
+      "ingredients": [
+        { "name": "wheat noodles", "quantity": 200, "unit": "g" },
+        { "name": "garlic", "quantity": 4, "note": "finely minced" },
+        { "name": "chili flakes", "quantity": 1, "unit": "tbsp" },
+        { "name": "soy sauce", "quantity": 2, "unit": "tbsp" }
+      ],
+      "steps": [
+        "Boil noodles until tender and drain well.",
+        "Pour smoking-hot neutral oil over garlic, chili flakes, and scallions in a heatproof bowl.",
+        "Stir in soy sauce and vinegar, then toss with hot noodles."
+      ]
+    },
+    {
+      "title": "Saffron Pistachio Kulfi (Draft)",
+      "description": "Slow-reduced milk popsicles scented with saffron and crushed green pistachios.",
+      "yield": { "count": 6, "noun": "pops" },
+      "totalTime": 60,
+      "mealTypes": ["Desserts"],
+      "cuisines": ["Pakistani"],
+      "foodCategories": ["Cakes & Bakery"],
+      "tags": ["festive", "make-ahead"],
+      "visibility": null,
+      "ingredients": [
+        { "name": "whole milk", "quantity": 1, "unit": "l" },
+        { "name": "pistachios", "quantity": 0.5, "unit": "cup", "note": "finely chopped" },
+        { "name": "saffron strands", "quantity": 1, "unit": "pinch" }
+      ],
+      "steps": ["Simmer milk gently until reduced by half, stirring often."]
+    }
+  ],
+  "bilal": [
+    {
+      "title": "Turkish Red Lentil Soup (Mercimek)",
+      "description": "Velvety red lentil soup finished with browned butter, Aleppo pepper, and lemon.",
+      "yield": { "count": 4, "noun": "bowls" },
+      "totalTime": 30,
+      "prepMinutes": 10,
+      "cookMinutes": 20,
+      "mealTypes": ["Lunch", "Dinner"],
+      "cuisines": ["Turkish", "Middle Eastern"],
+      "foodCategories": ["Soups"],
+      "tags": ["weeknight", "vegetarian", "comfort-food"],
+      "visibility": "public",
+      "ingredients": [
+        { "name": "red lentils", "quantity": 1, "unit": "cup", "note": "rinsed" },
+        { "name": "yellow onion", "quantity": 1, "note": "chopped" },
+        { "name": "carrot", "quantity": 1, "note": "diced" },
+        { "name": "Aleppo pepper", "quantity": 1, "unit": "tsp" }
+      ],
+      "steps": [
+        "Soften onion and carrot in olive oil for 5 minutes.",
+        "Add rinsed lentils, cumin, and 4 cups stock; simmer 18 minutes until tender.",
+        "Blend smooth and serve with sizzling Aleppo-pepper butter and lemon wedges."
+      ]
+    },
+    {
+      "title": "Smoky Adana Lamb Kebabs",
+      "description": "Hand-minced spiced lamb skewers grilled over charcoal with sumac onions.",
+      "yield": { "count": 4, "noun": "servings" },
+      "totalTime": 45,
+      "prepMinutes": 25,
+      "cookMinutes": 15,
+      "mealTypes": ["Dinner"],
+      "cuisines": ["Turkish"],
+      "foodCategories": ["Kebabs & BBQ", "Main Course"],
+      "tags": ["grill", "spicy", "weekend"],
+      "visibility": "public",
+      "ingredients": [
+        { "name": "ground lamb", "quantity": 600, "unit": "g" },
+        { "name": "red bell pepper", "quantity": 1, "note": "finely minced" },
+        { "name": "sumac", "quantity": 1, "unit": "tbsp" }
+      ],
+      "steps": [
+        "Mix lamb, drained minced red pepper, chili flakes, and salt; chill 20 minutes.",
+        "Press onto wide flat skewers and grill over high heat 4 minutes per side."
+      ]
+    },
+    {
+      "title": "Crispy Street-Style Smash Burgers",
+      "description": "Lacy-edged double beef patties with melted cheddar and tangy house burger sauce.",
+      "yield": { "count": 2, "noun": "burgers" },
+      "totalTime": 30,
+      "prepMinutes": 10,
+      "cookMinutes": 12,
+      "mealTypes": ["Lunch", "Dinner"],
+      "cuisines": ["American"],
+      "foodCategories": ["Burgers & Sandwiches", "Snacks & Fast Food"],
+      "tags": ["weeknight", "comfort-food"],
+      "visibility": "public",
+      "ingredients": [
+        { "name": "ground chuck beef", "quantity": 340, "unit": "g" },
+        { "name": "brioche buns", "quantity": 2, "note": "toasted" },
+        { "name": "cheddar slices", "quantity": 4 }
+      ],
+      "steps": [
+        "Smash seasoned beef balls paper-thin on a smoking cast-iron skillet.",
+        "Flip after 2 minutes, top with cheddar, and stack on toasted buns with sauce."
+      ]
+    },
+    {
+      "title": "Bilal's Overnight Focaccia",
+      "description": "Dimpled, olive-oil-drenched rosemary focaccia with an airy open crumb.",
+      "yield": { "count": 8, "noun": "squares" },
+      "totalTime": 180,
+      "prepMinutes": 20,
+      "cookMinutes": 25,
+      "mealTypes": ["Lunch", "Evening Snacks"],
+      "cuisines": ["Italian"],
+      "foodCategories": ["Breads & Parathas", "Cakes & Bakery"],
+      "tags": ["make-ahead", "weekend", "vegetarian"],
+      "visibility": "group",
+      "groups": ["Family Table", "Weekend Bakers"],
+      "ingredients": [
+        { "name": "bread flour", "quantity": 500, "unit": "g" },
+        { "name": "extra-virgin olive oil", "quantity": 60, "unit": "ml" },
+        { "name": "fresh rosemary", "quantity": 2, "unit": "tbsp" }
+      ],
+      "steps": [
+        "Mix flour, water, yeast, and salt; cold-ferment overnight in the fridge.",
+        "Dimple in an oiled pan with rosemary and flaky salt; bake at 220°C for 22 minutes."
+      ]
+    }
+  ],
+  "sofia": [
+    {
+      "title": "Crispy Miso Glazed Salmon Rice Bowl",
+      "description": "Caramelized white-miso salmon over steamed jasmine rice with pickled cucumber.",
+      "yield": { "count": 2, "noun": "bowls" },
+      "totalTime": 30,
+      "prepMinutes": 10,
+      "cookMinutes": 15,
+      "mealTypes": ["Lunch", "Dinner"],
+      "cuisines": ["Japanese"],
+      "foodCategories": ["Rice Dishes", "Main Course"],
+      "tags": ["weeknight", "healthy"],
+      "visibility": "public",
+      "ingredients": [
+        { "name": "salmon fillets", "quantity": 2 },
+        { "name": "white miso paste", "quantity": 2, "unit": "tbsp" },
+        { "name": "steamed rice", "quantity": 2, "unit": "cup" },
+        { "name": "cucumber", "quantity": 1, "note": "thinly sliced" }
+      ],
+      "steps": [
+        "Whisk miso, mirin, and soy sauce; brush generously over salmon.",
+        "Broil 8–10 minutes until bubbly and caramelized; serve over rice with cucumber."
+      ]
+    },
+    {
+      "title": "Burnt Basque Cheesecake",
+      "description": "Deeply caramelized top with a custardy, barely-set vanilla bean center.",
+      "yield": { "count": 8, "noun": "slices" },
+      "totalTime": 60,
+      "prepMinutes": 15,
+      "cookMinutes": 40,
+      "mealTypes": ["Desserts"],
+      "cuisines": ["Italian", "Fusion"],
+      "foodCategories": ["Cakes & Bakery"],
+      "tags": ["festive", "weekend", "make-ahead"],
+      "visibility": "public",
+      "ingredients": [
+        { "name": "cream cheese", "quantity": 600, "unit": "g", "note": "room temperature" },
+        { "name": "heavy cream", "quantity": 300, "unit": "ml" },
+        { "name": "eggs", "quantity": 4 },
+        { "name": "sugar", "quantity": 180, "unit": "g" }
+      ],
+      "steps": [
+        "Beat cream cheese and sugar until smooth, then mix in eggs one at a time and heavy cream.",
+        "Bake in a parchment-lined tin at 220°C for 38 minutes until deeply browned and jiggly."
+      ]
+    },
+    {
+      "title": "Charred Corn & Avocado Street Salad",
+      "description": "Blistered sweet corn, creamy avocado, lime, cotija cheese, and fresh cilantro.",
+      "yield": { "count": 4, "noun": "servings" },
+      "totalTime": 15,
+      "prepMinutes": 8,
+      "cookMinutes": 7,
+      "mealTypes": ["Lunch", "Evening Snacks"],
+      "cuisines": ["Mexican"],
+      "foodCategories": ["Salads", "Side Dishes"],
+      "tags": ["quick", "healthy", "vegetarian"],
+      "visibility": "public",
+      "ingredients": [
+        { "name": "sweet corn kernels", "quantity": 3, "unit": "cup" },
+        { "name": "ripe avocado", "quantity": 2, "note": "diced" },
+        { "name": "lime juice", "quantity": 2, "unit": "tbsp" },
+        { "name": "cilantro", "quantity": 0.5, "unit": "cup", "note": "chopped" }
+      ],
+      "steps": [
+        "Char corn in a dry cast-iron skillet for 5 minutes until blistered.",
+        "Toss warm corn with avocado, lime juice, chili powder, and cilantro."
+      ]
+    }
+  ]
+}

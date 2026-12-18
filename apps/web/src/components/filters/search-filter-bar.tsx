@@ -6,6 +6,8 @@ interface SearchFilterBarProps {
   readonly activeCount: number
   readonly filtersOpen: boolean
   readonly onToggleFilters: () => void
+  readonly placeholder?: string | undefined
+  readonly ariaLabel?: string | undefined
 }
 
 export function SearchFilterBar({
@@ -14,6 +16,8 @@ export function SearchFilterBar({
   activeCount,
   filtersOpen,
   onToggleFilters,
+  placeholder = "Search recipes, cuisines, ingredients, tags…",
+  ariaLabel = "Search recipes",
 }: SearchFilterBarProps) {
   return (
     <div className="rf-search-row">
@@ -24,10 +28,10 @@ export function SearchFilterBar({
         <input
           type="search"
           className="rf-search-input"
-          placeholder="Search recipes, cuisines, ingredients, tags…"
+          placeholder={placeholder}
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          aria-label="Search recipes"
+          aria-label={ariaLabel}
         />
         {search ? (
           <button

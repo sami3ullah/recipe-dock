@@ -655,17 +655,42 @@ export type FilteredRecipesResponse = Success<"recipes", "list">
 export type FilteredRecipeSummary = FilteredRecipesResponse["items"][number]
 export type QuickFiltersResponse = Success<"quickFilters", "get">
 
-/** Accessible Recipes (authored + shared) matching structured filters and pagination. */
-export const filteredRecipesQuery = (filters: FilterState, page: number, pageSize = 24) => {
+export type FilteredRecipesScope =
+  | { readonly kind: "accessible" }
+  | { readonly kind: "favorites" }
+  | { readonly kind: "public" }
+  | { readonly kind: "group"; readonly groupId: string }
+  | { readonly kind: "member"; readonly memberId: string }
+
+const filteredQueryKey = (scope: FilteredRecipesScope, key: string) => {
+  if (scope.kind === "favorites") return ["recipes", "favorites", "filtered", key] as const
+  if (scope.kind === "public") return ["recipes", "public", "filtered", key] as const
+  if (scope.kind === "group") return ["groups", "recipes", scope.groupId, "filtered", key] as const
+  if (scope.kind === "member") {
+    return ["members", scope.memberId, "recipes", "filtered", key] as const
+  }
+  return ["recipes", "mine", "filtered", key] as const
+}
+
+/** Recipes in the given scope matching structured filters and pagination. */
+export const filteredRecipesQuery = (
+  filters: FilterState,
+  page: number,
+  scope: FilteredRecipesScope = { kind: "accessible" },
+  pageSize = 24,
+) => {
   const params = serializeFiltersToSearchParams(filters)
   params.set("page", String(page))
   params.set("pageSize", String(pageSize))
   const key = params.toString()
   return queryOptions({
-    queryKey: ["recipes", "mine", "filtered", key] as const,
+    queryKey: filteredQueryKey(scope, key),
     queryFn: () =>
       api.recipes.list({
         query: {
+          ...(scope.kind === "accessible" ? {} : { scope: scope.kind }),
+          ...(scope.kind === "group" ? { groupId: scope.groupId } : {}),
+          ...(scope.kind === "member" ? { memberId: scope.memberId } : {}),
           ...(filters.search.trim() ? { q: filters.search.trim() } : {}),
           ...(filters.time ? { maxTime: filters.time } : {}),
           ...(filters.mealType.length > 0 ? { mealType: params.getAll("mealType") } : {}),

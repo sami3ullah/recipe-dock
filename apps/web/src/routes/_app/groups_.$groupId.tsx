@@ -1,29 +1,34 @@
-import type { TotalTimeRange } from "@recipe-dock/domain/recipe-total-time"
 import { Badge } from "@recipe-dock/ui/components/badge"
 import { Button } from "@recipe-dock/ui/components/button"
 import { Input } from "@recipe-dock/ui/components/input"
 import { Label } from "@recipe-dock/ui/components/label"
 import { Sheet, SheetContent, SheetTitle } from "@recipe-dock/ui/components/sheet"
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { type ReactNode, useState } from "react"
 
 import { PageTitle } from "../../components/app-shell.tsx"
 import { EmptyState } from "../../components/empty-state.tsx"
+import {
+  FilteredRecipeList,
+  formatMinutesLabel,
+  RecipeFacetPills,
+} from "../../components/filters/filtered-recipe-list.tsx"
+import { RecipeFilterControls } from "../../components/filters/recipe-filter-controls.tsx"
+import { useRecipeFilters } from "../../components/filters/use-recipe-filters.ts"
 import { GroupForm } from "../../components/group-form.tsx"
 import { MemberAvatar } from "../../components/member-avatar.tsx"
 import { MemberLink } from "../../components/member-link.tsx"
-import { RecipeSearchToolbar, SearchResultsView } from "../../components/recipe-search.tsx"
 import {
   api,
+  type FilteredRecipeSummary,
+  filteredRecipesQuery,
   type GroupDetail,
   groupQuery,
-  groupRecipesQuery,
   isNotFound,
   meQuery,
-  type SharedRecipe,
 } from "../../lib/api.ts"
-import { timeText, yieldText } from "../../lib/recipe-text.ts"
+import { yieldText } from "../../lib/recipe-text.ts"
 
 type Member = GroupDetail["members"][number]["member"]
 
@@ -170,19 +175,18 @@ const InviteLink = ({
 }
 
 const RecipeRow = ({
-  shared,
+  recipe,
   isAdmin,
   onRemove,
 }: {
-  readonly shared: SharedRecipe
+  readonly recipe: FilteredRecipeSummary
   readonly isAdmin: boolean
   readonly onRemove: () => void
 }) => {
-  const { recipe, author } = shared
-  const meta = [yieldText(recipe.yield), timeText(recipe.totalTime)].filter((t) => t !== "")
+  const meta = [yieldText(recipe.yield), formatMinutesLabel(recipe)].filter((t) => t !== "")
   return (
     <div className="flex items-start gap-3 rounded-2xl border bg-card px-4 py-3.5">
-      <div className="flex flex-1 flex-col gap-1">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Link
           to="/recipes/$recipeId"
           params={{ recipeId: recipe.id }}
@@ -191,9 +195,10 @@ const RecipeRow = ({
           {recipe.title}
         </Link>
         <span className="text-sm text-muted-foreground">
-          by <MemberLink memberId={author.id}>{author.displayName}</MemberLink>
+          by <MemberLink memberId={recipe.ownerId}>{recipe.authorName}</MemberLink>
           {meta.length === 0 ? null : ` · ${meta.join(" · ")}`}
         </span>
+        <RecipeFacetPills recipe={recipe} />
       </div>
       {isAdmin ? (
         <Button
@@ -219,11 +224,11 @@ const GroupRecipes = ({
   readonly isAdmin: boolean
 }) => {
   const queryClient = useQueryClient()
-  const [query, setQuery] = useState("")
-  const [totalTime, setTotalTime] = useState<TotalTimeRange | null>(null)
-  const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
-    useInfiniteQuery(groupRecipesQuery(groupId, totalTime))
-  const [removing, setRemoving] = useState<SharedRecipe | null>(null)
+  const controller = useRecipeFilters()
+  const { data, isPending, isError } = useQuery(
+    filteredRecipesQuery(controller.filters, controller.page, { kind: "group", groupId }),
+  )
+  const [removing, setRemoving] = useState<FilteredRecipeSummary | null>(null)
   const remove = useMutation({
     mutationFn: (recipeId: string) => api.groups.removeRecipe({ params: { groupId, recipeId } }),
     onSuccess: async () => {
@@ -232,80 +237,51 @@ const GroupRecipes = ({
       void queryClient.invalidateQueries({ queryKey: ["recipes"] })
     },
   })
-  const recipes = data?.pages.flatMap((page) => page.recipes)
 
   return (
     <Section id="group-recipes-heading" title="Recipes">
-      <RecipeSearchToolbar
-        query={query}
-        onQueryChange={setQuery}
-        totalTime={totalTime}
-        onTotalTimeChange={setTotalTime}
-        groupId={groupId}
+      <RecipeFilterControls
+        controller={controller}
+        data={data}
+        searchPlaceholder="Search this group, cuisines, ingredients, tags…"
+        searchAriaLabel="Search this Group"
       />
-      {query !== "" ? (
-        <SearchResultsView
-          query={query}
-          groupId={groupId}
-          totalTime={totalTime}
-          onClear={() => setQuery("")}
-        />
-      ) : (
-        <>
-          {isPending ? <p className="text-muted-foreground">Opening the recipes...</p> : null}
-          {isError ? (
-            <EmptyState technique="wait" title="The recipes didn't load.">
-              Please try again in a moment.
-            </EmptyState>
-          ) : null}
-          {recipes?.length === 0 ? (
-            totalTime === null ? (
-              <EmptyState technique="bowl" title="Nothing shared here yet.">
-                When you publish a recipe, choose this group under "Who can see it?".
-              </EmptyState>
-            ) : (
-              <EmptyState technique="bowl" title="No group recipes in this time.">
-                Tap the selected chip again to see all recipes shared here.
-              </EmptyState>
-            )
-          ) : null}
-          {recipes === undefined || recipes.length === 0 ? null : (
-            <ul aria-label="Shared recipes" className="flex flex-col gap-2">
-              {recipes.map((shared) => (
-                <li key={shared.recipe.id}>
-                  <RecipeRow
-                    shared={shared}
-                    isAdmin={isAdmin}
-                    onRemove={() => setRemoving(shared)}
-                  />
-                </li>
-              ))}
-            </ul>
+      {isPending && data === undefined ? (
+        <p className="text-muted-foreground">Opening the recipes...</p>
+      ) : null}
+      {isError && data === undefined ? (
+        <EmptyState technique="wait" title="The recipes didn't load.">
+          Please try again in a moment.
+        </EmptyState>
+      ) : null}
+      {data !== undefined ? (
+        <FilteredRecipeList
+          recipes={data.items}
+          page={data.page}
+          totalPages={data.totalPages}
+          hasActiveFilters={controller.hasAnyActive}
+          onClearAll={controller.handleClearAll}
+          onPageChange={controller.setPage}
+          listLabel="Shared recipes"
+          emptyTechnique="bowl"
+          emptyTitle="Nothing shared here yet."
+          emptyBody='When you publish a recipe, choose this group under "Who can see it?".'
+          renderRow={(recipe) => (
+            <RecipeRow recipe={recipe} isAdmin={isAdmin} onRemove={() => setRemoving(recipe)} />
           )}
-          {hasNextPage ? (
-            <Button
-              variant="outline"
-              size="lg"
-              className="h-10 self-center px-5"
-              onClick={() => (isFetchingNextPage ? undefined : void fetchNextPage())}
-            >
-              Show more
-            </Button>
-          ) : null}
-        </>
-      )}
+        />
+      ) : null}
       <Confirm
         open={removing !== null}
         title="Remove from the group?"
         confirmLabel="Remove"
         destructive
         busy={remove.isPending}
-        onConfirm={() => (removing === null ? undefined : remove.mutate(removing.recipe.id))}
+        onConfirm={() => (removing === null ? undefined : remove.mutate(removing.id))}
         onClose={() => setRemoving(null)}
       >
         <p className="text-muted-foreground">
-          {removing?.recipe.title} stays with {removing?.author.displayName}. It just won't show
-          here any more.
+          {removing?.title} stays with {removing?.authorName}. It just won't show here any more.
         </p>
       </Confirm>
     </Section>

@@ -26,7 +26,7 @@ import { MemberLink } from "../../components/member-link.tsx"
 import { RecipeBody } from "../../components/recipe-body.tsx"
 import { RecipeMenu } from "../../components/recipe-menu.tsx"
 import { RecipeNotLoaded } from "../../components/recipe-not-available.tsx"
-import { CoverPhoto, TagList } from "../../components/recipe-view.tsx"
+import { CoverPhoto, FacetList, TagList } from "../../components/recipe-view.tsx"
 import { ReportSheet, type ReportTarget } from "../../components/report-sheet.tsx"
 import { showToast } from "../../components/undo-toast.tsx"
 import { YieldStepper } from "../../components/yield-stepper.tsx"
@@ -255,6 +255,11 @@ const RecipeOverview = () => {
               <ChevronDownIcon className="size-3.5 opacity-85" aria-hidden="true" />
             </button>
           )}
+          <FacetList
+            mealTypes={content.mealTypes}
+            cuisines={content.cuisines}
+            foodCategories={content.foodCategories}
+          />
           <TagList tags={content.tags} />
 
           {/* Tablet & desktop compact Start button */}

@@ -188,6 +188,31 @@ export const StepsSection = ({ content }: { readonly content: EditorContent }) =
   </section>
 )
 
+/** Curated Meal Types, Cuisines, and Food Categories as subtle chips. */
+export const FacetList = ({
+  mealTypes,
+  cuisines,
+  foodCategories,
+}: {
+  readonly mealTypes: ReadonlyArray<string>
+  readonly cuisines: ReadonlyArray<string>
+  readonly foodCategories: ReadonlyArray<string>
+}) => {
+  const facets = [...cuisines, ...mealTypes, ...foodCategories]
+  return facets.length === 0 ? null : (
+    <ul aria-label="Categories" className="flex flex-wrap gap-1.5">
+      {facets.map((facet) => (
+        <li
+          key={facet}
+          className="rounded-full border bg-sunken px-2.5 py-0.5 text-sm font-medium text-foreground/80"
+        >
+          {facet}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /** Tags as small chips. */
 export const TagList = ({ tags }: { readonly tags: ReadonlyArray<string> }) =>
   tags.length === 0 ? null : (

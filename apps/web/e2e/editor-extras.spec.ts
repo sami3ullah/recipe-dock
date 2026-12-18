@@ -150,6 +150,10 @@ test("a Cover Photo and Tags are added on the Photo and tags screen", async ({ p
   await expect(page.getByRole("img", { name: "Cover photo" }).first()).toBeVisible()
   await expect(page.getByRole("button", { name: "Continue" })).toBeVisible()
 
+  await page.getByRole("button", { name: "Dinner", exact: true }).click()
+  await page.getByRole("button", { name: "Pakistani", exact: true }).click()
+  await page.getByRole("button", { name: "Main Course", exact: true }).click()
+
   await page.getByRole("button", { name: "spicy" }).click()
   await page.getByRole("button", { name: "New tag" }).click()
   await page.getByLabel("New tag").fill("  Eid Special ")
@@ -170,11 +174,17 @@ test("a Cover Photo and Tags are added on the Photo and tags screen", async ({ p
     typeof body.recipe !== "object" ||
     body.recipe === null ||
     !("tags" in body.recipe) ||
+    !("mealTypes" in body.recipe) ||
+    !("cuisines" in body.recipe) ||
+    !("foodCategories" in body.recipe) ||
     !("coverPhotoId" in body.recipe) ||
     typeof body.recipe.coverPhotoId !== "string"
   ) {
     throw new Error(`unexpected recipe response: ${JSON.stringify(body)}`)
   }
+  expect(body.recipe.mealTypes).toEqual(["Dinner"])
+  expect(body.recipe.cuisines).toEqual(["Pakistani"])
+  expect(body.recipe.foodCategories).toEqual(["Main Course"])
   expect(body.recipe.tags).toEqual(["spicy", "eid special"])
   const cover = await page.request.get(`/api/recipes/${id}/cover/${body.recipe.coverPhotoId}/small`)
   expect(cover.ok()).toBe(true)

@@ -37,7 +37,7 @@ export const ImportChooserSheet = ({
       <SheetContent
         side="bottom"
         showCloseButton={!busy}
-        className="mx-auto max-h-[90dvh] max-w-lg overflow-y-auto rounded-t-3xl px-5 pb-[max(env(safe-area-inset-bottom),1.5rem)]"
+        className="mx-auto max-h-[90dvh] max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl px-5 pb-[max(env(safe-area-inset-bottom),1.5rem)]"
       >
         <SheetHeader className="px-0 pb-2 text-left">
           <SheetTitle className="font-serif text-2xl">Import a recipe</SheetTitle>

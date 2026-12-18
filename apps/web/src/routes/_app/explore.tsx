@@ -1,55 +1,14 @@
 import { useQuery } from "@tanstack/react-query"
-import { createFileRoute, Link } from "@tanstack/react-router"
+import { createFileRoute } from "@tanstack/react-router"
 
 import { PageTitle } from "../../components/app-shell.tsx"
 import { EmptyState } from "../../components/empty-state.tsx"
-import {
-  FilteredRecipeList,
-  formatMinutesLabel,
-  RecipeFacetPills,
-} from "../../components/filters/filtered-recipe-list.tsx"
+import { EditorialRecipeCard } from "../../components/filters/editorial-recipe-card.tsx"
+import { FilteredRecipeList } from "../../components/filters/filtered-recipe-list.tsx"
 import { RecipeFilterControls } from "../../components/filters/recipe-filter-controls.tsx"
 import { useRecipeFilters } from "../../components/filters/use-recipe-filters.ts"
-import { MemberLink } from "../../components/member-link.tsx"
-import { CoverPhoto } from "../../components/recipe-view.tsx"
-import { type FilteredRecipeSummary, filteredRecipesQuery } from "../../lib/api.ts"
-import { countryName } from "../../lib/countries.ts"
+import { filteredRecipesQuery } from "../../lib/api.ts"
 import { useOnline } from "../../lib/online.ts"
-import { yieldText } from "../../lib/recipe-text.ts"
-
-const FeedRow = ({ recipe }: { readonly recipe: FilteredRecipeSummary }) => {
-  const meta = [yieldText(recipe.yield), formatMinutesLabel(recipe)].filter((t) => t !== "")
-  return (
-    <article className="flex items-start gap-3 rounded-2xl border bg-card p-3 pr-4">
-      <Link to="/recipes/$recipeId" params={{ recipeId: recipe.id }} className="shrink-0">
-        <CoverPhoto
-          recipeId={recipe.id}
-          photoId={recipe.coverPhotoId}
-          copy="small"
-          className="size-16 rounded-xl"
-        />
-      </Link>
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <Link
-          to="/recipes/$recipeId"
-          params={{ recipeId: recipe.id }}
-          className="font-serif text-xl underline-offset-4 hover:underline"
-        >
-          {recipe.title}
-        </Link>
-        {recipe.description === "" ? null : (
-          <p className="line-clamp-2 text-sm text-muted-foreground">{recipe.description}</p>
-        )}
-        <p className="text-sm text-muted-foreground">
-          by <MemberLink memberId={recipe.ownerId}>{recipe.authorName}</MemberLink>
-          {recipe.authorCountry === null ? null : ` · ${countryName(recipe.authorCountry)}`}
-          {meta.length === 0 ? null : ` · ${meta.join(" · ")}`}
-        </p>
-        <RecipeFacetPills recipe={recipe} />
-      </div>
-    </article>
-  )
-}
 
 /** Public Feed: Published Public Recipes, ordered by when each first became Public, newest first. */
 const Explore = () => {
@@ -61,10 +20,11 @@ const Explore = () => {
 
   return (
     <>
-      <div className="flex flex-col gap-3">
-        <PageTitle>Public Feed</PageTitle>
-        <RecipeFilterControls controller={controller} data={data} />
-      </div>
+      <RecipeFilterControls
+        heading={<PageTitle>Public Feed</PageTitle>}
+        controller={controller}
+        data={data}
+      />
 
       {isPending && data === undefined && online ? (
         <p className="text-muted-foreground">Opening the Public Feed...</p>
@@ -89,11 +49,12 @@ const Explore = () => {
           onClearAll={controller.handleClearAll}
           onPageChange={controller.setPage}
           listLabel="Public Feed"
-          listClassName="flex flex-col gap-2.5"
           emptyTechnique="sprinkle"
           emptyTitle="Nothing public yet."
           emptyBody="Recipes members share with everyone will show up here, newest first."
-          renderRow={(recipe) => <FeedRow recipe={recipe} />}
+          renderRow={(recipe) => (
+            <EditorialRecipeCard recipe={recipe} showAuthor showAuthorCountry />
+          )}
         />
       ) : null}
     </>

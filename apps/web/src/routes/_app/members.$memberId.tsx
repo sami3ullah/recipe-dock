@@ -48,10 +48,11 @@ const MemberProfile = () => {
         </div>
       </header>
 
-      <div className="flex flex-col gap-3">
-        <h2 className="font-serif text-2xl">Recipes</h2>
-        <RecipeFilterControls controller={controller} data={recipesQuery.data} />
-      </div>
+      <RecipeFilterControls
+        heading={<h2 className="font-serif text-2xl">Recipes</h2>}
+        controller={controller}
+        data={recipesQuery.data}
+      />
 
       {recipesQuery.isPending && recipesQuery.data === undefined ? (
         <p className="text-muted-foreground">Loading recipes...</p>

@@ -4,16 +4,13 @@ import { Input } from "@recipe-dock/ui/components/input"
 import { Label } from "@recipe-dock/ui/components/label"
 import { Sheet, SheetContent, SheetTitle } from "@recipe-dock/ui/components/sheet"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
+import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { type ReactNode, useState } from "react"
 
 import { PageTitle } from "../../components/app-shell.tsx"
 import { EmptyState } from "../../components/empty-state.tsx"
-import {
-  FilteredRecipeList,
-  formatMinutesLabel,
-  RecipeFacetPills,
-} from "../../components/filters/filtered-recipe-list.tsx"
+import { EditorialRecipeCard } from "../../components/filters/editorial-recipe-card.tsx"
+import { FilteredRecipeList } from "../../components/filters/filtered-recipe-list.tsx"
 import { RecipeFilterControls } from "../../components/filters/recipe-filter-controls.tsx"
 import { useRecipeFilters } from "../../components/filters/use-recipe-filters.ts"
 import { GroupForm } from "../../components/group-form.tsx"
@@ -28,7 +25,6 @@ import {
   isNotFound,
   meQuery,
 } from "../../lib/api.ts"
-import { yieldText } from "../../lib/recipe-text.ts"
 
 type Member = GroupDetail["members"][number]["member"]
 
@@ -174,47 +170,6 @@ const InviteLink = ({
   )
 }
 
-const RecipeRow = ({
-  recipe,
-  isAdmin,
-  onRemove,
-}: {
-  readonly recipe: FilteredRecipeSummary
-  readonly isAdmin: boolean
-  readonly onRemove: () => void
-}) => {
-  const meta = [yieldText(recipe.yield), formatMinutesLabel(recipe)].filter((t) => t !== "")
-  return (
-    <div className="flex items-start gap-3 rounded-2xl border bg-card px-4 py-3.5">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <Link
-          to="/recipes/$recipeId"
-          params={{ recipeId: recipe.id }}
-          className="font-serif text-xl underline-offset-4 hover:underline"
-        >
-          {recipe.title}
-        </Link>
-        <span className="text-sm text-muted-foreground">
-          by <MemberLink memberId={recipe.ownerId}>{recipe.authorName}</MemberLink>
-          {meta.length === 0 ? null : ` · ${meta.join(" · ")}`}
-        </span>
-        <RecipeFacetPills recipe={recipe} />
-      </div>
-      {isAdmin ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          aria-label={`Remove ${recipe.title} from the group`}
-          onClick={onRemove}
-        >
-          Remove
-        </Button>
-      ) : null}
-    </div>
-  )
-}
-
 /** Every Recipe shared to the Group, newest shared first. */
 const GroupRecipes = ({
   groupId,
@@ -239,8 +194,13 @@ const GroupRecipes = ({
   })
 
   return (
-    <Section id="group-recipes-heading" title="Recipes">
+    <section aria-labelledby="group-recipes-heading" className="flex flex-col gap-5">
       <RecipeFilterControls
+        heading={
+          <h2 id="group-recipes-heading" className="font-serif text-2xl">
+            Recipes
+          </h2>
+        }
         controller={controller}
         data={data}
         searchPlaceholder="Search this group, cuisines, ingredients, tags…"
@@ -267,7 +227,23 @@ const GroupRecipes = ({
           emptyTitle="Nothing shared here yet."
           emptyBody='When you publish a recipe, choose this group under "Who can see it?".'
           renderRow={(recipe) => (
-            <RecipeRow recipe={recipe} isAdmin={isAdmin} onRemove={() => setRemoving(recipe)} />
+            <EditorialRecipeCard
+              recipe={recipe}
+              showAuthor
+              action={
+                isAdmin ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    aria-label={`Remove ${recipe.title} from the group`}
+                    onClick={() => setRemoving(recipe)}
+                  >
+                    Remove
+                  </Button>
+                ) : undefined
+              }
+            />
           )}
         />
       ) : null}
@@ -284,7 +260,7 @@ const GroupRecipes = ({
           {removing?.title} stays with {removing?.authorName}. It just won't show here any more.
         </p>
       </Confirm>
-    </Section>
+    </section>
   )
 }
 

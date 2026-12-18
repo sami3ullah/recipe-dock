@@ -19,10 +19,11 @@ const Favorites = () => {
 
   return (
     <>
-      <div className="flex flex-col gap-3">
-        <PageTitle>Favorites</PageTitle>
-        <RecipeFilterControls controller={controller} data={data} />
-      </div>
+      <RecipeFilterControls
+        heading={<PageTitle>Favorites</PageTitle>}
+        controller={controller}
+        data={data}
+      />
 
       {isPending && data === undefined && online ? (
         <p className="text-muted-foreground">Opening your favorites...</p>

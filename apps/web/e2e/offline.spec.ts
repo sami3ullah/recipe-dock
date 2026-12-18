@@ -165,11 +165,7 @@ test("offline journey: open Recipe, go offline, cold start, writes greyed out, s
   await expect(editBtn).toHaveAttribute("aria-disabled", "true")
 
   // Cook Mode works offline, with NO "Offline" pill inside it.
-  if (isPhone(page)) {
-    await page.getByRole("button", { name: /Ready to cook\?/ }).click()
-  } else {
-    await page.getByRole("button", { name: "Start cooking" }).click()
-  }
+  await page.getByRole("button", { name: "Start cooking" }).click()
   await expect(page.getByTestId("cook-mode")).toBeVisible()
   await expect(page.getByText("Offline", { exact: true })).toHaveCount(0)
 

@@ -66,6 +66,8 @@
   /* Warnings: amber, never the error red. */
   --warning: #9a5a0c;
   --warning-soft: #fcf1dc;
+  /* Strong ease-out curve for crisp UI transitions. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
   @variant dark {
     color-scheme: dark;
@@ -297,6 +299,24 @@
   @media (prefers-reduced-motion: reduce) {
     .rd-drawing * {
       animation: none !important;
+    }
+  }
+
+  /* Subtle editorial photo zoom strictly on fine-pointer hover devices. */
+  .rd-card-media {
+    transition: transform 220ms var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .group:hover .rd-card-media {
+      transform: scale(1.03);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rd-card-media {
+      transition: none;
+    }
+    .group:hover .rd-card-media {
+      transform: none;
     }
   }
 }

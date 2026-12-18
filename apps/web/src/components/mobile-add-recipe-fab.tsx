@@ -53,7 +53,7 @@ export const MobileAddRecipeFab = ({ onSelectImport }: { readonly onSelectImport
         <PopoverTrigger
           className={cn(
             buttonVariants({ size: "lg" }),
-            "fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] z-30 h-12 gap-2 rounded-full px-5 text-base shadow-lg transition-transform active:scale-[0.97]",
+            "fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] z-30 h-12 gap-2 rounded-full px-5 text-base shadow-lg transition-[transform,background-color,color] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100",
             menuOpen && "border border-border bg-card text-foreground hover:bg-muted",
           )}
         >
@@ -69,12 +69,12 @@ export const MobileAddRecipeFab = ({ onSelectImport }: { readonly onSelectImport
           align="end"
           sideOffset={12}
           aria-label="Add recipe options"
-          className="z-30 w-64 gap-0 rounded-2xl border bg-card p-1.5 shadow-xl"
+          className="z-30 w-64 gap-0 overscroll-contain rounded-2xl border bg-card p-1.5 shadow-xl"
         >
           <button
             type="button"
             onClick={handleImport}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-[transform,background-color] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]"
           >
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blush text-brand-text dark:bg-accent">
               <UploadIcon className="size-4" aria-hidden="true" />
@@ -90,7 +90,7 @@ export const MobileAddRecipeFab = ({ onSelectImport }: { readonly onSelectImport
           <button
             type="button"
             onClick={handleWrite}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-[transform,background-color] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]"
           >
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
               <PenLineIcon className="size-4" aria-hidden="true" />

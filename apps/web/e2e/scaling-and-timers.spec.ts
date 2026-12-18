@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, test } from "@playwright/test"
 
-import { isPhone, signInAsNewMember } from "./support.ts"
+import { signInAsNewMember } from "./support.ts"
 
 const createRecipe = async (
   request: APIRequestContext,
@@ -181,11 +181,7 @@ test("Scaling, Linked Recipe yield note, and Timers across Overview and Cook Mod
   await expect(page.getByText("300 g paneer")).toBeVisible()
 
   // Enter Cook Mode.
-  if (isPhone(page)) {
-    await page.getByRole("button", { name: /Ready to cook\?/ }).click()
-  } else {
-    await page.getByRole("button", { name: "Start cooking" }).click()
-  }
+  await page.getByRole("button", { name: "Start cooking" }).click()
   await expect(page.getByTestId("cook-mode")).toBeVisible()
 
   // Intro card shows Yield stepper and scaling note.

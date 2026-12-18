@@ -65,6 +65,7 @@ const draftAtSteps = async (page: Page) => {
 
 test("Steps link their Ingredients, split, reorder and carry Tips to the Overview", async ({
   page,
+  isMobile,
 }) => {
   await draftAtSteps(page)
   const composer = page.getByLabel("Describe the next step")
@@ -124,14 +125,20 @@ test("Steps link their Ingredients, split, reorder and carry Tips to the Overvie
   await page.getByRole("button", { name: "Skip for now" }).click()
   await page.getByRole("button", { name: "Publish privately" }).click()
 
-  // The Overview: Recipe Tips between Ingredients and Steps; Step Tips under their Step.
+  // The Overview: Recipe Tips visible; Step Tips under their Step (behind Method tab on mobile).
   await expect(page.getByRole("heading", { level: 1, name: "Chicken karahi" })).toBeVisible()
   await expect(page.getByTestId("cover-placeholder")).toBeVisible()
   await expect(page.getByRole("list", { name: "Recipe tips" }).getByRole("listitem")).toHaveText([
     "Use a heavy karahi.",
   ])
-  const headings = page.getByRole("heading", { level: 2 })
-  await expect(headings).toHaveText(["Ingredients", "Tips", "Steps", "Comments"])
+  if (isMobile) {
+    await expect(page.getByRole("heading", { level: 2, name: "Ingredients" })).toBeVisible()
+    await page.getByRole("tab", { name: /^Method/ }).click()
+    await expect(page.getByRole("heading", { level: 2, name: "Steps" })).toBeVisible()
+  } else {
+    const headings = page.getByRole("heading", { level: 2 })
+    await expect(headings).toHaveText(["Tips", "Steps", "Comments", "Ingredients"])
+  }
   await expect(page.getByRole("list", { name: "Tips for step 2" })).toHaveText(
     /The oil spits, stand back\./,
   )

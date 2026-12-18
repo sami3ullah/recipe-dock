@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, test } from "@playwright/test"
 
-import { isPhone, signInAsNewMember } from "./support.ts"
+import { signInAsNewMember } from "./support.ts"
 
 /** Creates and publishes a 3-Step Recipe with Tips, Warnings and tagged Ingredients. */
 const createCookableRecipe = async (request: APIRequestContext, title: string) => {
@@ -107,12 +107,8 @@ test("Cook Mode journey: checklist, tutorial, tap zones, keys, basket, tips and 
   await page.getByRole("checkbox", { name: /red onions/ }).check()
   await expect(page.getByText("1 of 3 ready")).toBeVisible()
 
-  // Start Cook Mode from the phone sticky card or desktop Start button.
-  if (isPhone(page)) {
-    await page.getByRole("button", { name: /Ready to cook\?/ }).click()
-  } else {
-    await page.getByRole("button", { name: "Start cooking" }).click()
-  }
+  // Start Cook Mode from the Cook Bar (mobile) or header CTA (desktop).
+  await page.getByRole("button", { name: "Start cooking" }).click()
 
   const cookRoot = page.getByTestId("cook-mode")
   await expect(cookRoot).toBeVisible()
@@ -232,9 +228,5 @@ test("Cook Mode journey: checklist, tutorial, tap zones, keys, basket, tips and 
 
   // Back on Overview, progress was reset so it offers a fresh start again.
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible()
-  if (isPhone(page)) {
-    await expect(page.getByRole("button", { name: /Ready to cook\?/ })).toBeVisible()
-  } else {
-    await expect(page.getByRole("button", { name: "Start cooking" })).toBeVisible()
-  }
+  await expect(page.getByRole("button", { name: "Start cooking" })).toBeVisible()
 })

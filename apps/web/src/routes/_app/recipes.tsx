@@ -42,10 +42,11 @@ const MyRecipes = () => {
 
   return (
     <>
-      <div className="flex flex-col gap-3">
-        <PageTitle>My Recipes</PageTitle>
-        <RecipeFilterControls controller={controller} data={data} />
-      </div>
+      <RecipeFilterControls
+        heading={<PageTitle>My Recipes</PageTitle>}
+        controller={controller}
+        data={data}
+      />
 
       <InstallPromptCard />
       <ImportCards items={importCards} />

@@ -1,5 +1,11 @@
 import { type APIRequestContext, expect, test } from "@playwright/test"
 
+import {
+  advanceEditorStep,
+  reloadAfterMutation,
+  reloadFresh,
+  waitForApiResponse,
+} from "./helpers/index.ts"
 import { signInAsNewMember } from "./support.ts"
 
 const createRecipe = async (
@@ -103,7 +109,7 @@ test("My Recipes structured filters, Quick Filter bar, Calm Drawer, URL sync, an
   await expect(page).toHaveURL(/maxTime=15/)
 
   // Reload preserves URL filter state
-  await page.reload()
+  await reloadFresh(page)
   await expect(page.getByRole("link", { name: new RegExp(pasta) })).toBeVisible()
   await expect(page.getByRole("link", { name: new RegExp(biryani) })).toBeHidden()
 
@@ -130,16 +136,10 @@ test("My Recipes structured filters, Quick Filter bar, Calm Drawer, URL sync, an
 
   // Distinct active unpinned pill appears in Quick Filter bar with Bookmark + Remove
   await expect(quickBar.getByRole("button", { name: "Save Pakistani to Quick Bar" })).toBeVisible()
-  const pinSaved = page.waitForResponse(
-    (res) =>
-      res.url().includes("/api/quick-filters") && res.request().method() === "PUT" && res.ok(),
-  )
-  await quickBar.getByRole("button", { name: "Save Pakistani to Quick Bar" }).click()
-  await pinSaved
-
   // After pinning, Pakistani is now a regular pinned chip in Quick Filter bar and persists across reload
-  await expect(quickBar.getByRole("button", { name: "Pakistani", exact: true })).toBeVisible()
-  await page.reload()
+  await reloadAfterMutation(page, { url: "/api/quick-filters", method: "PUT" }, () =>
+    quickBar.getByRole("button", { name: "Save Pakistani to Quick Bar" }).click(),
+  )
   await expect(quickBar.getByRole("button", { name: "Pakistani", exact: true })).toBeVisible()
 
   // Edit Quick Bar mode allows pinning 0-recipe curated option (Japanese) and Reset defaults
@@ -147,20 +147,14 @@ test("My Recipes structured filters, Quick Filter bar, Calm Drawer, URL sync, an
   await page.getByRole("button", { name: "Edit bar" }).click()
   const editDialog = page.getByRole("dialog")
   await expect(editDialog.getByRole("button", { name: "Japanese" })).toBeVisible()
-  const japanesePinned = page.waitForResponse(
-    (res) =>
-      res.url().includes("/api/quick-filters") && res.request().method() === "PUT" && res.ok(),
+  await waitForApiResponse(page, { url: "/api/quick-filters", method: "PUT" }, () =>
+    editDialog.getByRole("button", { name: "Japanese" }).click(),
   )
-  await editDialog.getByRole("button", { name: "Japanese" }).click()
-  await japanesePinned
   await expect(editDialog.getByRole("button", { name: "Remove Japanese" })).toBeVisible()
 
-  const resetDone = page.waitForResponse(
-    (res) =>
-      res.url().includes("/api/quick-filters") && res.request().method() === "DELETE" && res.ok(),
+  await waitForApiResponse(page, { url: "/api/quick-filters", method: "DELETE" }, () =>
+    editDialog.getByRole("button", { name: "Reset defaults" }).click(),
   )
-  await editDialog.getByRole("button", { name: "Reset defaults" }).click()
-  await resetDone
   await expect(editDialog.getByRole("button", { name: "Remove Japanese" })).toHaveCount(0)
   await editDialog.getByRole("button", { name: "Close" }).click()
 })
@@ -189,29 +183,23 @@ test("Filter drawer shows curated defaults on an empty notebook and editor assig
   await page.goto("/recipes/new")
   await expect(page.getByText("Step 1 of 6")).toBeVisible()
   await page.getByLabel("Recipe name").fill(title)
-  await page.getByRole("button", { name: "Continue" }).click()
-  await expect(page.getByText("Step 2 of 6")).toBeVisible()
-  await page.getByRole("button", { name: "Continue" }).click()
-  await expect(page.getByText("Step 3 of 6")).toBeVisible()
-  await page.getByRole("button", { name: "Continue" }).click()
-  await expect(page.getByText("Step 4 of 6")).toBeVisible()
+  await advanceEditorStep(page, 2)
+  await advanceEditorStep(page, 3)
+  await advanceEditorStep(page, 4)
   const ingredientInput = page.getByLabel("Add an ingredient")
   await ingredientInput.fill("2 cups basmati rice")
   await ingredientInput.press("Enter")
-  await page.getByRole("button", { name: "Continue" }).click()
-  await expect(page.getByText("Step 5 of 6")).toBeVisible()
+  await advanceEditorStep(page, 5)
   await page.getByLabel("Describe the next step").fill("Simmer the rice with spices until tender.")
   await page.getByRole("button", { name: "Add step" }).click()
-  await page.getByRole("button", { name: "Continue" }).click()
-  await expect(page.getByText("Last step")).toBeVisible()
+  await advanceEditorStep(page, "last")
 
   // On Photo and tags screen, pick Meal Type, Cuisine, and Food Category
   await page.getByRole("button", { name: "Dinner", exact: true }).click()
   await page.getByRole("button", { name: "Pakistani", exact: true }).click()
   await page.getByRole("button", { name: "Rice Dishes", exact: true }).click()
   await expect(page.getByRole("button", { name: "Continue" })).toBeVisible()
-  await page.getByRole("button", { name: "Continue" }).click()
-  await expect(page.getByRole("heading", { name: "Look it over" })).toBeVisible()
+  await advanceEditorStep(page, "review")
 
   // Review screen displays the selected facets in the Extras card
   const categories = page.getByRole("main").getByRole("list", { name: "Categories" })

@@ -17,18 +17,21 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup-workspace
-      - name: Format, lint, and typecheck (parallel)
+      - name: Format, lint, knip, and typecheck (parallel)
         run: |
           pnpm fmt:check &
           pid_fmt=$!
           pnpm lint:ci &
           pid_lint=$!
+          pnpm knip &
+          pid_knip=$!
           pnpm typecheck &
           pid_tc=$!
 
           status=0
           wait "$pid_fmt" || status=1
           wait "$pid_lint" || status=1
+          wait "$pid_knip" || status=1
           wait "$pid_tc" || status=1
           exit "$status"
       - name: Migrations stay linear

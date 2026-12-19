@@ -64,9 +64,7 @@ const makeClock = () => {
 
 type CallInit = RequestInit & { readonly as?: string }
 
-export type FakeAiHandler = (
-  input: AiReadInput,
-) => Effect.Effect<string, AiBudgetExhausted | AiReadFailed>
+type FakeAiHandler = (input: AiReadInput) => Effect.Effect<string, AiBudgetExhausted | AiReadFailed>
 
 interface SetupOptions {
   readonly sessions?: "fake" | "real"
@@ -74,7 +72,7 @@ interface SetupOptions {
   readonly aiReader?: FakeAiHandler
 }
 
-export interface QueuedMessage {
+interface QueuedMessage {
   readonly body: unknown
   readonly delaySeconds?: number
 }

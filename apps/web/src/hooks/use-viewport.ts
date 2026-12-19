@@ -23,6 +23,7 @@ export function useEscapeKey(active: boolean, onEscape: () => void) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onEscape()
     }
+    // oxlint-disable-next-line recipe-dock/no-global-key-listener -- Shared Escape handler for legacy custom filter sheets until migrated to @recipe-dock/ui Sheet.
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [active, onEscape])

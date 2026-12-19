@@ -25,6 +25,7 @@ import {
   isNotFound,
   meQuery,
 } from "../../lib/api.ts"
+import { queryKeys } from "../../lib/query-keys.ts"
 
 type Member = GroupDetail["members"][number]["member"]
 
@@ -188,9 +189,9 @@ const GroupRecipes = ({
     mutationFn: (recipeId: string) => api.groups.removeRecipe({ params: { groupId, recipeId } }),
     onSuccess: async () => {
       setRemoving(null)
-      await queryClient.invalidateQueries({ queryKey: ["groups", "recipes", groupId] })
-      void queryClient.invalidateQueries({ queryKey: ["groups", "mine"] })
-      void queryClient.invalidateQueries({ queryKey: ["recipes"] })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.groups.recipesAll(groupId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.groups.mine() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.recipes.all })
     },
   })
 
@@ -390,8 +391,8 @@ const GroupActions = ({
   const [typedName, setTypedName] = useState("")
   const gone = async () => {
     setOpen(null)
-    await queryClient.invalidateQueries({ queryKey: ["groups"] })
-    void queryClient.invalidateQueries({ queryKey: ["recipes"] })
+    await queryClient.invalidateQueries({ queryKey: queryKeys.groups.all })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.recipes.all })
     void navigate({ to: "/groups" })
   }
   const edit = useMutation({
@@ -528,10 +529,10 @@ const GroupPageContent = ({ groupId }: { readonly groupId: string }) => {
   const isAdmin = group.adminId === me.id
   const show = (updated: GroupDetail) => {
     queryClient.setQueryData(groupQuery(groupId).queryKey, updated)
-    void queryClient.invalidateQueries({ queryKey: ["groups", "mine"] })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.groups.mine() })
   }
   const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["groups"] })
+    await queryClient.invalidateQueries({ queryKey: queryKeys.groups.all })
   }
 
   return (

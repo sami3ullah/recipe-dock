@@ -130,14 +130,23 @@ export const listFilteredRecipes = Effect.fn("listFilteredRecipes")(function* (
   pagination: { readonly page: number; readonly pageSize: number },
   scope: RecipeFilterScope = { kind: "accessible" },
 ) {
-  if (scope.kind === "group") {
-    const groups = yield* GroupStore
-    const group = yield* groups.find(scope.groupId)
-    if (Option.isNone(group)) return yield* new GroupNotAvailable()
-    const members = yield* groups.members(scope.groupId)
-    if (!members.some(({ memberId }) => memberId === member)) return yield* new GroupNotAvailable()
-  } else if (scope.kind === "member") {
-    yield* viewMemberProfile(scope.memberId)
+  switch (scope.kind) {
+    case "accessible":
+    case "favorites":
+    case "public":
+      break
+    case "group": {
+      const groups = yield* GroupStore
+      const group = yield* groups.find(scope.groupId)
+      if (Option.isNone(group)) return yield* new GroupNotAvailable()
+      const members = yield* groups.members(scope.groupId)
+      if (!members.some(({ memberId }) => memberId === member))
+        return yield* new GroupNotAvailable()
+      break
+    }
+    case "member":
+      yield* viewMemberProfile(scope.memberId)
+      break
   }
   return yield* (yield* RecipeStore).listAccessibleFiltered(member, filters, pagination, scope)
 })

@@ -7,7 +7,7 @@ import type { Env } from "../env.ts"
 import { authOptions } from "./options.ts"
 import { testSignIn } from "./test-sign-in.ts"
 
-export const testSignInEnabled = (env: Env) =>
+const testSignInEnabled = (env: Env) =>
   env.STAGE !== "prod" && (env.TEST_SIGNIN_SECRET ?? "") !== ""
 
 const make = (env: Env) =>

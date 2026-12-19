@@ -2,7 +2,7 @@ import { type EditorContent, editorContentOf, type RecipeContent } from "../../l
 
 const DRAFT_KEY_PREFIX = "rd-editor-draft:"
 
-export const editorDraftKey = (recipeId: string | null): string =>
+const editorDraftKey = (recipeId: string | null): string =>
   `${DRAFT_KEY_PREFIX}${recipeId ?? "new"}`
 
 interface StoredEditorDraft {

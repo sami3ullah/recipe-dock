@@ -1,5 +1,6 @@
 import { type APIRequestContext, expect, test } from "@playwright/test"
 
+import { reloadFresh } from "./helpers/index.ts"
 import { signInAsNewMember } from "./support.ts"
 
 /** Writes and publishes a Public Recipe through the API, returning its id. */
@@ -86,7 +87,7 @@ test("Members like, favorite and talk about a Recipe", async ({ page, browser })
   await expect(page.getByRole("list", { name: "Replies" })).toContainText("Thank you!")
 
   // Bilal edits, then deletes his Comment; the reply keeps a placeholder above it.
-  await bilal.reload()
+  await reloadFresh(bilal)
   await bilal.getByRole("button", { name: "Edit" }).first().click()
   await bilal.getByLabel("Edit your comment").fill("So, so good!")
   await bilal.getByRole("button", { name: "Save" }).click()

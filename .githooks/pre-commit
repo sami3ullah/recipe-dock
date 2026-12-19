@@ -1,0 +1,18 @@
+#!/bin/sh
+# Format check plus type-aware lint on staged source files.
+# Installed by `pnpm install` (the root `prepare` script sets core.hooksPath).
+set -e
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$staged" ] && exit 0
+
+if ! pnpm --silent fmt:check >/dev/null 2>&1; then
+  pnpm --silent fmt:check || true
+  echo "pre-commit: formatting is off. Run 'pnpm fmt' and re-stage." >&2
+  exit 1
+fi
+
+lint_files=$(printf '%s\n' "$staged" | grep -E '\.(ts|tsx|js|jsx|mjs|cjs)$' || true)
+if [ -n "$lint_files" ]; then
+  printf '%s\n' "$lint_files" | xargs pnpm exec oxlint --type-aware --deny-warnings
+fi

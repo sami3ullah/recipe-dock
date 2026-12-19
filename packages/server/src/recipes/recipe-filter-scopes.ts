@@ -40,7 +40,7 @@ const publishedVisibleToMember = (db: DrizzleDb, memberId: MemberId): SQL =>
  * plus every Published, non-Deleted, non-Moderator-hidden Recipe from an active
  * owner shared to at least one Group the Member belongs to.
  */
-export const buildAccessibleCondition = (db: DrizzleDb, memberId: MemberId): SQL =>
+const buildAccessibleCondition = (db: DrizzleDb, memberId: MemberId): SQL =>
   and(
     isNull(table.deletedAt),
     or(
@@ -54,49 +54,55 @@ export const buildAccessibleCondition = (db: DrizzleDb, memberId: MemberId): SQL
     ),
   )!
 
+const assertNever = (value: never): never => {
+  throw new Error(`Unhandled scope: ${String(value)}`)
+}
+
 export const buildScopeCondition = (
   db: DrizzleDb,
   memberId: MemberId,
   scope: RecipeFilterScope,
 ): SQL => {
-  if (scope.kind === "favorites") {
-    return and(
-      publishedVisibleToMember(db, memberId),
-      exists(
-        db
-          .select({ one: sql`1` })
-          .from(recipeFavorite)
-          .where(and(eq(recipeFavorite.recipeId, table.id), eq(recipeFavorite.memberId, memberId))),
-      ),
-    )!
+  switch (scope.kind) {
+    case "accessible":
+      return buildAccessibleCondition(db, memberId)
+    case "favorites":
+      return and(
+        publishedVisibleToMember(db, memberId),
+        exists(
+          db
+            .select({ one: sql`1` })
+            .from(recipeFavorite)
+            .where(
+              and(eq(recipeFavorite.recipeId, table.id), eq(recipeFavorite.memberId, memberId)),
+            ),
+        ),
+      )!
+    case "public":
+      return and(
+        isNull(table.deletedAt),
+        eq(table.state, "published"),
+        eq(table.visibility, "public"),
+        isNull(table.moderatorHiddenAt),
+        ownerNotSuspended,
+      )!
+    case "group":
+      return and(
+        isNull(table.deletedAt),
+        eq(table.state, "published"),
+        isNull(table.moderatorHiddenAt),
+        ownerNotSuspended,
+        exists(
+          db
+            .select({ one: sql`1` })
+            .from(groupRecipe)
+            .where(and(eq(groupRecipe.recipeId, table.id), eq(groupRecipe.groupId, scope.groupId))),
+        ),
+      )!
+    case "member":
+      return and(eq(table.ownerId, scope.memberId), publishedVisibleToMember(db, memberId))!
   }
-  if (scope.kind === "public") {
-    return and(
-      isNull(table.deletedAt),
-      eq(table.state, "published"),
-      eq(table.visibility, "public"),
-      isNull(table.moderatorHiddenAt),
-      ownerNotSuspended,
-    )!
-  }
-  if (scope.kind === "group") {
-    return and(
-      isNull(table.deletedAt),
-      eq(table.state, "published"),
-      isNull(table.moderatorHiddenAt),
-      ownerNotSuspended,
-      exists(
-        db
-          .select({ one: sql`1` })
-          .from(groupRecipe)
-          .where(and(eq(groupRecipe.recipeId, table.id), eq(groupRecipe.groupId, scope.groupId))),
-      ),
-    )!
-  }
-  if (scope.kind === "member") {
-    return and(eq(table.ownerId, scope.memberId), publishedVisibleToMember(db, memberId))!
-  }
-  return buildAccessibleCondition(db, memberId)
+  return assertNever(scope)
 }
 
 /**
@@ -109,24 +115,26 @@ export const buildVisibleToMemberCondition = (db: DrizzleDb, memberId: MemberId)
   or(buildAccessibleCondition(db, memberId), buildScopeCondition(db, memberId, { kind: "public" }))!
 
 export const buildScopeOrderBy = (memberId: MemberId, scope: RecipeFilterScope): SQL[] => {
-  if (scope.kind === "public") {
-    return [desc(table.firstPublicAt), desc(table.id)]
+  switch (scope.kind) {
+    case "public":
+      return [desc(table.firstPublicAt), desc(table.id)]
+    case "favorites":
+      return [
+        desc(
+          sql`(SELECT rf.favorited_at FROM recipe_favorite rf WHERE rf.recipe_id = ${table.id} AND rf.member_id = ${memberId})`,
+        ),
+        desc(table.id),
+      ]
+    case "group":
+      return [
+        desc(
+          sql`(SELECT gr.shared_at FROM group_recipe gr WHERE gr.recipe_id = ${table.id} AND gr.group_id = ${scope.groupId})`,
+        ),
+        desc(table.id),
+      ]
+    case "accessible":
+    case "member":
+      return [desc(table.updatedAt), desc(table.id)]
   }
-  if (scope.kind === "favorites") {
-    return [
-      desc(
-        sql`(SELECT rf.favorited_at FROM recipe_favorite rf WHERE rf.recipe_id = ${table.id} AND rf.member_id = ${memberId})`,
-      ),
-      desc(table.id),
-    ]
-  }
-  if (scope.kind === "group") {
-    return [
-      desc(
-        sql`(SELECT gr.shared_at FROM group_recipe gr WHERE gr.recipe_id = ${table.id} AND gr.group_id = ${scope.groupId})`,
-      ),
-      desc(table.id),
-    ]
-  }
-  return [desc(table.updatedAt), desc(table.id)]
+  return assertNever(scope)
 }

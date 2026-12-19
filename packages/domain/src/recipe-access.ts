@@ -117,7 +117,8 @@ export const isOwner = (viewer: string, recipe: Pick<AccessedRecipe, "ownerId">)
   viewer === recipe.ownerId
 
 /** Only a Recipe's owner changes its Visibility or Groups; nobody shares it onward. */
-export const canChangeSharing = isOwner
+export const canChangeSharing = (viewer: string, recipe: Pick<AccessedRecipe, "ownerId">) =>
+  isOwner(viewer, recipe)
 
 /**
  * The sharing left after `recipe` is taken out of `groupIds`. A Group Recipe

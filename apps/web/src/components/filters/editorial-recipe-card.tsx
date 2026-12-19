@@ -9,7 +9,7 @@ import { timeText, yieldText } from "../../lib/recipe-text.ts"
 import { MemberLink } from "../member-link.tsx"
 import { CoverPhoto } from "../recipe-view.tsx"
 
-export function formatMinutesLabel(recipe: FilteredRecipeSummary): string {
+function formatMinutesLabel(recipe: FilteredRecipeSummary): string {
   if (recipe.totalTime !== null) return timeText(recipe.totalTime)
   if (recipe.totalMinutes === null) return ""
   if (recipe.totalMinutes < 60) return `${recipe.totalMinutes} min`

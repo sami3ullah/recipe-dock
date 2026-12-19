@@ -1,7 +1,9 @@
+import { env } from "cloudflare:workers"
 import { describe, expect, it } from "vitest"
 
 import { DEFAULT_QUICK_FILTERS, type QuickFiltersResponse } from "@recipe-dock/domain"
 
+import { createGroup, joined } from "./groups.ts"
 import { setup } from "./harness.ts"
 import {
   createDraft,
@@ -11,6 +13,14 @@ import {
   publish,
   publishableRecipe,
 } from "./recipes.ts"
+
+const makeModeratorInDb = async (memberId: string) => {
+  await env.DB.prepare(
+    "insert into member_profile (member_id, is_moderator) values (?, 1) on conflict(member_id) do update set is_moderator = 1",
+  )
+    .bind(memberId)
+    .run()
+}
 
 describe("Quick Filters API (/api/quick-filters)", () => {
   it("requires authentication", async () => {
@@ -168,5 +178,74 @@ describe("Quick Filters API (/api/quick-filters)", () => {
       await api.call("/api/quick-filters", { as: alice })
     ).json<QuickFiltersResponse>()
     expect(afterPrivate.items).toEqual([])
+  })
+
+  it("prunes pinned Tags from unshared groups, suspended/deleting members, and groups the viewer leaves", async () => {
+    const api = setup()
+    const alice = await api.signUpWithGoogle({ name: "Alice" })
+    const bob = await api.signUpWithGoogle({ name: "Bob" })
+    const suspended = await api.signUpWithGoogle({ name: "Suspended" })
+    const mod = await api.signUpWithGoogle({ name: "Moderator" })
+    await makeModeratorInDb(mod)
+
+    const sharedGroup = await createGroup(api, bob, "Shared")
+    await joined(api, alice, sharedGroup.inviteToken)
+    const secretGroup = await createGroup(api, bob, "Secret")
+
+    await createPublished(
+      api,
+      bob,
+      "group",
+      publishableRecipe({ title: "Shared Stew", tags: ["shared-only"] }),
+      [sharedGroup.id],
+    )
+    await createPublished(
+      api,
+      bob,
+      "group",
+      publishableRecipe({ title: "Secret Stew", tags: ["unshared-group-only"] }),
+      [secretGroup.id],
+    )
+    await createDraft(api, bob, publishableRecipe({ title: "Bob Draft", tags: ["bob-draft-only"] }))
+    await createPublished(
+      api,
+      suspended,
+      "public",
+      publishableRecipe({ title: "Suspended Public", tags: ["suspended-tag"] }),
+    )
+    expect(
+      (
+        await api.call(`/api/moderation/members/${suspended}/suspend`, {
+          as: mod,
+          method: "POST",
+          ...json({ reason: "Abuse" }),
+        })
+      ).status,
+    ).toBe(200)
+
+    const putRes = await api.call("/api/quick-filters", {
+      as: alice,
+      method: "PUT",
+      ...json({
+        items: [
+          { group: "tag", value: "shared-only" },
+          { group: "tag", value: "unshared-group-only" },
+          { group: "tag", value: "bob-draft-only" },
+          { group: "tag", value: "suspended-tag" },
+        ],
+      }),
+    })
+    expect(putRes.status).toBe(200)
+    const saved = await putRes.json<QuickFiltersResponse>()
+    expect(saved.items.map((c) => c.id)).toEqual(["tag:shared-only"])
+
+    // Once Alice leaves the shared group, the pinned group-only tag auto-cleans
+    expect(
+      (await api.call(`/api/groups/${sharedGroup.id}/leave`, { as: alice, method: "POST" })).status,
+    ).toBe(204)
+    const afterLeave = await (
+      await api.call("/api/quick-filters", { as: alice })
+    ).json<QuickFiltersResponse>()
+    expect(afterLeave.items).toEqual([])
   })
 })

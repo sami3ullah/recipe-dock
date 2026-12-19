@@ -1,6 +1,7 @@
 import { type APIRequestContext, expect, test } from "@playwright/test"
 
 import { legal } from "../src/lib/legal.ts"
+import { reloadFresh, waitForApiResponse } from "./helpers/index.ts"
 import { e2eOrigin, signInAsNewMember } from "./support.ts"
 
 const TEST_SIGNIN_SECRET = process.env["TEST_SIGNIN_SECRET"] ?? "local-test-signin-secret"
@@ -93,7 +94,7 @@ test("Reporting a Public Recipe, Moderator hide with reason, owner notice, and r
   await sheet.getByRole("button", { name: "Done" }).click()
 
   // Reporting never hides anything automatically.
-  await bilalPage.reload()
+  await reloadFresh(bilalPage)
   await expect(bilalPage.getByRole("heading", { level: 1, name: title })).toBeVisible()
 
   // Moderator opens Settings -> Moderator queue and hides the Recipe with a reason.
@@ -108,21 +109,18 @@ test("Reporting a Public Recipe, Moderator hide with reason, owner notice, and r
   await expect(card).toBeVisible()
   await card.getByRole("button", { name: "Hide" }).click()
   await card.getByLabel("Reason for hiding").fill("Promotional content")
-  const hideDone = modPage.waitForResponse(
-    (res) =>
-      res.request().method() === "POST" && res.url().includes("/api/moderation/") && res.ok(),
+  await waitForApiResponse(modPage, { url: "/api/moderation/", method: "POST" }, () =>
+    card.getByRole("button", { name: "Hide content" }).click(),
   )
-  await card.getByRole("button", { name: "Hide content" }).click()
-  await hideDone
 
   // Recipe disappears for Bilal.
   await bilalPage.goto(`/recipes/${recipeId}`)
   await expect(bilalPage.getByRole("heading", { level: 1, name: title })).toHaveCount(0)
 
   // Owner still sees it with "Hidden by a Moderator: <reason>" and the contact address.
-  await page.reload()
+  await reloadFresh(page)
   const notice = page.getByRole("region", { name: "Moderation notice" })
-  await expect(notice).toBeVisible({ timeout: 15_000 })
+  await expect(notice).toBeVisible()
   await expect(notice).toContainText("Hidden by a Moderator: Promotional content")
   await expect(notice).toContainText(legal.contactEmail)
 
@@ -182,12 +180,9 @@ test("Moderator hides a Comment (placeholder + reason for author) and suspends a
   await expect(card).toBeVisible()
   await card.getByRole("button", { name: "Hide" }).click()
   await card.getByLabel("Reason for hiding").fill("Abusive language")
-  const hideDone = modPage.waitForResponse(
-    (res) =>
-      res.request().method() === "POST" && res.url().includes("/api/moderation/") && res.ok(),
+  await waitForApiResponse(modPage, { url: "/api/moderation/", method: "POST" }, () =>
+    card.getByRole("button", { name: "Hide content" }).click(),
   )
-  await card.getByRole("button", { name: "Hide content" }).click()
-  await hideDone
 
   // Bilal sees the deleted placeholder and why.
   await bilalPage.goto(`/recipes/${recipeId}`)

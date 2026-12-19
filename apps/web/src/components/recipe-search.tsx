@@ -281,12 +281,9 @@ export const RecipeSearchToolbar = ({
 
   useEffect(() => {
     if (!desktopOpen) return undefined
+    const container = desktopRef.current
     const onPointerDown = (event: MouseEvent) => {
-      if (
-        desktopRef.current &&
-        event.target instanceof Node &&
-        !desktopRef.current.contains(event.target)
-      ) {
+      if (container && event.target instanceof Node && !container.contains(event.target)) {
         setDesktopOpen(false)
       }
     }
@@ -294,10 +291,10 @@ export const RecipeSearchToolbar = ({
       if (event.key === "Escape") setDesktopOpen(false)
     }
     document.addEventListener("mousedown", onPointerDown)
-    document.addEventListener("keydown", onKeyDown)
+    container?.addEventListener("keydown", onKeyDown)
     return () => {
       document.removeEventListener("mousedown", onPointerDown)
-      document.removeEventListener("keydown", onKeyDown)
+      container?.removeEventListener("keydown", onKeyDown)
     }
   }, [desktopOpen])
 

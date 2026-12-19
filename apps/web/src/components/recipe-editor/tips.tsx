@@ -34,7 +34,7 @@ const withTipsAt = (
       }
 
 /** Moves a Tip to the end of another Step's Tips, or the Recipe's. */
-export const moveTip = (
+const moveTip = (
   content: EditorContent,
   from: TipPlace,
   tipId: string,

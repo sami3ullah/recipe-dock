@@ -87,7 +87,7 @@ const playMarimbaNote = (ctx: AudioContext, freq: number, at: number): void => {
 }
 
 /** Plays one soft rising marimba phrase: C-E-G-C. */
-export const playMarimbaPhrase = (): void => {
+const playMarimbaPhrase = (): void => {
   const ctx = getAudioContext()
   if (ctx === null) return
   try {
@@ -103,7 +103,7 @@ export const playMarimbaPhrase = (): void => {
 }
 
 /** Gently vibrates on Android devices that support the Vibration API. */
-export const vibrateTimer = (): void => {
+const vibrateTimer = (): void => {
   if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return
   try {
     navigator.vibrate([200, 100, 200])

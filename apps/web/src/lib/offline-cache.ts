@@ -29,7 +29,7 @@ const isRecentEntry = (value: unknown): value is OfflineRecipeEntry => {
   return value.linkedRecipeIds.every((id) => typeof id === "string")
 }
 
-export const loadRecentRecipes = (): ReadonlyArray<OfflineRecipeEntry> => {
+const loadRecentRecipes = (): ReadonlyArray<OfflineRecipeEntry> => {
   if (typeof window === "undefined") return []
   try {
     const raw = window.localStorage.getItem(RECENTS_KEY)

@@ -19,11 +19,7 @@ export interface PdfRenderResult {
 export const isPdfFile = (file: File): boolean =>
   file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")
 
-export const pdfPageFileName = (
-  pdfName: string,
-  pageNumber: number,
-  totalPages: number,
-): string => {
+const pdfPageFileName = (pdfName: string, pageNumber: number, totalPages: number): string => {
   const base = pdfName.replace(/\.pdf$/i, "").trim() || "recipe"
   return totalPages > 1 ? `${base} (page ${pageNumber}).jpg` : `${base}.jpg`
 }

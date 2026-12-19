@@ -40,7 +40,7 @@ const publishedVisibleToMember = (db: DrizzleDb, memberId: MemberId): SQL =>
  * plus every Published, non-Deleted, non-Moderator-hidden Recipe from an active
  * owner shared to at least one Group the Member belongs to.
  */
-export const buildAccessibleCondition = (db: DrizzleDb, memberId: MemberId): SQL =>
+const buildAccessibleCondition = (db: DrizzleDb, memberId: MemberId): SQL =>
   and(
     isNull(table.deletedAt),
     or(

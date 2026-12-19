@@ -75,7 +75,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 })
 
 /** "3 Jan 2027". */
-export const dateText = (millis: number): string => dateFormat.format(millis)
+const dateText = (millis: number): string => dateFormat.format(millis)
 
 /**
  * "Updated 3 Jan 2027" once a Published Recipe has changed since it was

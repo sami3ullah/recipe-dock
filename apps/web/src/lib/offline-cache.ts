@@ -15,6 +15,7 @@ import type { PersistedClient } from "@tanstack/react-query-persist-client"
 
 import { isNoAccess, isNotFound, type RecipeDetail, recipeQuery } from "./api.ts"
 import { isOnline } from "./online.ts"
+import { queryKeys } from "./query-keys.ts"
 
 const QUERY_CACHE_KEY = "rd-query-cache-v1"
 const RECENTS_KEY = "rd-offline-recipes-v1"
@@ -106,7 +107,7 @@ const restoreSync = (): PersistedClient | null => {
 const persistNow = (queryClient: QueryClient): void => {
   if (typeof window === "undefined") return
   // Never persist on logged-out pages or after sign-out wiped the cache.
-  if (queryClient.getQueryData(["me"]) === undefined) return
+  if (queryClient.getQueryData(queryKeys.me.all) === undefined) return
   const retained = retainedOfflineRecipeIds(loadRecentRecipes())
   const clientState = dehydrate(queryClient, {
     shouldDehydrateQuery: (query) => shouldPersistQuery(query, retained),
@@ -154,8 +155,14 @@ export const attachOfflinePersistence = (queryClient: QueryClient): void => {
           // (removing an observed query triggers an immediate refetch loop).
           const recipeId = key[2]
           saveRecentRecipes(removeOfflineRecipe(loadRecentRecipes(), recipeId))
-          queryClient.removeQueries({ queryKey: ["recipes", "engagement", recipeId], exact: true })
-          queryClient.removeQueries({ queryKey: ["recipes", "comments", recipeId], exact: true })
+          queryClient.removeQueries({
+            queryKey: queryKeys.recipes.engagement(recipeId),
+            exact: true,
+          })
+          queryClient.removeQueries({
+            queryKey: queryKeys.recipes.comments(recipeId),
+            exact: true,
+          })
           persistNow(queryClient)
           return
         }
@@ -164,7 +171,7 @@ export const attachOfflinePersistence = (queryClient: QueryClient): void => {
     if (
       event.type === "updated" &&
       event.action.type === "success" &&
-      queryClient.getQueryData(["me"]) !== undefined
+      queryClient.getQueryData(queryKeys.me.all) !== undefined
     ) {
       schedulePersist()
     }
@@ -213,8 +220,8 @@ export const forgetOfflineRecipe = (queryClient: QueryClient, recipeId: string):
   if (typeof window === "undefined") return
   const next = removeOfflineRecipe(loadRecentRecipes(), recipeId)
   saveRecentRecipes(next)
-  queryClient.removeQueries({ queryKey: ["recipes", "detail", recipeId], exact: true })
-  queryClient.removeQueries({ queryKey: ["recipes", "engagement", recipeId], exact: true })
-  queryClient.removeQueries({ queryKey: ["recipes", "comments", recipeId], exact: true })
+  queryClient.removeQueries({ queryKey: queryKeys.recipes.detail(recipeId), exact: true })
+  queryClient.removeQueries({ queryKey: queryKeys.recipes.engagement(recipeId), exact: true })
+  queryClient.removeQueries({ queryKey: queryKeys.recipes.comments(recipeId), exact: true })
   persistNow(queryClient)
 }

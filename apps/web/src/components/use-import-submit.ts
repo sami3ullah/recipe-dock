@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react"
 import { api, failureOf } from "../lib/api.ts"
 import { uploadOriginalPhoto } from "../lib/import-photo.ts"
 import { isOnline, OFFLINE_WRITE_MESSAGE } from "../lib/online.ts"
+import { queryKeys } from "../lib/query-keys.ts"
 import type { PendingPhoto } from "./import-photos-panel.tsx"
 
 interface UseImportSubmitOptions {
@@ -29,9 +30,9 @@ export const useImportSubmit = ({ onProblem, onSubmitted }: UseImportSubmitOptio
 
   const finishSubmit = async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["imports", "mine"] }),
-      queryClient.invalidateQueries({ queryKey: ["recipes", "mine"] }),
-      queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.imports.mine() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.recipes.mine() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all }),
     ])
     if (!mountedRef.current) return
     onSubmitted?.()

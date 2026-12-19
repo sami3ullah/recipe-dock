@@ -8,6 +8,7 @@
     "typecheck:worker": "tsc --noEmit -p tsconfig.worker.json",
     "typecheck:sw": "tsc --noEmit -p tsconfig.sw.json",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
+    "test": "vitest run",
     "e2e": "playwright test"
   },
   "dependencies": {
@@ -43,6 +44,7 @@
     "tailwindcss": "4.3.5",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vite-plugin-pwa": "2.0.0"
+    "vite-plugin-pwa": "2.0.0",
+    "vitest": "catalog:"
   }
 }

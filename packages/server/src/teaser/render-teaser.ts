@@ -68,7 +68,7 @@ footer a:hover{color:var(--fg)}
  * Whether to include the Legal Notice (Impressum) link in server-rendered
  * signed-out footers. Match `apps/web/src/lib/legal.ts` before deploy.
  */
-export const SHOW_LEGAL_NOTICE = true
+const SHOW_LEGAL_NOTICE = true
 
 const footerHtml = (showLegalNotice = SHOW_LEGAL_NOTICE) =>
   `<footer>

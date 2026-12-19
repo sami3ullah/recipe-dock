@@ -1,8 +1,2 @@
-export {
-  type ApiResponseMatcher,
-  clearPersistedQueryCache,
-  reloadAfterMutation,
-  reloadFresh,
-  waitForApiResponse,
-} from "./api.ts"
-export { advanceEditorStep, type EditorStepTarget } from "./editor.ts"
+export { reloadAfterMutation, reloadFresh, waitForApiResponse } from "./api.ts"
+export { advanceEditorStep } from "./editor.ts"

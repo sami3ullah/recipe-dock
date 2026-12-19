@@ -5,9 +5,9 @@
  */
 import { useEffect, useState, useSyncExternalStore } from "react"
 
-export const MAX_CONCURRENT_TIMERS = 5
+const MAX_CONCURRENT_TIMERS = 5
 
-export type TimerStatus = "running" | "paused" | "checking" | "done"
+type TimerStatus = "running" | "paused" | "checking" | "done"
 
 export interface ActiveTimer {
   /** Stable key: `${recipeId}:${stepId}:${timerIndex}`. */
@@ -129,7 +129,7 @@ const parseTimer = (item: unknown): ActiveTimer | null => {
   }
 }
 
-export const getActiveTimers = (): ReadonlyArray<ActiveTimer> => {
+const getActiveTimers = (): ReadonlyArray<ActiveTimer> => {
   const raw = safeGet(TIMERS_KEY)
   if (timersCache !== null && timersCache.raw === raw) return timersCache.value
   let value: ReadonlyArray<ActiveTimer> = EMPTY_TIMERS
@@ -157,7 +157,7 @@ const writeTimers = (next: ReadonlyArray<ActiveTimer>): void => {
   notify()
 }
 
-export const getCompletedTimerKeys = (): ReadonlyArray<string> => {
+const getCompletedTimerKeys = (): ReadonlyArray<string> => {
   const raw = safeGet(DONE_KEYS_KEY)
   if (doneCache !== null && doneCache.raw === raw) return doneCache.value
   let value: ReadonlyArray<string> = EMPTY_DONE
@@ -184,7 +184,7 @@ const markCompletedKey = (id: string): void => {
   doneCache = { raw, value: next }
 }
 
-export const timerKey = (recipeId: string, stepId: string, timerIndex: number): string =>
+const timerKey = (recipeId: string, stepId: string, timerIndex: number): string =>
   `${recipeId}:${stepId}:${timerIndex}`
 
 export const remainingMsOf = (timer: ActiveTimer, nowMs: number): number => {
@@ -324,7 +324,7 @@ export const dismissTimer = (id: string): void => {
 }
 
 /** Transitions any running Timer whose `endAt <= nowMs` to "checking" (range) or "done". */
-export const tickTimers = (nowMs: number = Date.now()): void => {
+const tickTimers = (nowMs: number = Date.now()): void => {
   let changed = false
   const next: Array<ActiveTimer> = []
   for (const t of getActiveTimers()) {
@@ -350,7 +350,7 @@ export const useActiveTimers = (): ReadonlyArray<ActiveTimer> =>
 export const useCompletedTimerKeys = (): ReadonlyArray<string> =>
   useSyncExternalStore(subscribe, getCompletedTimerKeys, () => EMPTY_DONE)
 
-export const isFirstTimerHintSeen = (): boolean => safeGet(HINT_SEEN_KEY) === "1"
+const isFirstTimerHintSeen = (): boolean => safeGet(HINT_SEEN_KEY) === "1"
 
 export const markFirstTimerHintSeen = (): void => {
   safeSet(HINT_SEEN_KEY, "1")

@@ -19,7 +19,6 @@
     "@recipe-dock/domain": "workspace:*",
     "@recipe-dock/server": "workspace:*",
     "@recipe-dock/ui": "workspace:*",
-    "@tanstack/query-sync-storage-persister": "5.108.6",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-query-persist-client": "5.108.6",
     "@tanstack/react-router": "1.171.0",

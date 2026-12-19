@@ -61,7 +61,7 @@ export const waitForApiResponse = async (
  * Clears the persisted TanStack Query cache so the next online reload renders
  * fresh server state instead of hydrating a stale localStorage snapshot.
  */
-export const clearPersistedQueryCache = async (page: Page): Promise<void> => {
+const clearPersistedQueryCache = async (page: Page): Promise<void> => {
   await page.evaluate((key) => {
     window.localStorage.removeItem(key)
   }, QUERY_CACHE_KEY)

@@ -6,7 +6,7 @@ import { json } from "./recipes.ts"
 
 type Api = ReturnType<typeof setup>
 
-export interface GroupMemberJson {
+interface GroupMemberJson {
   readonly member: { readonly id: string; readonly displayName: string }
   readonly joinedAt: number
 }

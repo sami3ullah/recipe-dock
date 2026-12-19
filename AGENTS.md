@@ -11,7 +11,7 @@
 ## Workflow
 
 - Work in the `recipe-dock` checkout or an Orca worktree of it. Before editing, confirm `git remote get-url origin` points at `sami3ullah/recipe-dock`. Branch from `origin/main`.
-- `pnpm install` installs git hooks: pre-commit runs fmt and lint, and pre-push runs typecheck. Run `pnpm check` before pushing.
+- `pnpm install` installs the pre-commit git hook (fmt and lint on staged files). Run `pnpm check` before pushing.
 - **UI changes**: run `pnpm shots`, then look at `apps/web/test-results/shots/{desktop,mobile}/` before pushing. Run `pnpm e2e` (desktop and mobile) when changing `AppShell`, navigation, floating actions or sheets. Local dev data: `pnpm dev`, then `pnpm seed`.
 - **PRs are done only when CI is green.** After every push, run `pnpm pr:watch` in the background and wait. It exits non-zero and prints the failing log lines. Fix the root cause, push, and watch again.
 - Review findings go on the PR as a review comment (`gh pr review <n> --comment`), not in new issues.

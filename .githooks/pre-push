@@ -1,4 +1,0 @@
-#!/bin/sh
-# Typecheck every package before anything reaches CI.
-set -e
-pnpm --silent typecheck

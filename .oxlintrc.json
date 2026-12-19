@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "import", "react", "jsx-a11y", "promise", "vitest"],
+  "jsPlugins": ["./tools/oxlint-plugin/index.mjs"],
   "categories": { "correctness": "error", "suspicious": "warn", "perf": "warn" },
   "options": {
     "typeAware": true,
@@ -139,7 +140,24 @@
       }
     },
     {
-      "files": ["**/test/**", "**/e2e/**", "**/*.test.ts"],
+      "files": ["apps/web/src/**"],
+      "excludeFiles": ["**/test/**", "**/e2e/**", "**/*.test.ts", "**/*.test.tsx"],
+      "rules": {
+        "recipe-dock/no-global-key-listener": "error",
+        "recipe-dock/no-hand-rolled-aria-widget": "error",
+        "recipe-dock/pure-state-updater": "error",
+        "recipe-dock/sr-only-file-input-a11y": "error"
+      }
+    },
+    {
+      "files": ["packages/server/src/**"],
+      "excludeFiles": ["**/test/**", "**/*.test.ts"],
+      "rules": {
+        "recipe-dock/require-effect-all-concurrency": "error"
+      }
+    },
+    {
+      "files": ["**/test/**", "**/e2e/**", "**/*.test.ts", "**/*.test.mjs"],
       "rules": {
         "typescript/no-floating-promises": "off",
         "max-lines": "off",

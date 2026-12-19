@@ -6,13 +6,13 @@ set -e
 staged=$(git diff --cached --name-only --diff-filter=ACMR)
 [ -z "$staged" ] && exit 0
 
-if ! pnpm --silent fmt:check >/dev/null 2>&1; then
-  pnpm --silent fmt:check || true
+if ! fmt_out=$(printf '%s\n' "$staged" | tr '\n' '\0' | xargs -0 pnpm exec oxfmt --check --no-error-on-unmatched-pattern 2>&1); then
+  printf '%s\n' "$fmt_out" >&2
   echo "pre-commit: formatting is off. Run 'pnpm fmt' and re-stage." >&2
   exit 1
 fi
 
 lint_files=$(printf '%s\n' "$staged" | grep -E '\.(ts|tsx|js|jsx|mjs|cjs)$' || true)
 if [ -n "$lint_files" ]; then
-  printf '%s\n' "$lint_files" | xargs pnpm exec oxlint --type-aware --deny-warnings
+  printf '%s\n' "$lint_files" | tr '\n' '\0' | xargs -0 pnpm exec oxlint --type-aware --deny-warnings
 fi

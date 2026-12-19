@@ -102,7 +102,16 @@ describe("recipe-dock oxlint plugin", () => {
           return [...prev, url]
         })
 
-        // Valid cases: pure updater and built-in timers
+        // Valid cases: pure updater, storage reads, nested closures, and built-in timers
+        setItems((prev) => {
+          const cached = localStorage.getItem("k")
+          const later = () => {
+            setOther(3)
+            navigate("/later")
+          }
+          void later
+          return cached ? [...prev, cached] : prev
+        })
         setItems((prev) => [...prev, "ok"])
         setTimeout(() => setOther(2), 100)
         setInterval(() => setItems((p) => p), 1000)

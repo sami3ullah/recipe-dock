@@ -72,17 +72,3 @@ export const reloadFresh = async (page: Page): Promise<void> => {
   await clearPersistedQueryCache(page)
   await page.reload()
 }
-
-/**
- * Awaits a mutating API response triggered by `trigger`, clears the persisted
- * query cache, and reloads the page so post-reload assertions see fresh server state.
- */
-export const reloadAfterMutation = async (
-  page: Page,
-  matcher: ApiResponseMatcher,
-  trigger: () => Promise<void>,
-): Promise<Response> => {
-  const response = await waitForApiResponse(page, matcher, trigger)
-  await reloadFresh(page)
-  return response
-}

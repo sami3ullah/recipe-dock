@@ -1,11 +1,6 @@
 import { type APIRequestContext, expect, test } from "@playwright/test"
 
-import {
-  advanceEditorStep,
-  reloadAfterMutation,
-  reloadFresh,
-  waitForApiResponse,
-} from "./helpers/index.ts"
+import { advanceEditorStep, reloadFresh, waitForApiResponse } from "./helpers/index.ts"
 import { signInAsNewMember } from "./support.ts"
 
 const createRecipe = async (
@@ -136,10 +131,12 @@ test("My Recipes structured filters, Quick Filter bar, Calm Drawer, URL sync, an
 
   // Distinct active unpinned pill appears in Quick Filter bar with Bookmark + Remove
   await expect(quickBar.getByRole("button", { name: "Save Pakistani to Quick Bar" })).toBeVisible()
-  // After pinning, Pakistani is now a regular pinned chip in Quick Filter bar and persists across reload
-  await reloadAfterMutation(page, { url: "/api/quick-filters", method: "PUT" }, () =>
+  // After pinning, Pakistani is immediately a regular pinned chip in Quick Filter bar and persists across reload
+  await waitForApiResponse(page, { url: "/api/quick-filters", method: "PUT" }, () =>
     quickBar.getByRole("button", { name: "Save Pakistani to Quick Bar" }).click(),
   )
+  await expect(quickBar.getByRole("button", { name: "Pakistani", exact: true })).toBeVisible()
+  await reloadFresh(page)
   await expect(quickBar.getByRole("button", { name: "Pakistani", exact: true })).toBeVisible()
 
   // Edit Quick Bar mode allows pinning 0-recipe curated option (Japanese) and Reset defaults

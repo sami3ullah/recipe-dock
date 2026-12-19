@@ -14,6 +14,12 @@ const BUILTIN_SETTERS = new Set(["setTimeout", "setInterval", "setImmediate"])
 const isStateSetterName = (name) => SETTER_RE.test(name) && !BUILTIN_SETTERS.has(name)
 const URL_SIDE_EFFECTS = new Set(["createObjectURL", "revokeObjectURL"])
 const STORAGE_OBJECTS = new Set(["localStorage", "sessionStorage"])
+const STORAGE_MUTATIONS = new Set(["setItem", "removeItem", "clear"])
+const FUNCTION_NODE_TYPES = new Set([
+  "ArrowFunctionExpression",
+  "FunctionExpression",
+  "FunctionDeclaration",
+])
 
 const getStaticString = (node) => {
   if (!node) return null
@@ -31,20 +37,16 @@ const getStaticString = (node) => {
 
 const containsSrOnly = (node) => {
   if (!node) return false
-  if (node.type === "Literal" && typeof node.value === "string") {
+  if (node.type === "Literal" && typeof node.value === "string")
     return /\bsr-only\b/.test(node.value)
-  }
-  if (node.type === "TemplateLiteral") {
+  if (node.type === "TemplateLiteral")
     return node.quasis.some((q) => /\bsr-only\b/.test(q.value.raw))
-  }
   if (node.type === "JSXExpressionContainer") return containsSrOnly(node.expression)
   if (node.type === "CallExpression") return node.arguments.some(containsSrOnly)
-  if (node.type === "ConditionalExpression") {
+  if (node.type === "ConditionalExpression")
     return containsSrOnly(node.consequent) || containsSrOnly(node.alternate)
-  }
-  if (node.type === "LogicalExpression") {
+  if (node.type === "LogicalExpression")
     return containsSrOnly(node.left) || containsSrOnly(node.right)
-  }
   if (node.type === "ArrayExpression") return node.elements.some(containsSrOnly)
   return false
 }
@@ -111,21 +113,24 @@ const describeForbiddenUpdaterCall = (callNode) => {
     const objName = unwrapWindow(callee.object)
     if (objName === "URL" && URL_SIDE_EFFECTS.has(prop)) return `URL.${prop}(...)`
     if (objName === "history") return `history.${prop}(...)`
-    if (objName !== null && STORAGE_OBJECTS.has(objName)) return `${objName}.${prop}(...)`
+    if (objName !== null && STORAGE_OBJECTS.has(objName) && STORAGE_MUTATIONS.has(prop)) {
+      return `${objName}.${prop}(...)`
+    }
   }
   return null
 }
 
-const walkAst = (node, visit) => {
+const walkAst = (node, visit, isRoot = true) => {
   if (!node || typeof node !== "object") return
+  if (!isRoot && FUNCTION_NODE_TYPES.has(node.type)) return
   visit(node)
   for (const key of Object.keys(node)) {
     if (key === "parent") continue
     const val = node[key]
     if (Array.isArray(val)) {
-      for (const item of val) walkAst(item, visit)
+      for (const item of val) walkAst(item, visit, false)
     } else if (val && typeof val === "object" && typeof val.type === "string") {
-      walkAst(val, visit)
+      walkAst(val, visit, false)
     }
   }
 }

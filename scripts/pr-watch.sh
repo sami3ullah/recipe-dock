@@ -8,7 +8,11 @@
 # only the failing jobs' log lines instead of the full logs.
 set -uo pipefail
 
-pr="${1:-$(gh pr view --json number -q .number)}"
+pr="${1:-$(gh pr view --json number -q .number 2>/dev/null)}"
+if [ -z "$pr" ]; then
+  echo "pr-watch: no PR found for current branch (pass a PR number)" >&2
+  exit 2
+fi
 interval="${PR_WATCH_INTERVAL:-20}"
 fields="name,state,bucket,link,workflow"
 

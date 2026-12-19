@@ -12,6 +12,7 @@
     "typecheck": "pnpm -r --parallel run typecheck",
     "test": "pnpm -r --parallel run test",
     "e2e": "pnpm --filter @recipe-dock/web run e2e",
+    "shots": "pnpm --filter @recipe-dock/web run shots",
     "check": "pnpm fmt:check && pnpm lint && pnpm typecheck && pnpm test",
     "prepare": "git config core.hooksPath .githooks || true",
     "pr:watch": "scripts/pr-watch.sh"

@@ -8,7 +8,8 @@
     "typecheck:worker": "tsc --noEmit -p tsconfig.worker.json",
     "typecheck:sw": "tsc --noEmit -p tsconfig.sw.json",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "shots": "playwright test -c playwright.shots.config.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",

@@ -11,6 +11,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { type MouseEvent as ReactMouseEvent, useState } from "react"
 
 import { api, originalPhotoUrl, originalQuery } from "../../lib/api.ts"
+import { queryKeys } from "../../lib/query-keys.ts"
 import { ConfirmSheet } from "../confirm-sheet.tsx"
 
 interface ZoomPoint {
@@ -128,7 +129,7 @@ export const OriginalPanel = ({
     setFailed(false)
     try {
       await api.imports.importAgain({ params: { originalId } })
-      await queryClient.invalidateQueries({ queryKey: ["imports", "mine"] })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.imports.mine() })
       void navigate({ to: "/recipes" })
     } catch {
       setFailed(true)
@@ -143,8 +144,8 @@ export const OriginalPanel = ({
     setFailed(false)
     try {
       await api.imports.deleteOriginal({ params: { originalId } })
-      await queryClient.invalidateQueries({ queryKey: ["originals", originalId] })
-      await queryClient.invalidateQueries({ queryKey: ["recipes"] })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.originals.detail(originalId) })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.recipes.all })
       setConfirmDelete(false)
       onDeleted()
     } catch {

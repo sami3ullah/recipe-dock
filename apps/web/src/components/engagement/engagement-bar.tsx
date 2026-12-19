@@ -7,6 +7,7 @@ import { useState } from "react"
 
 import { api, type Engagement, engagementQuery, isNotFound, likersQuery } from "../../lib/api.ts"
 import { OFFLINE_WRITE_MESSAGE, useOnline } from "../../lib/online.ts"
+import { queryKeys } from "../../lib/query-keys.ts"
 import { MemberLink } from "../member-link.tsx"
 import { showToast } from "../undo-toast.tsx"
 
@@ -65,11 +66,11 @@ export const EngagementBar = ({
       api.engagement[change]({ params: { recipeId } }),
     onSuccess: (next: Engagement) => {
       queryClient.setQueryData(engagementQuery(recipeId).queryKey, next)
-      void queryClient.invalidateQueries({ queryKey: ["recipes", "favorites"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.recipes.favorites() })
     },
     onError: (error) => {
       // The Recipe went out of sight: let the Overview say so.
-      if (isNotFound(error)) void queryClient.invalidateQueries({ queryKey: ["recipes"] })
+      if (isNotFound(error)) void queryClient.invalidateQueries({ queryKey: queryKeys.recipes.all })
     },
   })
 

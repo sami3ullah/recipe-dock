@@ -1,0 +1,33 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": [
+    "apps/web/src/routeTree.gen.ts",
+    "packages/server/src/db/auth-schema.ts",
+    "packages/server/drizzle/**"
+  ],
+  "rules": {
+    "subpaths": "off"
+  },
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.{js,mjs,ts}"]
+    },
+    "apps/web": {
+      "entry": ["src/routes/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["tailwindcss"]
+    },
+    "infra": {
+      "entry": ["alchemy.run.ts"]
+    },
+    "packages/domain": {
+      "entry": ["src/*.ts"],
+      "ignoreExportsUsedInFile": true
+    },
+    "packages/server": {
+      "entry": ["auth.cli.ts"]
+    },
+    "packages/ui": {
+      "entry": ["src/components/*.tsx", "src/lib/*.ts"]
+    }
+  }
+}

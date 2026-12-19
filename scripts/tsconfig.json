@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024"],
+    "types": ["node"],
+    "paths": {
+      "@recipe-dock/domain": ["../packages/domain/src/index.ts"],
+      "@recipe-dock/domain/*": ["../packages/domain/src/*.ts"]
+    }
+  },
+  "include": ["./*.ts"]
+}

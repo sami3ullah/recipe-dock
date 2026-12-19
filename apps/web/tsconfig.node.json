@@ -3,7 +3,15 @@
   "compilerOptions": {
     // `dom` for the callbacks Playwright runs in the page (`page.evaluate`).
     "lib": ["es2024", "dom"],
-    "types": ["node"]
+    "types": ["node", "vite/client"]
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "playwright.shots.config.ts", "e2e"]
+  "include": [
+    "pwa-manifest.ts",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts",
+    "playwright.shots.config.ts",
+    "e2e",
+    "test"
+  ]
 }

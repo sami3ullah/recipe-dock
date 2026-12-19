@@ -10,6 +10,7 @@ import { defineConfig, devices } from "@playwright/test"
  * through Cloudflare Access.
  */
 const localPort = process.env["RECIPE_DOCK_PORT"] ?? "5173"
+const isRemote = process.env["E2E_BASE_URL"] !== undefined
 const baseURL = process.env["E2E_BASE_URL"] ?? `http://localhost:${localPort}`
 const accessId = process.env["CF_ACCESS_CLIENT_ID"]
 const accessSecret = process.env["CF_ACCESS_CLIENT_SECRET"]
@@ -23,10 +24,13 @@ const workers =
 
 export default defineConfig({
   testDir: "./e2e",
+  testIgnore: ["**/shots.spec.ts"],
   fullyParallel: true,
   ...(workers !== undefined ? { workers } : {}),
   forbidOnly: process.env["CI"] !== undefined,
-  retries: process.env["CI"] === undefined ? 0 : 1,
+  // Absorb Cloudflare Worker/D1 cold-start latency on remote preview runs while keeping local runs fast.
+  ...(isRemote ? { timeout: 60_000, expect: { timeout: 15_000 } } : {}),
+  retries: isRemote ? 2 : process.env["CI"] === undefined ? 0 : 1,
   reporter: process.env["CI"] === undefined ? "list" : [["github"], ["list"]],
   use: {
     baseURL,
@@ -40,7 +44,7 @@ export default defineConfig({
         }
       : {}),
   },
-  ...(process.env["E2E_BASE_URL"] === undefined
+  ...(!isRemote
     ? {
         webServer: {
           command: "pnpm --filter @recipe-dock/infra dev",

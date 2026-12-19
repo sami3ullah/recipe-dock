@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 
+import { reloadFresh, waitForApiResponse } from "./helpers/index.ts"
 import { signInAsNewMember } from "./support.ts"
 
 test("a Member edits their display name and country in Settings, behind their avatar", async ({
@@ -11,10 +12,12 @@ test("a Member edits their display name and country in Settings, behind their av
   await page.getByRole("link", { name: "Settings" }).click()
   await page.getByLabel("Display name").fill("  Nani  ")
   await page.getByLabel("Country").selectOption({ label: "Pakistan" })
-  await page.getByRole("button", { name: "Save" }).click()
+  await waitForApiResponse(page, { url: "/api/me", method: "PATCH" }, () =>
+    page.getByRole("button", { name: "Save" }).click(),
+  )
   await expect(page.getByText("Saved.")).toBeVisible()
 
-  await page.reload()
+  await reloadFresh(page)
   await expect(page.getByLabel("Display name")).toHaveValue("Nani")
   await expect(page.getByLabel("Country")).toHaveValue("PK")
 })
@@ -39,7 +42,7 @@ test("the colour scheme follows the device until the Member picks one", async ({
   await page.getByRole("radio", { name: "Dark" }).check()
   await expect(page.locator("html")).toHaveAttribute("data-color-scheme", "dark")
 
-  await page.reload()
+  await reloadFresh(page)
   await expect(page.locator("html")).toHaveAttribute("data-color-scheme", "dark")
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked()
 })

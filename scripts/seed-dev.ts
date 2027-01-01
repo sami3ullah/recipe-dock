@@ -12,70 +12,41 @@
  */
 import { readFile } from "node:fs/promises"
 
+import {
+  createSession,
+  type RecipeContentPayload,
+  type SeedGroupDetail,
+  type SeedSession,
+} from "./seed-dev-client.ts"
+import { parseSeedData, type SeedRecipeSpec } from "./seed-dev-parse.ts"
+
 const PORT = process.env["RECIPE_DOCK_PORT"] ?? "5173"
 const BASE_URL = process.env["SEED_BASE_URL"] ?? `http://localhost:${PORT}`
 const SECRET = process.env["TEST_SIGNIN_SECRET"] ?? "local-test-signin-secret"
 
-const RECIPES = JSON.parse(await readFile(new URL("./seed-dev-data.json", import.meta.url), "utf8"))
+const RECIPES = parseSeedData(
+  JSON.parse(await readFile(new URL("./seed-dev-data.json", import.meta.url), "utf8")),
+)
 
-async function createSession({ sub, name, email, country }) {
-  const res = await fetch(`${BASE_URL}/api/auth/test/sign-in`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-test-signin-secret": SECRET,
-      origin: BASE_URL,
-    },
-    body: JSON.stringify({ sub, name, email }),
-  })
-  if (!res.ok) {
-    throw new Error(`Sign-in failed for ${email}: HTTP ${res.status} ${await res.text()}`)
-  }
-  const setCookies = res.headers.getSetCookie?.() ?? []
-  const cookieHeader = setCookies.map((c) => c.split(";")[0]).join("; ")
-  const { memberId } = await res.json()
-
-  const api = async (method, path, body) => {
-    const response = await fetch(`${BASE_URL}${path}`, {
-      method,
-      headers: {
-        cookie: cookieHeader,
-        origin: BASE_URL,
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    })
-    const data = response.status === 204 ? undefined : await response.json().catch(() => undefined)
-    if (!response.ok) {
-      throw new Error(`${method} ${path} failed (${response.status}): ${JSON.stringify(data)}`)
-    }
-    return data
-  }
-
-  if (country) {
-    await api("PATCH", "/api/me", { displayName: name, country })
-  }
-  return { memberId, name, email, api }
-}
-
-async function ensureGroup(owner, name, description) {
-  const existing = await owner.api("GET", "/api/me/groups")
+async function ensureGroup(
+  owner: SeedSession,
+  name: string,
+  description: string,
+): Promise<SeedGroupDetail> {
+  const existing = await owner.listMyGroups()
   const found = existing.find((g) => g.name === name)
-  if (found) return owner.api("GET", `/api/groups/${found.id}`)
-  return owner.api("POST", "/api/groups", { name, description })
+  if (found !== undefined) return owner.getGroup(found.id)
+  return owner.createGroup({ name, description })
 }
 
-async function ensureMemberInGroup(member, group) {
-  const existing = await member.api("GET", "/api/me/groups")
+async function ensureMemberInGroup(member: SeedSession, group: SeedGroupDetail): Promise<void> {
+  const existing = await member.listMyGroups()
   if (existing.some((g) => g.id === group.id)) return
-  await member.api("POST", `/api/invites/${group.inviteToken}/join`)
+  await member.joinInvite(group.inviteToken)
 }
 
-async function ensureRecipe(owner, existingByTitle, spec, groupIdsByName) {
-  const existingId = existingByTitle.get(spec.title)
-  if (existingId) return [spec.title, existingId]
-
-  const created = await owner.api("POST", "/api/recipes", {
+function buildRecipePayload(spec: SeedRecipeSpec): RecipeContentPayload {
+  return {
     title: spec.title,
     description: spec.description,
     yield: spec.yield,
@@ -86,7 +57,7 @@ async function ensureRecipe(owner, existingByTitle, spec, groupIdsByName) {
     ingredients: spec.ingredients.map((item, idx) => ({
       id: `i${idx + 1}`,
       sectionId: null,
-      quantity: item.quantity == null ? null : { amount: item.quantity, upTo: null },
+      quantity: item.quantity === undefined ? null : { amount: item.quantity, upTo: null },
       unit: item.unit ?? null,
       name: item.name,
       note: item.note ?? "",
@@ -99,11 +70,25 @@ async function ensureRecipe(owner, existingByTitle, spec, groupIdsByName) {
     cuisines: spec.cuisines,
     foodCategories: spec.foodCategories,
     tags: spec.tags,
-  })
+  }
+}
 
-  if (spec.visibility) {
-    const groupIds = (spec.groups ?? []).map((name) => groupIdsByName.get(name)).filter(Boolean)
-    await owner.api("POST", `/api/recipes/${created.id}/publish`, {
+async function ensureRecipe(
+  owner: SeedSession,
+  existingByTitle: ReadonlyMap<string, string>,
+  spec: SeedRecipeSpec,
+  groupIdsByName: ReadonlyMap<string, string>,
+): Promise<readonly [string, string]> {
+  const existingId = existingByTitle.get(spec.title)
+  if (existingId !== undefined) return [spec.title, existingId]
+
+  const created = await owner.createRecipe(buildRecipePayload(spec))
+
+  if (spec.visibility !== undefined) {
+    const groupIds = (spec.groups ?? [])
+      .map((name) => groupIdsByName.get(name))
+      .filter((id): id is string => id !== undefined)
+    await owner.publishRecipe(created.id, {
       baseVersion: created.version,
       visibility: spec.visibility,
       groupIds,
@@ -112,40 +97,45 @@ async function ensureRecipe(owner, existingByTitle, spec, groupIdsByName) {
   return [spec.title, created.id]
 }
 
-async function seedMemberRecipes(member, specs, groupIdsByName) {
-  const existingList = await member.api("GET", "/api/recipes?pageSize=100")
+async function seedMemberRecipes(
+  member: SeedSession,
+  specs: ReadonlyArray<SeedRecipeSpec>,
+  groupIdsByName: ReadonlyMap<string, string>,
+): Promise<ReadonlyArray<readonly [string, string]>> {
+  const existingList = await member.listRecipes()
   const existingByTitle = new Map(
-    existingList.items.filter((r) => r.ownerId === member.memberId).map((r) => [r.title, r.id]),
+    existingList.filter((r) => r.ownerId === member.memberId).map((r) => [r.title, r.id]),
   )
   return Promise.all(
     specs.map((spec) => ensureRecipe(member, existingByTitle, spec, groupIdsByName)),
   )
 }
 
-async function main() {
+async function main(): Promise<void> {
   console.log(`Seeding local Recipe Dock at ${BASE_URL}...`)
 
   const health = await fetch(`${BASE_URL}/api/health`).catch(() => null)
-  if (!health || !health.ok) {
-    console.error(`\nCould not reach ${BASE_URL}/api/health.`)
+  if (health === null || !health.ok) {
+    const detail = health === null ? "connection refused" : `HTTP ${health.status}`
+    console.error(`\nCould not reach ${BASE_URL}/api/health (${detail}).`)
     console.error("Start the local dev server first with:  pnpm dev\n")
     process.exit(1)
   }
 
   const [aisha, bilal, sofia] = await Promise.all([
-    createSession({
+    createSession(BASE_URL, SECRET, {
       sub: "dev-aisha",
       name: "Aisha Khan",
       email: "aisha@example.com",
       country: "PK",
     }),
-    createSession({
+    createSession(BASE_URL, SECRET, {
       sub: "dev-bilal",
       name: "Bilal Ahmed",
       email: "bilal@example.com",
       country: "GB",
     }),
-    createSession({
+    createSession(BASE_URL, SECRET, {
       sub: "dev-sofia",
       name: "Sofia Rossi",
       email: "sofia@example.com",
@@ -172,7 +162,7 @@ async function main() {
     ensureMemberInGroup(aisha, bakersGroup),
   ])
 
-  const groupIdsByName = new Map([
+  const groupIdsByName = new Map<string, string>([
     ["Family Table", familyGroup.id],
     ["Weekend Bakers", bakersGroup.id],
   ])
@@ -197,24 +187,23 @@ async function main() {
   await Promise.all(
     aishaFavorites
       .map((title) => idsByTitle.get(title))
-      .filter(Boolean)
-      .map((id) => aisha.api("PUT", `/api/recipes/${id}/favorite`)),
+      .filter((id): id is string => id !== undefined)
+      .map((id) => aisha.favoriteRecipe(id)),
   )
 
   const karahiId = idsByTitle.get("Nani's Chicken Karahi")
   const soupId = idsByTitle.get("Turkish Red Lentil Soup (Mercimek)")
-  if (karahiId) {
-    await bilal.api("PUT", `/api/recipes/${karahiId}/like`)
-    const thread = await bilal.api("GET", `/api/recipes/${karahiId}/comments`)
-    if (Array.isArray(thread) && thread.length === 0) {
-      await bilal.api("POST", `/api/recipes/${karahiId}/comments`, {
+  if (karahiId !== undefined) {
+    await bilal.likeRecipe(karahiId)
+    if ((await bilal.countComments(karahiId)) === 0) {
+      await bilal.createComment(karahiId, {
         text: "Made this last night — the extra ginger at the end makes all the difference!",
         parentId: null,
       })
     }
   }
-  if (soupId) {
-    await aisha.api("PUT", `/api/recipes/${soupId}/like`)
+  if (soupId !== undefined) {
+    await aisha.likeRecipe(soupId)
   }
 
   console.log("\nDone! Seeded:")
@@ -225,7 +214,7 @@ async function main() {
   console.log(`\nOpen ${BASE_URL}/sign-in and click "Sign in as Aisha (Dev)" to explore!`)
 }
 
-main().catch((error) => {
+main().catch((error: unknown) => {
   console.error(error)
   process.exit(1)
 })

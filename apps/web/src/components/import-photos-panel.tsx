@@ -18,8 +18,6 @@ export interface PendingPhoto {
 }
 
 export interface ImportPhotosPanelProps {
-  readonly id: string
-  readonly labelledBy: string
   readonly photos: ReadonlyArray<PendingPhoto>
   readonly busy: boolean
   readonly onAddFiles: (files: ReadonlyArray<File>) => void
@@ -136,8 +134,6 @@ const EmptyPhotosDropzone = ({
 )
 
 export const ImportPhotosPanel = ({
-  id,
-  labelledBy,
   photos,
   busy,
   onAddFiles,
@@ -160,7 +156,7 @@ export const ImportPhotosPanel = ({
   }
 
   return (
-    <div id={id} role="tabpanel" aria-labelledby={labelledBy} className="flex flex-col gap-3.5">
+    <div className="flex flex-col gap-3.5">
       <input
         ref={cameraInputRef}
         type="file"

@@ -188,7 +188,7 @@ export const recordInstallOverviewOpened = (): void => {
 }
 
 /** Records a "Not now" dismissal on the My Recipes install card. */
-export const dismissInstallPrompt = (): void => {
+const dismissInstallPrompt = (): void => {
   if (typeof window === "undefined") return
   const state = readState()
   writeState({
@@ -199,7 +199,7 @@ export const dismissInstallPrompt = (): void => {
 }
 
 /** Opens Chromium's native install dialog when available. */
-export const triggerChromiumInstall = async (): Promise<void> => {
+const triggerChromiumInstall = async (): Promise<void> => {
   const promptEvent = deferredPrompt
   if (promptEvent === null) return
   deferredPrompt = null

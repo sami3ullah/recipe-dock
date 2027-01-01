@@ -10,6 +10,7 @@ import { type ComponentType, type ReactNode, useState } from "react"
 import { api, failureOf, type Recipe } from "../lib/api.ts"
 import { forgetOfflineRecipe } from "../lib/offline-cache.ts"
 import { OFFLINE_WRITE_MESSAGE, useOnline } from "../lib/online.ts"
+import { queryKeys } from "../lib/query-keys.ts"
 import { useDesktop } from "../lib/use-desktop.ts"
 import { ConfirmSheet } from "./confirm-sheet.tsx"
 import { showToast, showUndoToast } from "./undo-toast.tsx"
@@ -89,8 +90,8 @@ export const RecipeMenu = ({
   const [failed, setFailed] = useState(false)
 
   const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["recipes"] })
-    await queryClient.invalidateQueries({ queryKey: ["groups"] })
+    await queryClient.invalidateQueries({ queryKey: queryKeys.recipes.all })
+    await queryClient.invalidateQueries({ queryKey: queryKeys.groups.all })
   }
 
   const run = async (action: () => Promise<void>) => {

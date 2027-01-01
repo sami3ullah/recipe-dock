@@ -2,27 +2,19 @@ import { importLimits } from "@recipe-dock/domain/import-limits"
 import { Label } from "@recipe-dock/ui/components/label"
 import { Textarea } from "@recipe-dock/ui/components/textarea"
 import { cn } from "@recipe-dock/ui/lib/utils"
+import { useId } from "react"
 
 export interface ImportTextPanelProps {
-  readonly id: string
-  readonly labelledBy: string
   readonly text: string
   readonly overLimit: boolean
   readonly layout: "sheet" | "page"
   readonly onChange: (next: string) => void
 }
 
-export const ImportTextPanel = ({
-  id,
-  labelledBy,
-  text,
-  overLimit,
-  layout,
-  onChange,
-}: ImportTextPanelProps) => {
-  const inputId = `${id}-input`
+export const ImportTextPanel = ({ text, overLimit, layout, onChange }: ImportTextPanelProps) => {
+  const inputId = useId()
   return (
-    <div id={id} role="tabpanel" aria-labelledby={labelledBy} className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-2.5">
       <div className="flex items-baseline justify-between gap-2">
         <Label htmlFor={inputId}>Recipe text</Label>
         <span

@@ -1,5 +1,6 @@
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test"
 
+import { advanceEditorStep, reloadFresh } from "./helpers/index.ts"
 import { isPhone, signInAsNewMember } from "./support.ts"
 
 const publishable = {
@@ -89,7 +90,7 @@ test("an owner unpublishes a Recipe and publishes it again", async ({ page, brow
   await page.getByRole("button", { name: "Publish publicly" }).click()
   await expect(page.getByRole("heading", { level: 1, name: "Chicken karahi" })).toBeVisible()
 
-  await other.reload()
+  await reloadFresh(other)
   await expect(other.getByRole("heading", { level: 1, name: "Chicken karahi" })).toBeVisible()
   await other.close()
 })
@@ -152,7 +153,7 @@ test("an owner deletes a Recipe, undoes it, and restores it from Recently delete
   await page.goto("/recipes")
   await expect(page.getByRole("link", { name: /Chicken karahi/ })).toBeVisible()
 
-  await other.reload()
+  await reloadFresh(other)
   await expect(other.getByRole("heading", { level: 1, name: "Chicken karahi" })).toBeVisible()
   await other.close()
 
@@ -173,8 +174,7 @@ test("a Draft is deleted at once from the editor menu, with Undo", async ({ page
   await signInAsNewMember(page.request, "Aisha Khan")
   await page.goto("/recipes/new")
   await page.getByLabel("Recipe name").fill("Nani's biryani")
-  await page.getByRole("button", { name: "Continue" }).click()
-  await expect(page.getByText("Step 2 of 6")).toBeVisible()
+  await advanceEditorStep(page, 2)
 
   const menu = await openMenu(page)
   await menu.getByRole("button", { name: "Delete" }).click()

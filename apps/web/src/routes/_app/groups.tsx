@@ -16,6 +16,7 @@ import { GroupForm, type GroupFields } from "../../components/group-form.tsx"
 import { showToast } from "../../components/undo-toast.tsx"
 import { api, failureOf, type GroupSummary, meQuery, myGroupsQuery } from "../../lib/api.ts"
 import { OFFLINE_WRITE_MESSAGE, useOnline } from "../../lib/online.ts"
+import { queryKeys } from "../../lib/query-keys.ts"
 
 const memberCountText = (count: number) => (count === 1 ? "1 member" : `${count} members`)
 const recipeCountText = (count: number) => (count === 1 ? "1 recipe" : `${count} recipes`)
@@ -84,7 +85,7 @@ const NewGroup = () => {
   const create = useMutation({
     mutationFn: (fields: GroupFields) => api.groups.create({ payload: fields }),
     onSuccess: (group) => {
-      void queryClient.invalidateQueries({ queryKey: ["groups"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.groups.all })
       void navigate({ to: "/groups/$groupId", params: { groupId: group.id } })
     },
   })

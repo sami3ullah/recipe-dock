@@ -15,6 +15,7 @@ import {
   moderationQueueQuery,
   type ReportQueueItem,
 } from "../../lib/api.ts"
+import { queryKeys } from "../../lib/query-keys.ts"
 
 const dateText = (millis: number) =>
   new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" }).format(
@@ -98,7 +99,7 @@ const QueueCard = ({
   const queryClient = useQueryClient()
   const [action, setAction] = useState<"none" | "hide" | "suspend">("none")
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["moderation", "queue"] })
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.moderation.queueAll() })
 
   const dismiss = useMutation({
     mutationFn: () => api.moderation.dismiss({ params: { reportId: item.report.id } }),

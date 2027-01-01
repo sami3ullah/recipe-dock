@@ -18,13 +18,9 @@ import {
   recipeMealType,
   recipeTag,
 } from "../db/schema.ts"
-import {
-  buildAccessibleCondition,
-  buildScopeCondition,
-  buildVisibleToMemberCondition,
-} from "./recipe-filter-scopes.ts"
+import { buildScopeCondition, buildVisibleToMemberCondition } from "./recipe-filter-scopes.ts"
 
-export { buildAccessibleCondition, buildScopeCondition, buildVisibleToMemberCondition }
+export { buildScopeCondition, buildVisibleToMemberCondition }
 
 export type DrizzleDb = Context.Service.Shape<typeof Db>
 
@@ -44,7 +40,7 @@ const effectiveTotalTimeSql = sql`COALESCE(
   ${table.totalTimeMinutes}
 )`
 
-export const buildTimeCondition = (threshold: TimeThreshold): SQL => {
+const buildTimeCondition = (threshold: TimeThreshold): SQL => {
   const hasTime = or(
     isNotNull(table.prepMinutes),
     isNotNull(table.cookMinutes),
@@ -57,7 +53,7 @@ export const buildTimeCondition = (threshold: TimeThreshold): SQL => {
   return and(hasTime, sql`${effectiveTotalTimeSql} > 60`)!
 }
 
-export const buildSearchCondition = (db: DrizzleDb, search: string): SQL | undefined => {
+const buildSearchCondition = (db: DrizzleDb, search: string): SQL | undefined => {
   const q = search.trim().toLowerCase()
   if (!q) return undefined
   const pattern = `%${escapeLike(q)}%`

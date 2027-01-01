@@ -17,7 +17,7 @@ import {
 
 import type { Env } from "../env.ts"
 
-export const IMPORT_MODEL = "@cf/google/gemma-4-26b-a4b-it"
+const IMPORT_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 
 const DRAFT_JSON_SCHEMA = {
   type: "object",

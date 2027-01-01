@@ -1,7 +1,8 @@
 import { importLimits } from "@recipe-dock/domain/import-limits"
 import { Button } from "@recipe-dock/ui/components/button"
+import { Tabs, TabsPanel } from "@recipe-dock/ui/components/tabs"
 import { cn } from "@recipe-dock/ui/lib/utils"
-import { useEffect, useId, useState } from "react"
+import { useEffect, useState } from "react"
 
 import { consumeSharedTarget } from "../lib/share-target.ts"
 import { ImportPhotosPanel } from "./import-photos-panel.tsx"
@@ -73,7 +74,6 @@ export const ImportForm = ({
   onSubmitted,
   onBusyChange,
 }: ImportFormProps) => {
-  const baseId = useId()
   const [tab, setTab] = useState<ImportTab>(initialTab)
   const [text, setText] = useState(initialText)
   const [problem, setProblem] = useState<string | null>(null)
@@ -111,33 +111,35 @@ export const ImportForm = ({
     }
   }, [addIncomingFiles, consumeShareTarget])
 
-  const photosTabId = `${baseId}-tab-photos`
-  const textTabId = `${baseId}-tab-text`
-  const photosPanelId = `${baseId}-panel-photos`
-  const textPanelId = `${baseId}-panel-text`
   const isTextTab = tab === "text"
   const overLimit = text.trim().length > importLimits.maxTextChars
   const canImport = isTextTab ? text.trim().length > 0 && !overLimit : photos.length > 0
 
   return (
-    <div className="flex flex-col gap-5">
-      <ImportTabList
-        tab={tab}
-        photoCount={photos.length}
-        photosTabId={photosTabId}
-        textTabId={textTabId}
-        photosPanelId={photosPanelId}
-        textPanelId={textPanelId}
-        onSelect={(next) => {
+    <Tabs
+      value={tab}
+      onValueChange={(next) => {
+        if (next !== null) {
           setTab(next)
           setProblem(null)
-        }}
-      />
+        }
+      }}
+      className="gap-5"
+    >
+      <ImportTabList photoCount={photos.length} />
 
-      {isTextTab ? (
+      <TabsPanel value="photos">
+        <ImportPhotosPanel
+          photos={photos}
+          busy={isBusy}
+          onAddFiles={addIncomingFiles}
+          onMovePhoto={movePhoto}
+          onRemovePhoto={removePhoto}
+        />
+      </TabsPanel>
+
+      <TabsPanel value="text">
         <ImportTextPanel
-          id={textPanelId}
-          labelledBy={textTabId}
           text={text}
           overLimit={overLimit}
           layout={layout}
@@ -146,17 +148,7 @@ export const ImportForm = ({
             setProblem(null)
           }}
         />
-      ) : (
-        <ImportPhotosPanel
-          id={photosPanelId}
-          labelledBy={photosTabId}
-          photos={photos}
-          busy={isBusy}
-          onAddFiles={addIncomingFiles}
-          onMovePhoto={movePhoto}
-          onRemovePhoto={removePhoto}
-        />
-      )}
+      </TabsPanel>
 
       {problem !== null ? (
         <p role="alert" className="text-sm text-destructive">
@@ -177,6 +169,6 @@ export const ImportForm = ({
         onImport={() => void (isTextTab ? submitText(text) : submitPhotos(photos))}
         onCancel={onCancel}
       />
-    </div>
+    </Tabs>
   )
 }

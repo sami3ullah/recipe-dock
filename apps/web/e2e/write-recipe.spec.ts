@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 
+import { advanceEditorStep, reloadFresh } from "./helpers/index.ts"
 import { signInAsNewMember } from "./support.ts"
 
 test("a Member writes a Recipe one question at a time and publishes it", async ({
@@ -24,24 +25,21 @@ test("a Member writes a Recipe one question at a time and publishes it", async (
   await expect(page.getByText("Give your recipe a name")).toBeVisible()
   await page.getByLabel("Recipe name").fill("Chicken karahi")
   await page.getByLabel("Description").fill("Friday nights at Nani's.")
-  await next.click()
 
   // Yield
-  await expect(page.getByText("Step 2 of 6")).toBeVisible()
+  await advanceEditorStep(page, 2)
   await page.getByRole("button", { name: "More" }).click()
   await page.getByRole("button", { name: "More" }).click()
   await page.getByRole("button", { name: "More" }).click()
   await expect(page.getByLabel("How many")).toHaveValue("4")
   await page.getByRole("radio", { name: "servings" }).check()
-  await next.click()
 
   // Time
-  await expect(page.getByText("Step 3 of 6")).toBeVisible()
+  await advanceEditorStep(page, 3)
   await page.getByRole("radio", { name: "45 min" }).check()
-  await next.click()
 
   // Ingredients: the composer reads "250 g chicken" into amount and unit.
-  await expect(page.getByText("Step 4 of 6")).toBeVisible()
+  await advanceEditorStep(page, 4)
   await next.click()
   await expect(page.getByText("Add at least one ingredient")).toBeVisible()
   const composer = page.getByLabel("Add an ingredient")
@@ -63,10 +61,9 @@ test("a Member writes a Recipe one question at a time and publishes it", async (
   await sheet.getByLabel("Note").fill("chopped")
   await sheet.getByRole("button", { name: "Done" }).click()
   await expect(page.getByRole("main").getByText("chopped")).toBeVisible()
-  await next.click()
 
   // Steps
-  await expect(page.getByText("Step 5 of 6")).toBeVisible()
+  await advanceEditorStep(page, 5)
   const stepComposer = page.getByLabel("Describe the next step")
   await stepComposer.fill("Brown the chicken in hot oil.")
   await page.getByRole("button", { name: "Add step" }).click()
@@ -74,14 +71,12 @@ test("a Member writes a Recipe one question at a time and publishes it", async (
   await page.getByRole("button", { name: "Add step" }).click()
   await expect(page.getByRole("button", { name: /^1\s*Brown the chicken/ })).toBeVisible()
   await expect(page.getByRole("button", { name: /^2\s*Add the tomatoes/ })).toBeVisible()
-  await next.click()
 
   // Photo and tags can wait.
-  await expect(page.getByText("Last step")).toBeVisible()
-  await page.getByRole("button", { name: "Skip for now" }).click()
+  await advanceEditorStep(page, "last")
 
   // Review: the first publish is preselected Private.
-  await expect(page.getByRole("heading", { name: "Look it over" })).toBeVisible()
+  await advanceEditorStep(page, "review", { skip: true })
   await expect(page.getByRole("radio", { name: /Private/ })).toBeChecked()
   await page.getByRole("radio", { name: /Public/ }).check()
   await page.getByRole("button", { name: "Publish publicly" }).click()
@@ -114,8 +109,7 @@ test("a half-written Recipe stays a Draft only its owner can see", async ({ page
   await signInAsNewMember(page.request, "Aisha Khan")
   await page.goto("/recipes/new")
   await page.getByLabel("Recipe name").fill("Nani's biryani")
-  await page.getByRole("button", { name: "Continue" }).click()
-  await expect(page.getByText("Step 2 of 6")).toBeVisible()
+  await advanceEditorStep(page, 2)
   // "Close" on a phone, "My Recipes" at the top left on desktop.
   await page.getByRole("button", { name: /^(Close|My Recipes)$/ }).click()
 
@@ -189,12 +183,11 @@ test("unsaved editor changes survive reload on the device and clear after saving
   await titleInput.fill("Unsaved Local Edit")
 
   // Reload without clicking Continue/Save: local unsaved change is restored.
-  await page.reload()
+  await reloadFresh(page)
   await expect(page.getByLabel(/Recipe name/i)).toHaveValue("Unsaved Local Edit")
 
   // Clicking Continue persists to the server and clears the local draft key.
-  await page.getByRole("button", { name: "Continue" }).click()
-  await expect(page.getByText("Step 2 of 6")).toBeVisible()
+  await advanceEditorStep(page, 2)
   const stored = await page.evaluate(
     (key) => window.localStorage.getItem(key),
     `rd-editor-draft:${id}`,

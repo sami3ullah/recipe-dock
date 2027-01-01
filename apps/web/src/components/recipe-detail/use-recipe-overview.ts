@@ -107,6 +107,7 @@ export const useRecipeOverview = ({
       event.preventDefault()
       startCookMode(undefined, false)
     }
+    // oxlint-disable-next-line recipe-dock/no-global-key-listener -- Recipe overview listens for Enter anywhere on the page to start Cook Mode.
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [canCook, startCookMode])

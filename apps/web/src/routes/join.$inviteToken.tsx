@@ -6,6 +6,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { AppPending } from "../components/app-pending.tsx"
 import { api, failureOf, inviteQuery, isNotSignedIn, meQuery } from "../lib/api.ts"
+import { queryKeys } from "../lib/query-keys.ts"
 import { signedInHead, signedInHeaders } from "../lib/require-member.ts"
 
 const memberCountText = (count: number) => (count === 1 ? "1 member" : `${count} members`)
@@ -24,7 +25,7 @@ const Join = () => {
   const join = useMutation({
     mutationFn: () => api.groups.join({ params: { inviteToken } }),
     onSuccess: async (group) => {
-      await queryClient.invalidateQueries({ queryKey: ["groups"] })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.groups.all })
       void navigate({ to: "/groups/$groupId", params: { groupId: group.id } })
     },
   })

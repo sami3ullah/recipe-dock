@@ -352,6 +352,7 @@ export const CookMode = ({
       }
     }
 
+    // oxlint-disable-next-line recipe-dock/no-global-key-listener -- Cook Mode owns page-level step navigation shortcuts while mounted.
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [

@@ -3,7 +3,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@recipe-dock/ui/components/
 const graphemes = new Intl.Segmenter("en", { granularity: "grapheme" })
 
 /** Up to two initials, e.g. "Aisha Khan" gives "AK". Whole characters, emoji included. */
-export const initials = (name: string) =>
+const initials = (name: string) =>
   name
     .split(/\s+/)
     .filter(Boolean)

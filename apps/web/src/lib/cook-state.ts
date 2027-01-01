@@ -86,7 +86,7 @@ const parseRecipeState = (raw: string | null): CookRecipeState => {
   }
 }
 
-export const getCookRecipeState = (recipeId: string): CookRecipeState => {
+const getCookRecipeState = (recipeId: string): CookRecipeState => {
   const key = recipeKey(recipeId)
   const raw = safeGet(key)
   const hit = cache.get(key)
@@ -135,7 +135,7 @@ export const useCookRecipeState = (recipeId: string): CookRecipeState =>
     () => emptyRecipeState,
   )
 
-export const isCookTutorialSeen = (): boolean => safeGet(tutorialKey) === "1"
+const isCookTutorialSeen = (): boolean => safeGet(tutorialKey) === "1"
 
 export const markCookTutorialSeen = (): void => {
   safeSet(tutorialKey, "1")
@@ -145,7 +145,7 @@ export const markCookTutorialSeen = (): void => {
 export const useCookTutorialSeen = (): boolean =>
   useSyncExternalStore(subscribe, isCookTutorialSeen, () => true)
 
-export const getCookTheme = (): CookTheme => (safeGet(themeKey) === "light" ? "light" : "dark")
+const getCookTheme = (): CookTheme => (safeGet(themeKey) === "light" ? "light" : "dark")
 
 export const setCookTheme = (theme: CookTheme): void => {
   safeSet(themeKey, theme)

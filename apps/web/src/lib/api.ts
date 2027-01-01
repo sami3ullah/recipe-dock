@@ -8,11 +8,14 @@
  */
 import type { FilterState } from "@recipe-dock/domain/recipe-filters"
 import { serializeFiltersToSearchParams } from "@recipe-dock/domain/filter-url"
-import type { TotalTimeRange } from "@recipe-dock/domain/recipe-total-time"
 import type { Api } from "@recipe-dock/server/api"
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query"
 import type { Schema } from "effect"
 import type { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+
+import { type FilteredRecipesScope, queryKeys } from "./query-keys.ts"
+
+export type { FilteredRecipesScope } from "./query-keys.ts"
 
 type Groups<A> = A extends HttpApi.HttpApi<infer _Id, infer G> ? G : never
 type Endpoint<G extends string, E extends string> = HttpApiEndpoint.WithIdentifier<
@@ -326,32 +329,16 @@ export const api = {
 }
 
 export const meQuery = queryOptions({
-  queryKey: ["me"] as const,
+  queryKey: queryKeys.me.all,
   queryFn: () => api.members.me(),
   staleTime: 60_000,
 })
 
 export const memberProfileQuery = (memberId: string) =>
   queryOptions({
-    queryKey: ["members", memberId] as const,
+    queryKey: queryKeys.members.detail(memberId),
     queryFn: () => api.members.profile({ params: { memberId } }),
     staleTime: 60_000,
-  })
-
-/** A Member Profile's visible Published Recipes, a page at a time. */
-export const memberRecipesQuery = (memberId: string, totalTime: TotalTimeRange | null = null) =>
-  infiniteQueryOptions({
-    queryKey: ["members", memberId, "recipes", totalTime] as const,
-    queryFn: ({ pageParam }) =>
-      api.members.recipes({
-        params: { memberId },
-        query: {
-          ...(pageParam === null ? {} : { cursor: pageParam }),
-          ...(totalTime === null ? {} : { totalTime }),
-        },
-      }),
-    initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.nextCursor,
   })
 
 export type RecipeDetail = Success<"recipes", "get">
@@ -401,48 +388,16 @@ export const coverPhotoUrl = (recipeId: string, photoId: string, copy: "large" |
 
 /** The Tags the editor offers this Member. */
 export const tagSuggestionsQuery = queryOptions({
-  queryKey: ["me", "tags"] as const,
+  queryKey: queryKeys.me.tags(),
   queryFn: () => api.recipes.myTags(),
   staleTime: 60_000,
 })
-
-/** My Recipes, a page at a time. */
-export const myRecipesQuery = (totalTime: TotalTimeRange | null = null) =>
-  infiniteQueryOptions({
-    queryKey: ["recipes", "mine", totalTime] as const,
-    queryFn: ({ pageParam }) =>
-      api.recipes.myRecipes({
-        query: {
-          ...(pageParam === null ? {} : { cursor: pageParam }),
-          ...(totalTime === null ? {} : { totalTime }),
-        },
-      }),
-    initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.nextCursor,
-  })
-
-export type PublicFeedRecipe = Success<"recipes", "publicFeed">["recipes"][number]
-
-/** The Public Feed on Explore, newest to become Public first, a page at a time. */
-export const publicFeedQuery = (totalTime: TotalTimeRange | null = null) =>
-  infiniteQueryOptions({
-    queryKey: ["recipes", "public", totalTime] as const,
-    queryFn: ({ pageParam }) =>
-      api.recipes.publicFeed({
-        query: {
-          ...(pageParam === null ? {} : { cursor: pageParam }),
-          ...(totalTime === null ? {} : { totalTime }),
-        },
-      }),
-    initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.nextCursor,
-  })
 
 export type DeletedRecipe = Success<"recipes", "recentlyDeleted">["recipes"][number]
 
 /** The Member's Recently deleted list. */
 export const recentlyDeletedQuery = queryOptions({
-  queryKey: ["recipes", "deleted"] as const,
+  queryKey: queryKeys.recipes.deleted(),
   queryFn: () => api.recipes.recentlyDeleted(),
 })
 
@@ -451,7 +406,7 @@ export type LinkedRecipe = RecipeDetail["linkedRecipes"][number]
 /** What "Link a recipe" offers for `query`, a page at a time. */
 export const linkableRecipesQuery = (query: string) =>
   infiniteQueryOptions({
-    queryKey: ["recipes", "linkable", query] as const,
+    queryKey: queryKeys.recipes.linkable(query),
     queryFn: ({ pageParam }) =>
       api.recipes.linkable({
         query: { q: query, ...(pageParam === null ? {} : { cursor: pageParam }) },
@@ -462,45 +417,28 @@ export const linkableRecipesQuery = (query: string) =>
 
 export type GroupSummary = Success<"groups", "myGroups">[number]
 export type GroupDetail = Success<"groups", "get">
-export type SharedRecipe = Success<"groups", "recipes">["recipes"][number]
 
 /** The Groups tab: the Member's Groups. Also the choices in the Visibility picker. */
 export const myGroupsQuery = queryOptions({
-  queryKey: ["groups", "mine"] as const,
+  queryKey: queryKeys.groups.mine(),
   queryFn: () => api.groups.myGroups(),
 })
 
 export const groupQuery = (groupId: string) =>
   queryOptions({
-    queryKey: ["groups", "detail", groupId] as const,
+    queryKey: queryKeys.groups.detail(groupId),
     queryFn: () => api.groups.get({ params: { groupId } }),
-  })
-
-/** A Group Page's Recipes, newest shared first, a page at a time. */
-export const groupRecipesQuery = (groupId: string, totalTime: TotalTimeRange | null = null) =>
-  infiniteQueryOptions({
-    queryKey: ["groups", "recipes", groupId, totalTime] as const,
-    queryFn: ({ pageParam }) =>
-      api.groups.recipes({
-        params: { groupId },
-        query: {
-          ...(pageParam === null ? {} : { cursor: pageParam }),
-          ...(totalTime === null ? {} : { totalTime }),
-        },
-      }),
-    initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.nextCursor,
   })
 
 export const inviteQuery = (inviteToken: string) =>
   queryOptions({
-    queryKey: ["invites", inviteToken] as const,
+    queryKey: queryKeys.invites.detail(inviteToken),
     queryFn: () => api.invites.get({ params: { inviteToken } }),
     retry: false,
   })
 export const recipeQuery = (recipeId: string) =>
   queryOptions({
-    queryKey: ["recipes", "detail", recipeId] as const,
+    queryKey: queryKeys.recipes.detail(recipeId),
     queryFn: () => api.recipes.get({ params: { recipeId } }),
   })
 
@@ -509,35 +447,20 @@ export type CommentView = Success<"engagement", "comments">[number]
 
 export const engagementQuery = (recipeId: string) =>
   queryOptions({
-    queryKey: ["recipes", "engagement", recipeId] as const,
+    queryKey: queryKeys.recipes.engagement(recipeId),
     queryFn: () => api.engagement.get({ params: { recipeId } }),
   })
 
 export const commentsQuery = (recipeId: string) =>
   queryOptions({
-    queryKey: ["recipes", "comments", recipeId] as const,
+    queryKey: queryKeys.recipes.comments(recipeId),
     queryFn: () => api.engagement.comments({ params: { recipeId } }),
   })
 
 export const likersQuery = (recipeId: string) =>
   queryOptions({
-    queryKey: ["recipes", "likers", recipeId] as const,
+    queryKey: queryKeys.recipes.likers(recipeId),
     queryFn: () => api.engagement.likers({ params: { recipeId } }),
-  })
-
-/** The Favorites tab, a page at a time, most recently favorited first. */
-export const favoritesQuery = (totalTime: TotalTimeRange | null = null) =>
-  infiniteQueryOptions({
-    queryKey: ["recipes", "favorites", totalTime] as const,
-    queryFn: ({ pageParam }) =>
-      api.engagement.myFavorites({
-        query: {
-          ...(pageParam === null ? {} : { cursor: pageParam }),
-          ...(totalTime === null ? {} : { totalTime }),
-        },
-      }),
-    initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.nextCursor,
   })
 
 export type NotificationPage = Success<"notifications", "list">
@@ -545,72 +468,15 @@ export type NotificationItem = NotificationPage["notifications"][number]
 
 /** The Member's Notifications, newest bumped first. */
 export const notificationsQuery = queryOptions({
-  queryKey: ["notifications"] as const,
+  queryKey: queryKeys.notifications.all,
   queryFn: () => api.notifications.list(),
 })
-
-export type SearchResult = Success<"search", "recipes">["recipes"][number]
-export type SearchSuggestions = Success<"search", "suggestions">
-
-/** Ranked search results, a page at a time. */
-export const searchRecipesQuery = (options: {
-  readonly query: string
-  readonly groupId?: string | null
-  readonly totalTime?: TotalTimeRange | null
-}) =>
-  infiniteQueryOptions({
-    queryKey: [
-      "search",
-      "recipes",
-      options.query,
-      options.groupId ?? null,
-      options.totalTime ?? null,
-    ] as const,
-    queryFn: ({ pageParam }) =>
-      api.search.recipes({
-        query: {
-          q: options.query,
-          ...(options.groupId ? { groupId: options.groupId } : {}),
-          ...(options.totalTime ? { totalTime: options.totalTime } : {}),
-          ...(pageParam === null ? {} : { cursor: pageParam }),
-        },
-      }),
-    initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.nextCursor,
-    enabled: options.query.trim() !== "",
-  })
-
-/** Live suggestions while typing in search. */
-export const searchSuggestionsQuery = (options: {
-  readonly query: string
-  readonly groupId?: string | null
-  readonly totalTime?: TotalTimeRange | null
-}) =>
-  queryOptions({
-    queryKey: [
-      "search",
-      "suggestions",
-      options.query,
-      options.groupId ?? null,
-      options.totalTime ?? null,
-    ] as const,
-    queryFn: () =>
-      api.search.suggestions({
-        query: {
-          q: options.query,
-          ...(options.groupId ? { groupId: options.groupId } : {}),
-          ...(options.totalTime ? { totalTime: options.totalTime } : {}),
-        },
-      }),
-    enabled: options.query.trim() !== "",
-    staleTime: 15_000,
-  })
 
 export type ReportQueueItem = Success<"moderation", "queue">[number]
 
 /** Whether the signed-in Member is a Moderator (never shown on public profiles). */
 export const moderationStatusQuery = queryOptions({
-  queryKey: ["moderation", "status"] as const,
+  queryKey: queryKeys.moderation.status(),
   queryFn: () => api.moderation.status(),
   staleTime: 60_000,
 })
@@ -618,23 +484,22 @@ export const moderationStatusQuery = queryOptions({
 /** The Moderator queue, filtered to open Reports or all Reports. */
 export const moderationQueueQuery = (status: "open" | "all") =>
   queryOptions({
-    queryKey: ["moderation", "queue", status] as const,
+    queryKey: queryKeys.moderation.queue(status),
     queryFn: () => api.moderation.queue({ query: { status } }),
   })
 
 export type ImportView = Success<"imports", "list">[number]
-export type OriginalView = Success<"imports", "getOriginal">
 
 /** The Member's Imports, newest first. */
 export const myImportsQuery = queryOptions({
-  queryKey: ["imports", "mine"] as const,
+  queryKey: queryKeys.imports.mine(),
   queryFn: () => api.imports.list(),
 })
 
 /** An owner-only Original (photos or text). */
 export const originalQuery = (originalId: string) =>
   queryOptions({
-    queryKey: ["originals", originalId] as const,
+    queryKey: queryKeys.originals.detail(originalId),
     queryFn: () => api.imports.getOriginal({ params: { originalId } }),
     retry: false,
   })
@@ -643,34 +508,14 @@ export const originalQuery = (originalId: string) =>
 export const originalPhotoUrl = (originalId: string, photoId: string) =>
   `/api/originals/${encodeURIComponent(originalId)}/photos/${encodeURIComponent(photoId)}`
 
-export type DataExportView = Success<"dataExports", "list">[number]
-
 /** The Member's Data Export requests, newest first. Works for suspended Members too. */
 export const dataExportsQuery = queryOptions({
-  queryKey: ["me", "data-exports"] as const,
+  queryKey: queryKeys.me.dataExports(),
   queryFn: () => api.dataExports.list(),
 })
 
 export type FilteredRecipesResponse = Success<"recipes", "list">
 export type FilteredRecipeSummary = FilteredRecipesResponse["items"][number]
-export type QuickFiltersResponse = Success<"quickFilters", "get">
-
-export type FilteredRecipesScope =
-  | { readonly kind: "accessible" }
-  | { readonly kind: "favorites" }
-  | { readonly kind: "public" }
-  | { readonly kind: "group"; readonly groupId: string }
-  | { readonly kind: "member"; readonly memberId: string }
-
-const filteredQueryKey = (scope: FilteredRecipesScope, key: string) => {
-  if (scope.kind === "favorites") return ["recipes", "favorites", "filtered", key] as const
-  if (scope.kind === "public") return ["recipes", "public", "filtered", key] as const
-  if (scope.kind === "group") return ["groups", "recipes", scope.groupId, "filtered", key] as const
-  if (scope.kind === "member") {
-    return ["members", scope.memberId, "recipes", "filtered", key] as const
-  }
-  return ["recipes", "mine", "filtered", key] as const
-}
 
 /** Recipes in the given scope matching structured filters and pagination. */
 export const filteredRecipesQuery = (
@@ -684,7 +529,7 @@ export const filteredRecipesQuery = (
   params.set("pageSize", String(pageSize))
   const key = params.toString()
   return queryOptions({
-    queryKey: filteredQueryKey(scope, key),
+    queryKey: queryKeys.recipes.filtered(scope, key),
     queryFn: () =>
       api.recipes.list({
         query: {
@@ -709,6 +554,6 @@ export const filteredRecipesQuery = (
 
 /** Per-Member pinned Quick Filters (auto-cleans orphaned pinned Tags on the server). */
 export const quickFiltersQuery = queryOptions({
-  queryKey: ["quick-filters"] as const,
+  queryKey: queryKeys.quickFilters.all,
   queryFn: () => api.quickFilters.get(),
 })

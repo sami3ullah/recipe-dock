@@ -9,7 +9,7 @@ export const json = (body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 })
 
-export interface QuantityJson {
+interface QuantityJson {
   readonly amount: number
   readonly upTo: number | null
 }
@@ -188,7 +188,7 @@ export interface RecipeDetailJson {
   readonly linkedRecipes: ReadonlyArray<LinkedRecipeJson>
 }
 
-export interface LinkedRecipeJson {
+interface LinkedRecipeJson {
   readonly id: string
   readonly access: "full" | "notShared"
   readonly title: string | null

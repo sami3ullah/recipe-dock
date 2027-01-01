@@ -12,7 +12,7 @@ type Ingredient = Pick<RecipeContent["ingredients"][number], "quantity" | "unit"
  * "1¾ (1.75)") plus optional unit, tinted in terracotta `--brand-text` for
  * arm's-length scanning.
  */
-export const QuantityDisplay = ({
+const QuantityDisplay = ({
   quantity,
   unit,
   scale = null,

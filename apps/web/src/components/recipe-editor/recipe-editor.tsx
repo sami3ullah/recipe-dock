@@ -23,6 +23,7 @@ import {
   type RecipeDetail,
   type Visibility,
 } from "../../lib/api.ts"
+import { queryKeys } from "../../lib/query-keys.ts"
 import { timeText, yieldText } from "../../lib/recipe-text.ts"
 import { ConfirmSheet } from "../confirm-sheet.tsx"
 import {
@@ -368,7 +369,7 @@ export const RecipeEditor = ({
         clearEditorDraft(next.id)
         setBase(next)
         setDirty(false)
-        void queryClient.invalidateQueries({ queryKey: ["recipes"] })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.recipes.all })
         return next
       }
       if (!dirty) return base
@@ -383,8 +384,8 @@ export const RecipeEditor = ({
       queryClient.setQueryData(recipeQuery(saved.id).queryKey, (prev) =>
         prev === undefined ? undefined : { ...prev, recipe: saved },
       )
-      void queryClient.invalidateQueries({ queryKey: ["recipes"] })
-      void queryClient.invalidateQueries({ queryKey: ["me", "tags"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.recipes.all })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.me.tags() })
       return next
     } catch (error) {
       const stale = failureOf<"recipes", "save", "StaleRecipe">(error, "StaleRecipe")
@@ -462,8 +463,8 @@ export const RecipeEditor = ({
     })
 
   const openOverview = async (recipeId: string) => {
-    await queryClient.invalidateQueries({ queryKey: ["recipes"] })
-    await queryClient.invalidateQueries({ queryKey: ["groups"] })
+    await queryClient.invalidateQueries({ queryKey: queryKeys.recipes.all })
+    await queryClient.invalidateQueries({ queryKey: queryKeys.groups.all })
     void navigate({ to: "/recipes/$recipeId", params: { recipeId } })
   }
 
@@ -495,8 +496,8 @@ export const RecipeEditor = ({
       })
       setBase(baseOf(updated))
       setMarkedSpots(updated.markedSpots ?? [])
-      void queryClient.invalidateQueries({ queryKey: ["recipes"] })
-      void queryClient.invalidateQueries({ queryKey: ["imports", "mine"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.recipes.all })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.imports.mine() })
     } catch {
       setFailed(true)
     } finally {
@@ -523,8 +524,8 @@ export const RecipeEditor = ({
       clearEditorDraft(base.id)
       setDirty(false)
       setMarkedSpots(updated.markedSpots ?? [])
-      void queryClient.invalidateQueries({ queryKey: ["recipes"] })
-      void queryClient.invalidateQueries({ queryKey: ["imports", "mine"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.recipes.all })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.imports.mine() })
     } catch {
       setFailed(true)
     } finally {
@@ -587,7 +588,7 @@ export const RecipeEditor = ({
         } else if (stale !== undefined) setConflict(stale.latest)
         else if (outside !== undefined) {
           setGroupProblem("You're no longer in one of these groups")
-          void queryClient.invalidateQueries({ queryKey: ["groups"] })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.groups.all })
         } else setFailed(true)
       }
     })

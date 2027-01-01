@@ -6,6 +6,7 @@ import { Link, useNavigate } from "@tanstack/react-router"
 import { useEffect, useRef, useState } from "react"
 
 import { api, type ImportView, myImportsQuery } from "../lib/api.ts"
+import { queryKeys } from "../lib/query-keys.ts"
 
 const POLL_ACTIVE_MS = 2500
 
@@ -55,8 +56,8 @@ export const useImportCards = () => {
     }
     prevInFlightRef.current = currentInFlight
     if (completed) {
-      void queryClient.invalidateQueries({ queryKey: ["recipes", "mine"] })
-      void queryClient.invalidateQueries({ queryKey: ["notifications"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.recipes.mine() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all })
     }
   }, [data, queryClient])
 
@@ -70,8 +71,8 @@ const ImportCard = ({ item }: { readonly item: ImportView }) => {
   const [listOpen, setListOpen] = useState(false)
 
   const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["imports", "mine"] })
-    await queryClient.invalidateQueries({ queryKey: ["recipes", "mine"] })
+    await queryClient.invalidateQueries({ queryKey: queryKeys.imports.mine() })
+    await queryClient.invalidateQueries({ queryKey: queryKeys.recipes.mine() })
   }
 
   const runAction = async (fn: () => Promise<void>) => {

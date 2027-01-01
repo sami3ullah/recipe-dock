@@ -1,26 +1,19 @@
 import { Button } from "@recipe-dock/ui/components/button"
 import { PlayIcon, RotateCcwIcon } from "@recipe-dock/ui/components/icons"
-import { cn } from "@recipe-dock/ui/lib/utils"
-import { type KeyboardEvent, type MouseEvent, type ReactNode, useRef, useState } from "react"
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@recipe-dock/ui/components/tabs"
+import { type MouseEvent, type ReactNode, useState } from "react"
 
 import type { RecipeContent } from "../../lib/api.ts"
 import { YieldStepper } from "../yield-stepper.tsx"
 
 type TabId = "ingredients" | "method"
-const tabOrder: ReadonlyArray<TabId> = ["ingredients", "method"]
 
-const tabClass = (selected: boolean) =>
-  cn(
-    "flex h-9 items-center justify-center rounded-full px-3 text-sm font-medium transition-[transform,background-color,color] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100",
-    selected
-      ? "bg-card font-semibold text-foreground shadow-xs"
-      : "text-muted-foreground hover:text-foreground",
-  )
+const tabClass =
+  "flex h-9 items-center justify-center rounded-full px-3 text-sm font-medium transition-[transform,background-color,color] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 data-selected:font-semibold"
 
 /**
  * Sticky mobile segmented control (`Ingredients (N)` / `Method (N)`)
- * implementing complete WAI-ARIA tablist/tab/tabpanel semantics with roving
- * tabIndex and arrow-key navigation.
+ * built on `@recipe-dock/ui` Tabs with roving tabIndex and arrow-key navigation.
  */
 export const MobileRecipeTabs = ({
   ingredientsCount,
@@ -36,100 +29,48 @@ export const MobileRecipeTabs = ({
   const [activeTab, setActiveTab] = useState<TabId>(() =>
     ingredientsCount === 0 && stepsCount > 0 ? "method" : "ingredients",
   )
-  const ingredientsRef = useRef<HTMLButtonElement>(null)
-  const methodRef = useRef<HTMLButtonElement>(null)
 
   if (ingredientsCount === 0 && stepsCount === 0) return null
 
-  const focusTab = (tab: TabId) => {
-    setActiveTab(tab)
-    ;(tab === "ingredients" ? ingredientsRef : methodRef).current?.focus()
-  }
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, current: TabId) => {
-    const idx = tabOrder.indexOf(current)
-    if (event.key === "ArrowRight") {
-      event.preventDefault()
-      focusTab(tabOrder[(idx + 1) % tabOrder.length] ?? "ingredients")
-    } else if (event.key === "ArrowLeft") {
-      event.preventDefault()
-      focusTab(tabOrder[(idx - 1 + tabOrder.length) % tabOrder.length] ?? "ingredients")
-    } else if (event.key === "Home") {
-      event.preventDefault()
-      focusTab("ingredients")
-    } else if (event.key === "End") {
-      event.preventDefault()
-      focusTab("method")
-    }
-  }
-
   return (
-    <div className="flex flex-col gap-5">
+    <Tabs
+      id="recipe"
+      value={activeTab}
+      onValueChange={(next) => {
+        if (next !== null) setActiveTab(next)
+      }}
+      className="gap-5"
+    >
       <div className="sticky top-[calc(env(safe-area-inset-top)+3.5rem)] z-20 -mx-4 border-y border-border/80 bg-background/90 px-4 py-2 backdrop-blur-md">
-        <div
-          role="tablist"
+        <TabsList
           aria-label="Recipe sections"
-          className="grid grid-cols-2 rounded-full bg-sunken p-1"
+          className="grid w-full grid-cols-2 rounded-full bg-sunken p-1"
         >
-          <button
-            ref={ingredientsRef}
-            id="recipe-tab-ingredients"
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "ingredients"}
-            aria-controls="recipe-panel-ingredients"
-            tabIndex={activeTab === "ingredients" ? 0 : -1}
-            onClick={() => setActiveTab("ingredients")}
-            onKeyDown={(event) => handleKeyDown(event, "ingredients")}
-            className={tabClass(activeTab === "ingredients")}
-          >
+          <TabsTab value="ingredients" className={tabClass}>
             Ingredients ({ingredientsCount})
-          </button>
-          <button
-            ref={methodRef}
-            id="recipe-tab-method"
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "method"}
-            aria-controls="recipe-panel-method"
-            tabIndex={activeTab === "method" ? 0 : -1}
-            onClick={() => setActiveTab("method")}
-            onKeyDown={(event) => handleKeyDown(event, "method")}
-            className={tabClass(activeTab === "method")}
-          >
+          </TabsTab>
+          <TabsTab value="method" className={tabClass}>
             Method ({stepsCount})
-          </button>
-        </div>
+          </TabsTab>
+        </TabsList>
       </div>
 
-      <div
-        id="recipe-panel-ingredients"
-        role="tabpanel"
-        aria-labelledby="recipe-tab-ingredients"
-        hidden={activeTab !== "ingredients"}
-        className="flex flex-col gap-6"
-      >
+      <TabsPanel value="ingredients" keepMounted className="flex flex-col gap-6">
         {ingredientsCount > 0 ? (
           ingredientsPanel
         ) : (
           <p className="text-sm text-muted-foreground">No ingredients added yet.</p>
         )}
-      </div>
+      </TabsPanel>
 
-      <div
-        id="recipe-panel-method"
-        role="tabpanel"
-        aria-labelledby="recipe-tab-method"
-        hidden={activeTab !== "method"}
-        className="flex flex-col gap-6"
-      >
+      <TabsPanel value="method" keepMounted className="flex flex-col gap-6">
         {stepsCount > 0 ? (
           methodPanel
         ) : (
           <p className="text-sm text-muted-foreground">No steps added yet.</p>
         )}
-      </div>
-    </div>
+      </TabsPanel>
+    </Tabs>
   )
 }
 

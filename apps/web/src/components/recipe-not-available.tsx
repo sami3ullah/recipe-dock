@@ -6,21 +6,21 @@ import { EmptyState } from "./empty-state.tsx"
  * The one neutral screen for a Recipe the Member may not see: it never says
  * whether it is someone's Draft, Private, deleted or never existed.
  */
-export const RecipeNotAvailable = () => (
+const RecipeNotAvailable = () => (
   <EmptyState technique="wait" title="This Recipe isn't available">
     It may have been changed or removed.
   </EmptyState>
 )
 
 /** A Group Recipe shared to Groups the Member isn't in. */
-export const NoAccessToRecipe = () => (
+const NoAccessToRecipe = () => (
   <EmptyState technique="wait" title="You don't have access to this Recipe">
     It's shared with a group you're not in. Ask its author for an invite.
   </EmptyState>
 )
 
 /** A Recipe that has never been opened on this device while online. */
-export const RecipeNotAvailableOffline = () => (
+const RecipeNotAvailableOffline = () => (
   <EmptyState technique="wait" title="This Recipe isn't available offline yet">
     Open it once with a connection and it will stay ready offline.
   </EmptyState>

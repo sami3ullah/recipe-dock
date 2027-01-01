@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { type ReactNode, useState } from "react"
 
 import { api, type DeletedRecipe, recentlyDeletedQuery } from "../lib/api.ts"
+import { queryKeys } from "../lib/query-keys.ts"
 import { ConfirmSheet } from "./confirm-sheet.tsx"
 
 const daysLeftText = (purgeAt: number) => {
@@ -33,7 +34,7 @@ export const RecentlyDeletedList = ({ empty }: { readonly empty?: ReactNode }) =
     setFailed(false)
     try {
       await action()
-      await queryClient.invalidateQueries({ queryKey: ["recipes"] })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.recipes.all })
       setErasing(null)
     } catch {
       setFailed(true)

@@ -227,23 +227,34 @@ const parsePositiveInt = (
   return Math.min(parsed, max)
 }
 
+const assertNever = (value: never): never => {
+  throw new Error(`Unhandled scope: ${String(value)}`)
+}
+
 const parseScope = (
+  scope: RecipeFilterScope["kind"] | undefined,
   searchParams: URLSearchParams,
 ): Effect.Effect<RecipeFilterScope, GroupNotAvailable | MemberNotFound> => {
-  const scope = searchParams.get("scope")
-  if (scope === "favorites") return Effect.succeed({ kind: "favorites" })
-  if (scope === "public") return Effect.succeed({ kind: "public" })
-  if (scope === "group") {
-    const groupId = searchParams.get("groupId")?.trim()
-    if (!groupId) return Effect.fail(new GroupNotAvailable())
-    return Effect.succeed({ kind: "group", groupId: GroupId.make(groupId) })
+  const kind = scope ?? "accessible"
+  switch (kind) {
+    case "accessible":
+      return Effect.succeed({ kind: "accessible" })
+    case "favorites":
+      return Effect.succeed({ kind: "favorites" })
+    case "public":
+      return Effect.succeed({ kind: "public" })
+    case "group": {
+      const groupId = searchParams.get("groupId")?.trim()
+      if (!groupId) return Effect.fail(new GroupNotAvailable())
+      return Effect.succeed({ kind: "group", groupId: GroupId.make(groupId) })
+    }
+    case "member": {
+      const memberId = searchParams.get("memberId")?.trim()
+      if (!memberId) return Effect.fail(new MemberNotFound({ id: MemberId.make("") }))
+      return Effect.succeed({ kind: "member", memberId: MemberId.make(memberId) })
+    }
   }
-  if (scope === "member") {
-    const memberId = searchParams.get("memberId")?.trim()
-    if (!memberId) return Effect.fail(new MemberNotFound({ id: MemberId.make("") }))
-    return Effect.succeed({ kind: "member", memberId: MemberId.make(memberId) })
-  }
-  return Effect.succeed({ kind: "accessible" })
+  return assertNever(kind)
 }
 
 const RecipesHandlers = HttpApiBuilder.group(
@@ -252,7 +263,7 @@ const RecipesHandlers = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const asMember = yield* memberRunner
     return handlers
-      .handle("list", () =>
+      .handle("list", ({ query }) =>
         Effect.gen(function* () {
           const { source } = yield* HttpServerRequest.HttpServerRequest
           const searchParams =
@@ -262,7 +273,7 @@ const RecipesHandlers = HttpApiBuilder.group(
           const pageSize = parsePositiveInt(searchParams.get("pageSize"), 24, 100)
           return yield* asMember((member) =>
             Effect.gen(function* () {
-              const scope = yield* parseScope(searchParams)
+              const scope = yield* parseScope(query.scope, searchParams)
               return yield* listFilteredRecipes(member, filters, { page, pageSize }, scope)
             }),
           )
